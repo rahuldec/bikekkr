@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CAUSEWAY } from './plots.js';
 import { tinted } from './street.js';
+import { shineOn } from './night.js';
 import { panel, written } from './sarovar.js';
 
 const PI = Math.PI, T = '#ffffff', IRON = '#26302f', STONE = '#a3604a', DARK = '#864a3a', SAND = '#d9b08e';
@@ -51,7 +52,7 @@ export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, sc
   });
   lay(walk, 4, 'paving', 1.7); lay(tar, 5, 'road', 3.2, { roughness: .82, patchy: .15, strength: .8 }); lay(lines, 6, 'road', 3.2);
   scatter(join([[box(.98, .24, .22), T, 0, .02]]), kerbs, 120, 260, tinted(.85, 0));
-  lamps.forEach((l, i) => scatter(join(lamp({ rod, ball, lathe, tube }, 1, i)), l, 200, 420));
+  lamps.forEach(l => shineOn(l, 0, 3.8, -.84, '#ffe2b0', 1.2, 15)); lamps.forEach((l, i) => scatter(join(lamp({ rod, ball, lathe, tube }, 1, i)), l, 200, 420));
 }
 
 // one stretch of railing: white posts and top rail, with a woven lattice whose colour changes along the road

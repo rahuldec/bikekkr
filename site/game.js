@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Lines, newBike, step, crash, FALL } from './bike.js';
+import { shine, shineOn, evening } from './night.js';
 import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
 import { Traffic } from './drive.js';
@@ -11,7 +12,7 @@ import { effects } from './effects.js';
 import { rath, temple, banks, tower, tricolour } from './sarovar.js';
 import { ghatLife, AARTI } from './ghat.js';
 import { splendor } from './splendor.js';
-import { plan, deck, onCauseway } from './plots.js';
+import { plan, deck, onCauseway, BRIDGE } from './plots.js';
 import { bazaar } from './bazaar.js';
 
 const $ = id => document.getElementById(id);
@@ -233,6 +234,7 @@ async function build(city, market) {
     scatter(near.wood, stands[i], 60, NEAR, bark, -1); scatter(near.leaf, stands[i], 60, NEAR, leaf, -1);
     scatter(away.wood, stands[i], 60, 400, bark, NEAR); scatter(away.leaf, stands[i], 60, 400, leaf, NEAR);
   });
+  shineOn(city.lamps.map(([x, y, a]) => [x / 10, y / 10, 0, (a - 90) * Math.PI / 180]), 1.7, 6.8, 0, '#ffd08a', 1.1, 17, 1.1);
   scatter(join([[rod(.08, 7, 6, .05), '#6d7276', 0, 3.5], [box(1.8, .06, .06), '#6d7276', .85, 7], [box(.6, .1, .22), '#fff3d0', 1.7, 6.95]]), city.lamps.map(([x, y, a]) => [x / 10, y / 10, 0, (a - 90) * Math.PI / 180, 1]), 300, 450);
 
   // Brahma Sarovar: pavilions on the ghats and the colonnade around the tank
@@ -240,6 +242,9 @@ async function build(city, market) {
     [box(5.4, .3, 5.4), '#c98f78', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#e6c8a4', 0, 3.7]]), chhatris, 1500, 1500, stone);
   for (const [x, y] of chhatris) for (const [a, b] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) walls.add(x + a, y + b, x + a + .05, y + b);
   ghatLife({ ...kit(), Mesher, lay }, ghatLine, WATER);
+  for (const [i, j] of [[-11, -9], [11, -9], [11, 9], [-11, 9]]) shine(RATH[0] + i, RATH[1] + j, 1.5, '#ffc873', 1.5, 19, .8);
+  for (const s of [-1, 1]) for (const k of [.2, .4, .6, .8]) shine(BRIDGE.from[0] + (BRIDGE.to[0] - BRIDGE.from[0]) * k + s * 4.4, BRIDGE.from[1] + (BRIDGE.to[1] - BRIDGE.from[1]) * k, 1.4, '#ff2a14', 1.24, 7, .8);      // the bridge is lit red
+  market.plots.forEach((p, i) => { const [a, b, c] = p.outline, k = .12; shine((a[0] + b[0]) / 2 + (c[0] - b[0]) * k, (a[1] + b[1]) / 2 + (c[1] - b[1]) * k, 2.5, i % 3 ? '#ffd9a0' : '#e4efff', i % 2 ? 1 : 1.2, 9.5, .5); });
   const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0')); lay(yard, 3, 'paving', 2.4);
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
   tower(kit(), 678, 150); tricolour(kit(), ...FLAG);
@@ -377,7 +382,7 @@ async function main() {
   const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); fx?.size(innerHeight * renderer.getPixelRatio() * .85); };
   let film, fx; addEventListener('resize', fit); fit();
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = photo('plaster', 1.3, { bump: 1.2 }); progress(.12);
-  scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; scene.add(new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45));   // the second colour is sunlight bounced up off the ground
+  scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; const hemi = new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45); scene.add(hemi);   // the second colour is sunlight bounced up off the ground
   const sun = new THREE.DirectionalLight('#ffd9a6', 4.6), toSun = light.sun;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
@@ -393,6 +398,7 @@ async function main() {
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return { geometry: new THREE.PlaneGeometry(1.7, .27).rotateY(Math.PI), material: new THREE.MeshStandardMaterial({ map, roughness: .5 }) };
   });
 
+  const night = evening(scene, { sun, hemi, sea: water.sea, film, day: light.sky }, traffic.count);
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
     ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Aarti ghat', AARTI[0] + 10, AARTI[1] + 8, AARTI[0] - 3, AARTI[1]], ['Sannihit Sarovar', 730, 700, 830, 600],
@@ -458,7 +464,8 @@ async function main() {
   const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
   const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
-  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
+  const turnNight = () => { night.set(!night.on); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').setAttribute('aria-pressed', night.on); $('nightkey').textContent = night.on ? 'Day' : 'Night'; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); };
+  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -527,13 +534,13 @@ async function main() {
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    people.draw(camera); cars.draw(camera); count++;
+    people.draw(camera); cars.draw(camera); night.draw(camera, { x: b.x, y: b.y, heading: b.heading, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); } else if (count % (sharp < .9 ? 9 : 4) === 0) around.look(b.x, -b.y);
     if (moved || count % (behind ? 20 : lite || sharp < .9 ? 6 : 3) === 1) rider.mirrors(renderer, b, unseen);
     film.render(now / 1000, FAR * (1 + (1 - flight) * 5));
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, upper, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { sculpt, tinted } from './street.js';
 import { stay } from './folk.js';
 import { deck, onCauseway } from './plots.js';
-import { clock } from './look.js';
+import { shine, shineOn } from './night.js';
+import { clock, dark } from './look.js';
 import { railing, lamp } from './causeway.js';
 import { Upper, ROOF, RAMP, LANDING, IN, OUT } from './upper.js';
 
@@ -172,6 +173,9 @@ export function temple({ join, box, rod, ball, lathe, scatter, place, scene, pho
   scatter(bay, bays, 1000, 420, stone);
   const IN = 3.4; put([[box(len - .4, .22, wide - .4), PINK, 0, H - .06], [box(len - .2, .1, wide - .2), '#cfc6ba', 0, .05], [box(len - IN * 2, H, wide - IN * 2), '#d8ae95', 0, H / 2], [box(len - IN * 2 + .1, .5, wide - IN * 2 + .1), MAROON, 0, .3], ...range(4).map(i => [box(i % 2 ? .12 : 1.5, 2.6, i % 2 ? 1.5 : .12), '#3d2a22', [0, len / 2 - IN, 0, IN - len / 2][i], 1.4, [wide / 2 - IN, 0, IN - wide / 2, 0][i]])], 0, 0, 0);
   put([[box(len * .6, 1, wide * .55), CREAM, 0, .5], [box(len * .6 + .3, .15, wide * .55 + .3), PINK, 0, 1.05]], 0, 0, H);
+  for (const [L, W, s] of [[len, wide, 1], [wide, len, 0]]) for (const e of [-1, 1]) for (const i of range(2)) { const u = (i - .5) * L * .6, v = e * (W / 2 + 4.5), [x, y] = s ? at(u, v) : at(v, u); shine(x, y, 1.2, '#ffc67a', 1.26, 21, .9); }      // floodlights on the platform, and more on the roof turned up at the spires
+  for (const [i, j] of [[-.42, 0], [.42, 0], [0, .42], [0, -.42]]) shine(...at(len * i, wide * j), H + 3, '#ffcc88', 1.26, 24, 0);
+  bays.forEach(([x, y], i) => shine(x, y, H + 1, i % 3 ? '#ff4a26' : '#ffb45a', 0, 1, .8));
   const K = len / 40, raise = (x, z, w, drum, h) => put(spire(w * K, drum * K, h * K, lathe, ball), x, z, H + .1);
   raise(0, 0, 10.5, 4.6, 20.5); raise(-len * .28, wide * .24, 9, 2.6, 16.4); raise(-len * .28, -wide * .24, 9, 2.6, 16.4); raise(len * .3, wide * .02, 7.6, 3.8, 13.6);
   for (const s of [-1, 1]) { raise(len * .22, s * wide * .27, 4.6, 2.8, 10.8); raise(len * .36, s * wide * .24, 3.6, 2.2, 8.6); }
@@ -190,6 +194,7 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scen
       const i = n++, cream = Math.floor(i / 11) % 2 === 0, shut = !cream && i % 11 !== 5; floor.push(it);
       if (big) hall[i % 2].push(it); else { (bays[`${+cream}${+shut}${i % 2}`] ??= []).push(it); roof.push(it); if (i % 2) art[(i >> 1) % 4].push([...off(-B / 2, -1.99), 4.22, a + PI, 1]); }
       for (const [p, q] of [[-1.5, -.6], [3.6, 4.6]]) walls.add(...off(-B / 2, p), ...off(-B / 2, q)); if (shut || big) walls.add(...off(-B / 2, BACK), ...off(B / 2, BACK));
+      if (i % 3 === 1) shine(...off(0, 1.5), 2.5, '#ffc680', .75, 8, .3); if (big && i % 3 === 0) shine(...off(0, 1.5), 6, '#ffc680', .8, 8, .4);
       if (shut && !big && i % 3 === 1) { cots.push([...off(.1, 5.2), .05, a, 1]); if (i % 2) stay(i % 4 === 1 ? 'man' : 'woman', 'bench', [[...off(-.2, 4.85), .55, a, 1]]); } if (i % 13 === 5) { bins.push([...off(-B / 2, -2.3), 0, a, 1]); walls.add(...off(-B / 2 - .5, -2.3), ...off(-B / 2 + .5, -2.3)); }
       if (i % 9 === 4 && !big) { const w = (i * 7) % 5; stay(w % 2 ? 'woman' : 'man', w > 2 ? 'bench' : 'idle', [w > 2 ? [...off(0, -.75), ROOF + .44, a + PI, 1] : [...off(.3, .6 + w), ROOF, a + w * 1.3, 1]]); }
     }
@@ -245,6 +250,7 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scen
     for (let d = 6; d < l; d += 1) { if (k++ % 64 === 20) masts.push([ax + dx * d - nx * 5, ay + dy * d - ny * 5, 0, a, 1]); else if (k % 32 === 5) { const p = [ax + dx * d - nx * 1.5, ay + dy * d - ny * 1.5]; lamps.push([...p, 0, a + PI, 1]); walls.add(...p, p[0] + .05, p[1]); } if (rnd() < (lite ? .03 : .075)) { const s = Math.floor(rnd() * 5), o = s * .75 - .35, u = ax + dx * d + nx * o, v = ay + dy * d + ny * o, it = [u, v, s * -.2, rnd() * 6.28, .95 + rnd() * .12]; rnd() < .55 ? men.push([...it, ['#f4f0e6', '#e8e2d2', '#e9862a', '#f0c22e', '#b9c7d6'][Math.floor(rnd() * 5)]]) : women.push([...it, ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'][Math.floor(rnd() * 6)]]); } }
   });
   scatter(join([[box(.36, .62, .34), WHITE, -.9, .31], [rod(.2, 2.02, 12).rotateZ(PI / 2), '#eef1f2', 0, .74], [box(2.02, .12, .36), '#cfd2d0', 0, .06]]), rails, 120, 260, stone);
+  shineOn(lamps, 0, 3.8, -.84, '#ffe2b0', 1.2, 15); shineOn(masts, 0, 13.1, .3, '#e6efff', .9, 30, 2.2);
   scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420);
   scatter(railing({ join, box, rod }), lattice, 120, 300, tinted(.55, .15));
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
@@ -267,9 +273,11 @@ export function tricolour({ join, box, rod, ball, place, scene, stone, walls }, 
   const c = document.createElement('canvas'), W = 768, H = 512; c.width = W; c.height = H; const g = c.getContext('2d'); ['#ff9933', '#ffffff', '#138808'].forEach((hex, i) => { g.fillStyle = hex; g.fillRect(0, i * H / 3, W, H / 3 + 1); });
   g.strokeStyle = g.fillStyle = '#000080'; g.lineWidth = 7; g.translate(W / 2, H / 2); g.beginPath(); g.arc(0, 0, 73, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.lineWidth = 3; for (const i of range(24)) { const a = i * PI / 12; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 72, Math.sin(a) * 72); g.stroke(); }
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const cloth = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: .8 });
-  cloth.onBeforeCompile = s => { s.uniforms.clock = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock; float wave(float x, float y) { return x * .16 * (sin(x * .62 - clock * 2.4 + y * .12) + .4 * sin(x * 1.3 - clock * 3.7 - y * .3)); }')
+  cloth.onBeforeCompile = s => { s.uniforms.clock = clock; s.uniforms.dark = dark; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float dark;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * dark * .3;');      // floodlit from below at night
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock; float wave(float x, float y) { return x * .16 * (sin(x * .62 - clock * 2.4 + y * .12) + .4 * sin(x * 1.3 - clock * 3.7 - y * .3)); }')
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(wave(position.x, position.y) - wave(position.x + .1, position.y), 0., .1));').replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.z += wave(position.x, position.y); transformed.y -= position.x * position.x * .016;'); };
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(15, 10, 48, 12).translate(7.5, 0, 0), cloth); flag.position.set(x + .3, 49, -y); flag.rotation.y = 2.6; flag.frustumCulled = false; scene.add(flag);
+  shine(x - 12, y - 6, 32.4, '#ffb45c', 1, 45, 4);
   place(join([[box(5, .5, 5), '#cbb79c', 0, .25], [box(3, .5, 3), '#b98a74', 0, .7], [rod(.42, 54, 16, .2), '#dfe2e4', 0, 27.5], [ball(.38, 12, 8), '#d9a62e', 0, 54.8]]), x, y, 0, 0, stone);
   place(join([[rod(.32, 32, 12, .14), '#9aa0a4', 0, 16], [rod(1.1, .14, 16), '#70767a', 0, 31.4], [rod(.8, .14, 16), '#70767a', 0, 32.6], ...range(16).map(i => { const a = i * PI / 4, r = i < 8 ? 1.25 : .95; return [box(.55, .5, .28), '#33383b', Math.cos(a) * r, i < 8 ? 31.5 : 32.7, Math.sin(a) * r, [1, 1, 1], [.5, PI / 2 - a, 0]]; })]), x - 12, y - 6, 0, 0, stone);
   for (const [a, b] of [[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]]) walls.add(x + a, y + b, x - b, y + a); walls.add(x - 12, y - 6, x - 11.9, y - 6);

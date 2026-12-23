@@ -7,6 +7,7 @@ export const lite = matchMedia('(pointer: coarse)').matches;     // phones: no r
 let seed = 5;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+export const dark = { value: 0 };                               // 1 at night
 export const clock = { value: 0 }, sunDir = { value: V3(0, 1, 0) };
 const art = {};
 
@@ -93,6 +94,12 @@ function windowAt(p, x, y, w, h, glass) {                       // frame, two gl
   p.rect(x - 16, y + h + 12, w + 32, 12, { c: '#d9d2c4', z: 200 }); p.shade(x - 4, y + h + 24, w + 8, 80, '#4a3a2a30', '#4a3a2a00');   // sill and rain stain
 }
 const PANE = '.34 * (1. - smoothstep(.1, .22, roughnessFactor))';     // only the glass is painted this smooth
+const occupied = m => {                                          // at night about half the rooms have a light on
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.uniforms.dark = dark; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float dark;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if (dark > 0.) { vec3 room = floor((cameraPosition + (vec4(-vViewPosition, 0.) * viewMatrix).xyz) / vec3(5., 3.2, 5.)); float lot = fract(sin(dot(room, vec3(12.9, 78.2, 37.7))) * 43758.5); totalEmissiveRadiance += dark * step(.5, lot) * (1. - smoothstep(.1, .22, roughnessFactor)) * mix(vec3(1., .62, .26), vec3(.75, .9, 1.), step(.86, lot)) * .55; }`); };
+  m.customProgramCacheKey = () => key() + 'rooms'; return m;
+};
 export function wallMaterials() {
   const upper = facade(2048, 512, p => {
     p.shade(0, 0, 2048, 60, '#0000001c', '#00000000'); p.rect(0, 494, 2048, 18, { c: '#d8d2c6', z: 190 });
@@ -125,7 +132,7 @@ export function wallMaterials() {
     p.shape(arch(1.1), { c: '#f3ece2', z: 215 }); p.shape(arch(1), { c: '#dccdb9', z: 150 }); p.shape(arch(.88), { c: '#a88a70', z: 100 }); p.shape(arch(.76), { c: '#34251d', z: 30, r: 235 });
     p.rect(0, 940, 1024, 84, { c: '#e6dccd', z: 220 }); p.shade(0, 960, 1024, 64, '#3a2a1c00', '#3a2a1c66');
   });
-  return { upper: mirrored(photo('plaster', 2.6, { ...upper, roughness: 1 }), PANE), street: mirrored(photo('plaster', 2.6, { ...street, roughness: 1 }), PANE), carved: photo('plaster', 1.7, { ...carved, roughness: 1, bump: .7 }) };
+  return { upper: occupied(mirrored(photo('plaster', 2.6, { ...upper, roughness: 1 }), PANE)), street: occupied(mirrored(photo('plaster', 2.6, { ...street, roughness: 1 }), PANE)), carved: photo('plaster', 1.7, { ...carved, roughness: 1, bump: .7 }) };
 }
 
 // ---------- trees ----------
@@ -151,15 +158,15 @@ function leafMaterial(map, sway) {
   const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: .4, side: THREE.DoubleSide, roughness: .62 });
   m.alphaToCoverage = true;
   m.onBeforeCompile = s => {
-    s.uniforms.clock = clock; s.uniforms.toSun = sunDir;
+    s.uniforms.clock = clock; s.uniforms.toSun = sunDir; s.uniforms.dark = dark;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           transformed.xz += sin(clock * 1.7 + instanceMatrix[3].xz * .4 + position.yx * 1.3) * ${sway.toFixed(3)} * position.y;
         #endif`);
     // leaves are lit like one soft crown, not as separate cards, and glow when the sun is behind them
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 toSun;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.95, 1., .45) * .5 * pow(max(0., dot(-normalize(vViewPosition), (viewMatrix * vec4(toSun, 0.)).xyz)), 3.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 toSun; uniform float dark;').replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.95, 1., .45) * .5 * (1. - dark) * pow(max(0., dot(-normalize(vViewPosition), (viewMatrix * vec4(toSun, 0.)).xyz)), 3.);');
   };
   m.customProgramCacheKey = () => 'leaf' + sway;
   return m;
@@ -245,7 +252,7 @@ export function waterSurface(polys, level) {
   const root = new THREE.Group(); root.add(w, plain); root.rotation.x = -Math.PI / 2; root.position.y = level; w.receiveShadow = true;
   // reflections show only the light far-away trees: ripples hide the difference and it saves a lot of drawing
   const hidden = [], lighten = list => { const draw = w.onBeforeRender, close = hidden, away = list.filter(m => m.userData.from > 0); hidden.push(...list.filter(m => m.userData.from < 0)); w.onBeforeRender = (...a) => { const was = close.map(m => m.visible), had = away.map(m => m.visible); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); }; };
-  return { root, lighten, hidden, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
+  return { root, lighten, hidden, sea: w.material.uniforms, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
 }
 
 // ---------- reflections: a small picture of the street around the rider, taken one side at a time ----------
@@ -283,7 +290,7 @@ export function surroundings(renderer, scene, hidden) {
 export function pipeline(renderer, scene, camera) {
   const main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const half = () => new THREE.WebGLRenderTarget(4, 4, { format: THREE.RGFormat, type: THREE.HalfFloatType, depthBuffer: false }), ao = half(), soft = half(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.Scene(); quad.frustumCulled = false; page.add(quad);
-  const u = { tCol: { value: main.texture }, tDep: { value: main.depthTexture }, tAo: { value: ao.texture }, tSoft: { value: soft.texture }, tSky: { value: art.sky }, proj: { value: camera.projectionMatrix }, world: { value: camera.matrixWorld }, px: { value: new THREE.Vector2() }, haze: { value: 900 }, sun: { value: sunDir.value }, tGlow: { value: null }, step1: { value: new THREE.Vector2() } };
+  const u = { tCol: { value: main.texture }, tDep: { value: main.depthTexture }, tAo: { value: ao.texture }, tSoft: { value: soft.texture }, tSky: { value: art.sky }, proj: { value: camera.projectionMatrix }, world: { value: camera.matrixWorld }, px: { value: new THREE.Vector2() }, haze: { value: 900 }, dark, sun: { value: sunDir.value }, tGlow: { value: null }, step1: { value: new THREE.Vector2() } };
   const small = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), glow = [small(), small()];
   const vert = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const head = 'varying vec2 v; uniform sampler2D tCol, tDep, tAo, tSoft, tSky; uniform mat4 proj, world; uniform vec2 px; uniform float haze; vec3 at(vec2 p) { float z = proj[3][2] / (texture2D(tDep, p).r * 2. - 1. + proj[2][2]); return vec3((p * 2. - 1.) * z / vec2(proj[0][0], proj[1][1]), -z); }\n';
@@ -307,25 +314,26 @@ export function pipeline(renderer, scene, camera) {
     vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { vec2 q = v + (vec2(i & 1, i >> 1) - .5) * px * 2.; vec3 c = min(texture2D(tCol, q).rgb, vec3(9.)); float l = max(c.r, max(c.g, c.b)); s += c * smoothstep(1.3, 3.2, l) * step(texture2D(tDep, q).r, .99999); }
     gl_FragColor = vec4(s * .25, 1.); }` });
   const spread = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, fragmentShader: `varying vec2 v; uniform sampler2D tGlow; uniform vec2 step1; void main() { vec3 s = vec3(0.); float w = 0.; for (int i = -6; i <= 6; i++) { float k = exp(-float(i * i) / 14.); s += texture2D(tGlow, v + step1 * float(i)).rgb * k; w += k; } gl_FragColor = vec4(s / w, 1.); }` });
-  const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? {} : { AO: 1 }, fragmentShader: head + `uniform sampler2D tGlow; uniform vec3 sun;
+  const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? {} : { AO: 1 }, fragmentShader: head + `uniform sampler2D tGlow; uniform vec3 sun; uniform float dark;
     vec3 film(vec3 x) { x = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777) * x; x = (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .432951) + .238081); return clamp(mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602) * x, 0., 1.); }
     vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     void main() {
-      vec3 c = texture2D(tCol, v).rgb, p = at(v), d = normalize(mat3(world) * p); float z = texture2D(tDep, v).r, toSun = max(0., dot(d, sun)), dusk = pow(toSun, 5.) * .24 + pow(toSun, 40.) * .3;
+      vec3 c = texture2D(tCol, v).rgb, p = at(v), d = normalize(mat3(world) * p); float z = texture2D(tDep, v).r, toSun = max(0., dot(d, sun)), dusk = pow(toSun, 5.) * .24 + pow(toSun, 40.) * .3; dusk *= 1. - dark;
       if (z < 1.) {
         #ifdef AO
           float a = mix(1., texture2D(tSoft, v).r, smoothstep(.9, 2.6, length(p))); c *= mix(vec3(a), vec3(1.), .35 * vec3(1., .82, .7) * a);
         #endif
         #ifdef AO
-          c += texture2D(tGlow, v).rgb * .3;
+          c += texture2D(tGlow, v).rgb * mix(.3, .55, dark);
         #endif
         c = film(c * vec3(1.16, 1.1, 1.02)); d.y = max(d.y, .015);
         vec3 far = texture2D(tSky, vec2(atan(d.z, d.x) / 6.28318 + .5, asin(d.y) / 3.14159 + .5), 5.).rgb;
-        float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, vec3(.86, .78, .66), .22); c = mix(c, far, clamp(f + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
-      } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + .16 * smoothstep(.22, 0., d.y));
+        float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22); c = mix(c, far, clamp(f + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
+      } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + (1. - dark) * .16 * smoothstep(.22, 0., d.y)) + texture2D(tGlow, v).rgb * dark * .4;
       c = srgb(clamp(c, 0., 1.)); c = mix(c, c * c * (3. - 2. * c), .22); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.03);
       c *= 1. - .22 * pow(length(v - .5) * 1.25, 3.); gl_FragColor = vec4(c, 1.); }` });
   return {
+    sky(t) { u.tSky.value = t; },
     size() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); main.setSize(s.x, s.y); for (const t of [ao, soft]) t.setSize(s.x >> 1, s.y >> 1); u.px.value.set(2 / s.x, 2 / s.y); for (const t of glow) t.setSize(s.x >> 2, s.y >> 2); },
     render(time, haze) {
       clock.value = time; u.haze.value = haze;

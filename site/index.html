@@ -41,10 +41,10 @@ h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1.05}
 <body>
 <canvas id="view" tabindex="0" aria-label="A motorbike ride through Kurukshetra"></canvas>
 <div id="sign" class="hud">Kurukshetra</div>
-<nav id="go" class="hud" aria-label="Jump to a place"><button id="mapkey" style="background:#f07818;color:#2b1a14;font-weight:700">City map</button><button id="viewkey" type="button" aria-pressed="false">Rider's view</button></nav>
+<nav id="go" class="hud" aria-label="Jump to a place"><button id="mapkey" style="background:#f07818;color:#2b1a14;font-weight:700">City map</button><button id="viewkey" type="button" aria-pressed="false">Rider's view</button><button id="nightkey" type="button" aria-pressed="false">Night</button></nav>
 <button id="minimap" class="hud" aria-label="Open the city map"><canvas id="mini"></canvas></button>
 <div id="speed" class="hud"><span id="kmh">0</span> <small>km/h</small></div>
-<div id="keys" class="hud"><div class="k"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake, reverse<br><b>Shift</b> faster<b>Space</b> skid<b>V</b> view<b>M</b> map<br><b>B</b> horn<b>N</b> sound<b>R</b> back to street<b>J</b> hop<b>H</b> hide</div><div class="t">Hold to ride, drag to steer<br>Hold near the bottom to brake or reverse</div></div>
+<div id="keys" class="hud"><div class="k"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake, reverse<br><b>Shift</b> faster<b>Space</b> skid<b>V</b> view<b>M</b> map<br><b>B</b> horn<b>N</b> sound<b>L</b> night<b>R</b> back to street<b>J</b> hop<b>H</b> hide</div><div class="t">Hold to ride, drag to steer<br>Hold near the bottom to brake or reverse</div></div>
 <dialog id="map" aria-label="City map"><p>Click anywhere to land on the nearest street <button id="shut">Close</button></p><canvas id="chart"></canvas></dialog>
 <div id="ready" class="hud">Hero Splendor. Press any key or tap to ride</div>
 <div id="credit" class="hud">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Streets are real; most houses outside the mapped area are invented. <a href="credits.txt">Credits</a></div>
