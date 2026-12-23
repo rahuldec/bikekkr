@@ -182,7 +182,7 @@ export function temple({ join, box, rod, ball, lathe, scatter, place, scene, pho
   for (const ry of [0, PI]) { const m = written(5.4, 1.15, '#b8322a', (g, w, h) => { g.fillStyle = '#fff4d0'; g.font = '700 118px Mukta, sans-serif'; g.fillText('श्री सर्वेश्वर महादेव मंदिर', w / 2, h * .54); }), [x, y] = at(0, (ry ? -1 : 1) * (wide / 2 + .3)); m.position.set(x, H + .98, -y); m.rotation.y = turn + ry; scene.add(m); }
 }
 
-export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scene, tube, stone, photo, lite }, ponds, outer, island, clear) {
+export function banks({ join, box, rod, ball, lathe, scatter, place, walls, roads, scene, tube, stone, photo, lite }, ponds, outer, island, clear) {
   // the covered walk: two matching rows of pillars, stone for a stretch and then red, white vaults, and a copper relief above every second pillar. Its roof is a second walk.
   const B = 3.6, BACK = 6, MID = 2.2, DEEP = 7.7, S = 2.7, HALL = [-212, 299.2], HOUSE = [36, 260], bays = {}, hall = [[], []], ends = [], cots = [], bins = [], art = [[], [], [], []], floor = [], roof = [], rear = [], lamps = [], ramps = [], runs = []; let n = 0, house = null;
   for (const [ax, ay, bx, by] of outer) {
@@ -203,7 +203,9 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scen
     if (r.big) ends.push(...[r.bays[0], r.bays.at(-1)].map(d => [r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1])); else if (r.to - r.from > 75) r.ramp = r.bays.map(d => d - B / 2 - RAMP).find(s => s > r.from + 3 && range(18).every(k => { const d = s - 4 + k * 2, x = r.ax + r.dx * d + r.dy * 9, y = r.ay + r.dy * d - r.dx * 9; return clear(x, y); })) ?? null;
     for (const d of r.bays) if (!r.big && !(r.ramp !== null && Math.abs(d - r.ramp - RAMP - B / 2) < 1)) rear.push([r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1]); if (r.ramp !== null) ramps.push([r.ax + r.dx * r.ramp, r.ay + r.dy * r.ramp, 0, r.a, 1]);
   }
-  const upper = new Upper(runs.filter(r => !r.big), walls);
+  // short breaks in the upper walk are bridged: behind the gate's towers, behind the pavilion's pillars, or right across
+  const roofs = runs.filter(r => !r.big), links = roofs.flatMap((r, i) => { const s = roofs[i + 1]; if (!s || s.ax !== r.ax || s.ay !== r.ay || s.from - r.to > 16) return []; const m = (r.to + s.from) / 2, near = ([x, y], by) => Math.hypot(r.ax + r.dx * m - x, r.ay + r.dy * m - y) < by; return [{ ...r, from: r.to, to: s.from, inner: near([-20.8, 269], 8) ? 2.2 : near(HOUSE, 8) ? 3.8 : -.75 }]; });
+  const upper = new Upper(roofs, walls, links);
   const BRICK = '#963a32', COPPER = '#9a5c38', SAND = '#d2b798', CEIL = '#e6d3c0', TILE = '#c79c82', LINE = '#8b6f5d', arch = (w, y, h) => range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * w, y + Math.sin(a) * h]; }), curve = arch(1.45, S, .66), h2 = -B / 2;
   const pillar = (z, cream) => [[box(.7, S, 1.15), cream ? SAND : BRICK, h2, S / 2, z], ...(cream ? [.68, 1.36, 2.04].map(y => [box(.712, .014, 1.162), '#a08a70', h2, y, z]) : []), [box(.8, .07, 1.25), cream ? '#c4a886' : '#7f2f29', h2, S - .02, z]];
   const slope = new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [.42, 0], [0, S]].map(p => new THREE.Vector2(...p))), { depth: .7, bevelEnabled: false }).rotateY(PI / 2).translate(-.35, 0, 0);      // the pillars lean out towards the water
@@ -218,6 +220,13 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scen
   scatter(join(tiles(.05, -1.75, 6.1, TILE)), floor, 200, 420, stone);
   scatter(join([...tiles(ROOF, -1.35, 6.05, '#b98a74'), [box(B, .1, .46), '#e9ebea', 0, ROOF + .4, -.95], ...[-.9, .9].map(x => [box(.3, .36, .36), '#dfe2e2', x, ROOF + .18, -.95])]), roof, 200, 500, stone);                             // red stone underfoot and a long white seat
   scatter(join([[box(B, .72, .2), WHITE, 0, ROOF + .36, 5.75], [box(B, .1, .5), '#e9ebea', 0, ROOF + .4, 5.42], ...[-.9, .9].map(x => [box(.3, .36, .4), '#dfe2e2', x, ROOF + .18, 5.42])]), rear, 200, 500, stone);
+  for (const { ax, ay, dx, dy, a, from, to, inner } of links) {
+    const L = to - from, rail = inner - .4, w = 5.95 - rail, z = rail + w / 2, n = Math.round(L / 1.8), post = (x, y, z) => [box(.3, .5, .34), WHITE, x, y, z];
+    const parts = [[box(L + .1, .3, w + .2), '#b98a74', 0, ROOF - .16, z], ...[rail - .06, 5.9].flatMap(q => [[box(L, .44, .16), WHITE, 0, ROOF - .12, q], [box(L, .1, .2), COPPER, 0, ROOF - .02, q]]), ...range(n + 1).map(i => [box(.022, .006, w), LINE, -L / 2 + i * L / n, ROOF - .008, z]),
+      [box(L, .72, .2), WHITE, 0, ROOF + .36, 5.75], [rod(.2, L, 14).rotateZ(PI / 2), '#eef1f2', 0, ROOF + .62, rail], ...range(n + 1).map(i => post(-L / 2 + i * L / n, ROOF + .24, rail))];
+    if (inner > 0) for (const s of [-1, 1]) { const l = rail + 1.42; parts.push([rod(.2, l, 14).rotateX(PI / 2), '#eef1f2', s * (L / 2 + .1), ROOF + .62, rail - l / 2], ...[.2, .5, .8].map(t => post(s * (L / 2 + .1), ROOF + .24, rail - l * t))); }
+    const m = (from + to) / 2; place(join(parts), ax + dx * m, ay + dy * m, 0, a, stone);
+  }
   const wedge = (up, depth) => new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [RAMP + LANDING, 0], [RAMP + LANDING, ROOF + up], [RAMP, ROOF + up], [0, .02 + up]].map(p => new THREE.Vector2(...p))), { depth, bevelEnabled: false });
   scatter(join([[wedge(0, OUT - IN), '#b98a74', 0, 0, IN], [wedge(.8, .2), WHITE, 0, 0, OUT], [box(.2, ROOF + .8, OUT - 5.9), WHITE, RAMP + LANDING, (ROOF + .8) / 2, (OUT + 5.9) / 2], [box(LANDING, .1, .7), '#b98a74', RAMP + LANDING / 2, ROOF - .05, 6.2], [box(.2, .8, .7), WHITE, RAMP, ROOF + .4, 6.1],
     ...range(13).map(i => [box(2.02, .3, .18), WHITE, 1 + i * 2, ROOF * (1 + i * 2) / RAMP + .62, IN - .05, [1, 1, 1], [0, 0, Math.atan(ROOF / RAMP)]])]), ramps, 300, 900, stone);

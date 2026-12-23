@@ -125,6 +125,9 @@ import { Upper, ROOF } from './site/upper.js';
   b = at(47.8, 8, -Math.PI / 2, ROOF); r = ride(b, 500); assert(b.level === 0 && r.jump < .3, 'and rides down again');
   b = at(60, 2, Math.PI / 2, ROOF); ride(b, 1200); assert(b.level === ROOF && b.x < 100, 'the roof ends in a wall');
   b = at(10, 2, Math.PI / 2); assert.equal(ride(b, 600).top, 0, 'the walk below stays below');
+  const line = { ax: 0, ay: 0, dx: 1, dy: 0, ramp: null }, two = new Upper([{ ...line, from: 0, to: 50 }, { ...line, from: 64, to: 120 }], new Lines(20), [{ ...line, from: 50, to: 64, inner: 2.2 }]);
+  const cross = (o, level) => { const b = Object.assign(newBike(40, -o, Math.PI / 2), { level }); for (let i = 0; i < 700; i++) { step(b, { throttle: 1, brake: 0, steer: 0 }, two.walls, true, 1 / 60); b.level = two.height(b.x, b.y, b.level); } return b; };
+  b = cross(3.6, ROOF); assert(b.x > 110 && b.level === ROOF, 'the bridge joins the two walks'); b = cross(.5, ROOF); assert(b.x < 50 && b.level === ROOF, 'beside the bridge the edge is closed'); assert.equal(two.height(57, -3.6, 0), 0, 'and the road runs under it');
   b = at(35, 14, 0); ride(b, 300); assert(b.level === 0 && b.y < -9, 'nobody rides into the side of the ramp');
 }
 {                                                             // the people file: every pose and level of detail is where the index says
