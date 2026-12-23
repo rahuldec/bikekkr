@@ -6,16 +6,35 @@ export const stills = [];
 export const stay = (kind, clip, list) => { for (const [x, y, h, turn, size = 1, dye] of list) stills.push({ kind, clip, x, y, h, heading: -turn, size, dye, look: Math.abs(Math.sin(x * 12.9 + y * 78.2) * 43758.5) % 1 }); };
 
 export const MEN = ['boy', 'clerk', 'kurta', 'farmer', 'elder'], WOMEN = ['girl', 'mother', 'granny'];
-const BONES = 21, RUNS = 20;
+const BONES = 21, RUNS = 24;
 
-// a run, made here from the walk's bones: legs that kick up behind, bent arms, a lean. It starts on the same foot as the walk, so the two blend
+// a jog, built joint by joint, as degrees through one stride from when that foot lands: the thigh from hanging straight, the knee's bend, the ankle's lift
+const THIGH = [[0, 36], [.14, 18], [.33, -22], [.42, -20], [.6, 22], [.76, 52], [.88, 49]], KNEE = [[0, 22], [.13, 42], [.31, 16], [.42, 48], [.58, 104], [.68, 108], [.8, 78], [.92, 28]], ANKLE = [[0, -4], [.16, 24], [.33, -24], [.45, -20], [.7, 0], [.88, 4]];
+export const STRIDE = 2.8;                                    // metres that one round of it covers
+const curve = (keys, t) => {                                  // smooth and endless through the keys
+  const n = keys.length, at = i => { const r = Math.floor(i / n); return [keys[i - r * n][0] + r, keys[i - r * n][1]]; }; t -= Math.floor(t); let i = n - 1; while (i > 0 && keys[i][0] > t) i--; if (keys[0][0] > t) i = -1;
+  const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], w = c[0] - b[0], u = (t - b[0]) / w, m = (c[1] - a[1]) / (c[0] - a[0]) * w, k = (d[1] - b[1]) / (d[0] - b[0]) * w;
+  return b[1] * (2 * u ** 3 - 3 * u * u + 1) + m * (u ** 3 - 2 * u * u + u) + c[1] * (3 * u * u - 2 * u ** 3) + k * (u ** 3 - u * u);
+};
+// it starts on the same foot as the walk, so the two blend
 function running(joints, all, clips) {
-  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, P = (x, y, z) => new THREE.Vector3(x, y, z), [at, n] = clips.walk, w = BONES * 12, k = joints[0][1] / .917, { cells, pose } = poser({ joints }, true), foot = i => joints[11].reduce((s, v, j) => s + v * fromHalfFloat(all[(at + i) * w + 11 * 12 + 8 + j]), fromHalfFloat(all[(at + i) * w + 11 * 12 + 11]));
-  let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
+  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, D = Math.PI / 180, [at, n] = clips.walk, w = BONES * 12, body = poser({ joints }, true), { J, Q, X, joint, point, cells } = body, e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), foot = i => joints[11].reduce((s, q, j) => s + q * fromHalfFloat(all[(at + i) * w + 11 * 12 + 8 + j]), fromHalfFloat(all[(at + i) * w + 11 * 12 + 11]));
+  body.fist(); let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
+  const set = i => {                                          // the whole body at one moment; returns how far the lower foot hangs below the ground
+    const t = i / RUNS - first / n + .95, lead = Math.cos((t - .9) * 2 * Math.PI), turn = (b, x, y, z = 0) => Q[b].setFromEuler(e.set(x, y, z)); let low = 9;
+    X[0].copy(J[0]); turn(0, .1, -.13 * lead, .035 * Math.sin((t - .1) * 2 * Math.PI)); joint(1); turn(1, .13, .04 * lead); joint(2); turn(2, .17, .2 * lead); joint(3); turn(3, .1, .06 * lead); joint(4); turn(4, .03, 0);
+    for (const [c, s, o] of [[5, 1, 0], [13, -1, .5]]) {      // left, right
+      const swing = -14 + 34 * -Math.cos((t + o - .93) * 2 * Math.PI), bend = 98 + swing * .35, yaw = .2 * lead, aim = (x, a) => v.set(x, -Math.cos(a * D), Math.sin(a * D)).normalize().applyAxisAngle(UP, yaw);
+      joint(c); joint(c + 1); point(c + 1, aim(s * .24, swing)); joint(c + 2); point(c + 2, aim(s * (-.12 - Math.max(0, swing + 20) * .006), swing + bend)); joint(c + 3);
+      const a = curve(THIGH, t + o), k = curve(KNEE, t + o), f = curve(ANKLE, t + o), leg = (x, a) => v.set(x, -Math.cos(a * D), Math.sin(a * D)).normalize();
+      joint(c + 4); point(c + 4, leg(s * -.05, a)); joint(c + 5); point(c + 5, leg(s * -.035, a - k)); joint(c + 6); const tip = (k - a - f) * D; turn(c + 6, tip, s * .06); joint(c + 7); turn(c + 7, tip * (tip > 0 && tip < 1.1 ? .45 : 1), s * .06);
+      for (const z of [-.05, .13]) low = Math.min(low, v.set(0, -J[c + 6].y, z).applyQuaternion(Q[c + 6]).y + X[c + 6].y);
+    }
+    const air = (t * 2 % 1 + 1) % 1; return low - (air > .66 ? .055 * Math.sin(Math.PI * (air - .66) / .34) : 0);      // both feet are off the ground for a third of every step
+  };
+  const drop = Array.from({ length: RUNS }, (_, i) => set(i));
   for (let i = 0; i <= RUNS; i++) {
-    const t = i / RUNS - first / n, turn = [0, .5].map(o => ((t + o) % 1 + 1) % 1);
-    pose(P(0, (.885 + .035 * Math.cos(t * 4 * Math.PI + 2.2)) * k, 0), .2, turn.map((f, j) => { const s = Math.cos(f * 2 * Math.PI); return P((j ? .19 : -.19) * k, (1.08 - s * .1) * k, (-.12 + s * .27) * k); }),
-      turn.map((f, j) => { const u = Math.max(0, f * 2 - 1); return P((j ? .075 : -.075) * k, (.1 + .52 * Math.sin(Math.PI * u ** .72)) * k, -.46 * Math.cos(f * 2 * Math.PI) * k + .06); }));
+    set(i); const y = [-1, 0, 0, 1].reduce((s, k) => s + drop[(i + k + RUNS) % RUNS], 0) / 4; for (const x of X) x.y -= y; body.write();
     for (let c = 0; c < w; c++) all[(clips.run[0] + i) * w + c] = toHalfFloat(cells[c]);
   }
 }
@@ -91,16 +110,19 @@ function poser(p, hold) {                                     // hold: whether t
     const out = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), mid = X[b].clone().addScaledVector(way, k).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - k * k))), end = X[b].clone().addScaledVector(way, D);
     point(b, mid.sub(X[b]).normalize()); joint(b + 1); point(b + 1, end.sub(X[b + 1]).normalize()); joint(b + 2);
   };
-  const head = v(); return { cells, head, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
+  const fists = {}, fist = () => { for (const b of [8, 16]) { const a = J[b].clone().sub(J[b - 1]).normalize(), k = -.42, w = -.12, q = [a.x, a.y, a.z]; fists[b] = new THREE.Matrix4().set(...[0, 1, 2].flatMap(i => [...[0, 1, 2].map(j => (i === j ? 1 + w : 0) + (k - w) * q[i] * q[j]), 0]), 0, 0, 0, 1); } };      // the hands have no finger bones: drawn in along the fingers, they pass for loose fists
+  const head = v(), write = () => {
+    for (let b = 0; b < BONES; b++) {
+      const size = !hold && (b === 8 || b === 16) ? none : one; m.compose(o.set(0, 0, 0), Q[b], size); if (fists[b]) m.multiply(fists[b]); const e = m.elements, j = J[b], x = X[b];      // the hands on the grips are drawn by game.js
+      for (let r = 0; r < 3; r++) { const at = b * 12 + r * 4; cells[at] = e[r]; cells[at + 1] = e[4 + r]; cells[at + 2] = e[8 + r]; cells[at + 3] = x.getComponent(r) - (e[r] * j.x + e[4 + r] * j.y + e[8 + r] * j.z); }
+    }
+  };
+  return { cells, head, J, Q, X, joint, point, write, fist, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
     X[0].copy(flip(hip)); const back = v(0, Math.cos(lean), Math.sin(lean)); Q[0].setFromUnitVectors(UP, v(0, Math.cos(lean * .4), Math.sin(lean * .4)));
     for (const b of [1, 2]) { joint(b); Q[b].setFromUnitVectors(UP, back); } joint(3); Q[3].setFromUnitVectors(UP, v(0, Math.cos(lean * .5), Math.sin(lean * .5))); joint(4); Q[4].identity();
     for (const [i, s] of [[0, 1], [1, -1]]) {                 // the left of someone facing +z is at +x
       const c = i ? 13 : 5; joint(c); joint(c + 1); reach(c + 1, flip(hands[i]), v(s * .75, -.8, -.25)); joint(c + 4); reach(c + 4, flip(feet[i]), v(s * .35, .6, 1)); Q[c + 6].setFromEuler(new THREE.Euler(.12, s * .12, 0)); joint(c + 7);
     }
-    for (let b = 0; b < BONES; b++) {
-      const size = !hold && (b === 8 || b === 16) ? none : one; m.compose(o.set(0, 0, 0), Q[b], size); const e = m.elements, j = J[b], x = X[b];      // the hands on the grips are drawn by game.js
-      for (let r = 0; r < 3; r++) { const at = b * 12 + r * 4; cells[at] = e[r]; cells[at + 1] = e[4 + r]; cells[at + 2] = e[8 + r]; cells[at + 3] = x.getComponent(r) - (e[r] * j.x + e[4 + r] * j.y + e[8 + r] * j.z); }
-    }
-    head.copy(flip(X[4]));
+    write(); head.copy(flip(X[4]));
   } };
 }

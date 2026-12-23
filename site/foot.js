@@ -4,7 +4,7 @@ import { deck } from './plots.js';
 import { ROOF } from './upper.js';
 
 const TREAD = .75, DIP = 3.7, R = .3;                         // the bathing steps, as game.js builds them, and how far down them one may wade
-export const WALK = 1.7, RUN = 5;
+export const WALK = 1.7, RUN = 4.3;
 const key = l => l.slice(0, 4).join();
 
 export class Foot {

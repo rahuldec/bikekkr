@@ -8,7 +8,7 @@ import { Traffic } from './drive.js';
 import { fleet } from './fleet.js';
 import { Crowd } from './walk.js';
 import { peopleLook, runs } from './people.js';
-import { loadFolk, posed, stills } from './folk.js';
+import { STRIDE, loadFolk, posed, stills } from './folk.js';
 import { Foot } from './foot.js';
 import { ambience } from './ambience.js';
 import { flock } from './flock.js';
@@ -527,7 +527,7 @@ async function main() {
     const throttle = foot || leaving ? 0 : Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)); let hit = 0;
     if (foot) {
       const ahead = touch ? touch.up : on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), l = Math.max(1, Math.hypot(ahead, right)), s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), was = Math.floor(foot.cycle * 2);
-      walker.step(foot, [(s * ahead + c * right) / l, (c * ahead - s * right) / l], touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight'), b, dt); foot.cycle += foot.speed * dt / (1.069 + 1.8 * runs(foot.speed)); if (Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
+      walker.step(foot, [(s * ahead + c * right) / l, (c * ahead - s * right) / l], touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight'), b, dt); foot.cycle += foot.speed * dt / (1.069 + (STRIDE - 1.069) * runs(foot.speed)); if (Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
       if ((looked -= dt) < 0 && !aim && !(foot.sit && foot.level)) foot.yaw += Math.sin(foot.heading - foot.yaw) * Math.min(1, dt * (foot.sit ? 2 : foot.speed * .9));      // the view comes round behind, except when walking towards it
     } else {
       hit = step(b, { throttle, brake, back: brake > 0 && !leaving, skid, steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!touch || !!on('ShiftLeft', 'ShiftRight'), hop }, (b.level ?? 0) > 1.9 ? upper.walls : walls, smooth, dt);

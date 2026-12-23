@@ -1,7 +1,7 @@
 // How people and cows look while they move. walk.js decides where they go; the graphics card swings the limbs.
 import * as THREE from 'three';
 import { cow, tinted } from './street.js';
-import { MEN, WOMEN, stills, troupe } from './folk.js';
+import { MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
 import { deck } from './plots.js';
 
 const HIDES = ['#efe8dc', '#d9cdbb', '#8f8a86', '#a8734a', '#f4f0e8'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
@@ -41,7 +41,8 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
       const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50;
       if (a.clip) { const [at, n] = clips[a.clip]; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? (crowd.clock * 3 + sway) % n : 0)); continue; }
       const stride = folk.people[name].stride * a.size, [at, n] = clips.idle;                         // walk.js counts 1.366 m a cycle; the feet must not slide
-      const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, fast = runs(a.speed); if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / 2.4 % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / 2.4 % 1 * clips.run[1], fast); continue; }
+      // a sari allows only short, quick steps
+      const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, sari = name === 'mother' || name === 'granny', fast = runs(a.speed) * (sari ? .45 : 1), long = sari ? 1.9 : STRIDE; if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / long % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / long % 1 * clips.run[1], fast); continue; }
       look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * 3 + sway) % n, 1 - Math.min(1, a.speed / .55));
     }
     look.done(); for (const { mesh, gait } of cows) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = gait.needsUpdate = true; }
