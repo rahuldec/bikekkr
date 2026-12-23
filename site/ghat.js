@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { sculpt, head, tinted } from './street.js';
 import { BRIDGE, deck } from './plots.js';
 import { clock } from './look.js';
+import { causeway, lamp } from './causeway.js';
 
 const PI = Math.PI, T = '#ffffff', SKIN = '#8a5c3e', HAIR = '#1a1411', GOLD = '#d9a62e', IRON = '#1d1e20', BRASS = '#c8963a', WOOD = '#6d4128', RED = '#a5352c', WHITE = '#efe9dc', ORANGE = '#e8761e';
 const range = n => [...Array(n).keys()], P = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -37,16 +38,18 @@ const swimming = m => { const before = m.onBeforeCompile; m.onBeforeCompile = (s
     .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.x += 3.2 + sin(instanceMatrix[3].z) * 1.6; ${spin('transformed')} transformed.y += sin(clock * 2. + instanceMatrix[3].z) * .012;`);
 }; m.customProgramCacheKey = () => 'swimming'; return m; };
 
-export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lite }, shores, WATER) {
+export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lay, lite }, shores, WATER) {
   let seed = 137; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)], body = tinted(.85, 0), fine = lite ? .07 : .045;
   const SARIS = ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'], SHIRTS = ['#f4f0e6', '#e8e2d2', '#b9c7d6', '#e9862a', '#8b9a72'];
-  const line = [], awake = [], asleep = [], swim = [], bench = [], stalls = [], sellers = [], bathers = [], bowls = [], shoes = [], sit = { stepman: [], stepwoman: [], benchman: [], benchwoman: [], floorman: [], floorwoman: [] };
-  let last = 0; const busy = ([x, y], r = 4) => Math.hypot(x - AARTI[0], y - AARTI[1]) < r;      // room for the aarti
+  const fence = [], boxes = [], line = [], awake = [], asleep = [], swim = [], bench = [], stalls = [], sellers = [], bathers = [], bowls = [], shoes = [], sit = { stepman: [], stepwoman: [], benchman: [], benchwoman: [], floorman: [], floorwoman: [] };
+  let last = 0; const busy = ([x, y], r = 4) => Math.hypot(x - AARTI[0], y - AARTI[1]) < r || Math.hypot(x - BRIDGE.to[0], y - BRIDGE.to[1]) < r * 3;      // room for the aarti and the way onto the bridge
   for (const [ax, ay, bx, by] of shores) {
     const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx, a = Math.atan2(dy, dx), face = Math.atan2(-nx, ny), at = (d, o) => [ax + dx * d + nx * o, ay + dy * d + ny * o];
     if (l < 14) continue;                                       // n points at the water; d runs along the shore, o out over the water
-    if (l > 30) for (let d = 9.5; d < l - 9.5; d += 3) line.push([...at(d, 8), WATER, a, 1]);
-    for (let d = 10; l > 30 && d < l - 10; d += .7 + rnd() * .8) { if (Math.sin(d * .11 + ax) < .35) continue; (rnd() < .4 ? awake : asleep).push([...at(d, 8), WATER + .07, rnd() * 6.28, .85 + rnd() * .25, rnd() < .16 ? '#a48a6a' : '#f1ede2']); }
+    const near = Math.hypot((ax + bx) / 2 - 11, (ay + by) / 2 - 243) < 25;                     // beside the bridge the line is a fence with a rail
+    if (l > 30) for (let d = 9.5; d < l - (near ? 6 : 9.5); d += 3) (near ? fence : line).push([...at(d, 8), WATER, a, 1]);
+    if (l > 34) for (let d = 9; d < l - 8; d += 46) boxes.push([...at(d, -1.3), 0, a, 1]);
+    for (let d = 10; !near && l > 30 && d < l - 10; d += .7 + rnd() * .8) { if (Math.sin(d * .11 + ax) < .35) continue; (rnd() < .4 ? awake : asleep).push([...at(d, 8), WATER + .07, rnd() * 6.28, .85 + rnd() * .25, rnd() < .16 ? '#a48a6a' : '#f1ede2']); }
     if (l > 30) for (let d = 20; d < l - 12; d += 26 + rnd() * 30) for (const i of range(1 + Math.floor(rnd() * 4))) swim.push([...at(d + i * .8, 15 + rnd() * 5), WATER - .22, 0, .9 + rnd() * .2, rnd() < .15 ? '#a48a6a' : '#f1ede2']);
     for (let d = 3; d < l - 3; d += 1) {
       const r = rnd(); if (busy(at(d, 0))) continue;
@@ -63,6 +66,9 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
     }
   }
   scatter(join([[box(3.02, .14, .2), '#8d8676', 0, 0], [rod(.1, .5, 10), '#7d7568', 0, .02], [rod(.105, .17, 10, .09), '#c4512a', 0, .2]]), line, 200, 420);
+  scatter(join([[box(.2, 1.1, .2), '#5d5040', -1.5, .1], [box(3, .13, .1), '#6d5f4c', 0, .5], [box(3, .08, .08), '#5d5040', 0, .12]]), fence, 200, 420);
+  scatter(join([[box(.16, .95, .16), RED, 0, .47], [box(.62, .4, .4), '#b04a30', 0, 1.1]]), boxes, 150, 200);
+  causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, walls, lay, Mesher }, bench, sit, rnd);
   for (const [list, neck] of [[awake, 'up'], [asleep, 'down']]) scatter(goose(neck, true, lite ? .045 : .03), list, 80, 125, body);
   scatter(goose('up', false, lite ? .045 : .03), swim, 120, 125, swimming(tinted(.85, 0)));
   for (const [k, list] of Object.entries(sit)) { const sari = k.endsWith('woman'); for (const it of list) it[5] ??= pick(sari ? SARIS : SHIRTS); scatter(sitting(k.replace(/(wo)?man$/, ''), sari, fine), list, 80, 125, body); }
@@ -77,15 +83,18 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
 
   // ---------- the arched bridge from the ghat to the temple ----------
   const [[sx, sy], [ex, ey]] = [BRIDGE.from, BRIDGE.to], L = Math.hypot(ex - sx, ey - sy), ux = (ex - sx) / L, uy = (ey - sy) / L, turn = Math.atan2(uy, ux), spot = (u, o) => [sx + ux * u - uy * o, sy + uy * u + ux * o], lift = u => deck(...spot(u, 0)), N = 32;
+  const arches = [[5.4, 2.9], [13.2, 3.5]];                       // two wide arches: middle, half width
   const face = holes => { const s = new THREE.Shape([[0, -1.5], [L, -1.5], ...range(N + 1).map(i => [L * (1 - i / N), lift(L * (1 - i / N)) + .1])].map(a => new THREE.Vector2(...a)));
-    if (holes) for (const i of range(5)) { const c = 2.1 + i * 3.45, top = lift(c) - .22, w = 1.32, foot = Math.min(top - .3, WATER + .35), p = range(17).map(k => { const t = PI * (1 - k / 16); return new THREE.Vector2(c + Math.cos(t) * w, foot + Math.sin(t) * (top - foot)); }); s.holes.push(new THREE.Path([new THREE.Vector2(c - w, -1.4), ...p, new THREE.Vector2(c + w, -1.4)])); } return s; };
-  const HALF = BRIDGE.half + .25, parts = [];
+    if (holes) for (const [c, w] of arches) { const top = lift(c - w * .35) - .2, foot = WATER + .1, p = range(21).map(k => { const t = PI * (1 - k / 20); return new THREE.Vector2(c + Math.cos(t) * w, foot + Math.sin(t) ** .8 * (top - foot)); }); s.holes.push(new THREE.Path([new THREE.Vector2(c - w, -1.4), ...p, new THREE.Vector2(c + w, -1.4)])); } return s; };
+  const HALF = BRIDGE.half + .25, parts = [], M = 26, seg = L / M, tilt = u => Math.atan((lift(u + .3) - lift(u - .3)) / .6), slab = (u, h, z, len, tall, deep, hex) => parts.push([box(len / Math.cos(tilt(u)), tall, deep), hex, u, lift(u) + h, z, [1, 1, 1], [0, 0, tilt(u)]]);
   for (const s of [-1, 1]) {
-    const z = -s * HALF; parts.push([new THREE.ExtrudeGeometry(face(true), { depth: .3, bevelEnabled: false }), WHITE, 0, 0, z - .15], [new THREE.ExtrudeGeometry(face(false), { depth: .06, bevelEnabled: false }), '#4a372d', 0, 0, z * .955 - .03]);
-    for (const [h, r, hex] of [[.13, .09, RED], [.5, .045, WHITE], [.98, .075, WHITE]]) for (const i of range(N)) parts.push(tube(P(L * i / N, lift(L * i / N) + h, z), P(L * (i + 1.04) / N, lift(L * Math.min(1, (i + 1.04) / N)) + h, z), r)(hex));
-    for (const i of range(15)) { const u = .1 + (L - .2) * i / 14, big = i % 7 === 0; parts.push([box(big ? .34 : .14, big ? 1.35 : 1, big ? .34 : .14), WHITE, u, lift(u) + (big ? .6 : .48), z], ...(big ? [[box(.44, .1, .44), RED, u, lift(u) + 1.3, z], [rod(.035, 2.2, 8), IRON, u, lift(u) + 2.4, z], [box(.9, .04, .04), IRON, u, lift(u) + 3.3, z], ...[-.42, .42].flatMap(k => [[ball(.13, 10, 8), '#fff4d8', u + k, lift(u) + 3.1, z], [rod(.12, .1, 8, .02), IRON, u + k, lift(u) + 3.25, z]])] : [])); }
+    const z = -s * HALF; parts.push([new THREE.ExtrudeGeometry(face(true), { depth: .3, bevelEnabled: false }), WHITE, 0, 0, z - .15], [new THREE.ExtrudeGeometry(face(false), { depth: .06, bevelEnabled: false }), '#241d19', 0, 0, z * .955 - .03]);
+    for (const i of range(M)) { const u = seg * (i + .5); slab(u, .17, -s * (HALF - .12), seg + .02, .26, .42, '#8c4335'); slab(u, .88, z, seg - .02, .46, .16, WHITE); if (i % 2) slab(u, .46, z, .3, .4, .15, WHITE); parts.push([box(.025, Math.max(.1, lift(u) + .7), .02), '#c9c1b2', u, (lift(u) - .7) / 2, z - s * .16]); }   // white slabs on short feet above a red kerb
     walls.add(...spot(0, s * BRIDGE.half), ...spot(L, s * BRIDGE.half));
   }
+  for (const i of range(M - 2)) slab(seg * (i + 1.5), .19, 0, seg + .02, .34, .46, i % 2 ? '#8f4537' : '#874033');
+  for (const u of [.9, L - .9]) { parts.push([box(.75, .62, .75), RED, u, lift(u) + .3], ...lamp({ rod, ball, lathe, tube }, 2, false).map(([g, c, x = 0, y = 0, z = 0, ...rest]) => [g, c, x + u, y + lift(u) + .6, z, ...rest])); }
+  walls.add(...spot(.6, 0), ...spot(L - .6, 0));
   place(join(parts), ...spot(0, 0), 0, turn, stone);
   const top = new Mesher(), col = [.62, .4, .3]; for (const i of range(N)) { const u = L * i / N, v = L * (i + 1) / N, h = q => lift(q) + .05, q = [[u, -HALF], [v, -HALF], [v, HALF], [u, HALF]].map(([a, o]) => { const [x, y] = spot(a, o); return [x, h(a), -y]; }); top.quad(...q, [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], col); }
   const road = top.mesh(photo('paving', 2.4, { flat: true, roughness: .95 })); road.receiveShadow = true; scene.add(road);

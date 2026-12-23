@@ -1,7 +1,8 @@
 // Brahma Sarovar: the Krishna-Arjuna rath, the Sarveshwar temple, the arcade and the ghats, modelled by eye from the photos listed in credits.txt.
 import * as THREE from 'three';
 import { sculpt, man, woman, tinted } from './street.js';
-import { deck } from './plots.js';
+import { deck, onCauseway } from './plots.js';
+import { railing } from './causeway.js';
 
 const PI = Math.PI, B = '#97806c', D = '#655345', G = '#b79c82';     // bronze: body, shade, polished edges
 const CREAM = '#e8cba6', PINK = '#d9aa90', MAROON = '#c48877', WHITE = '#f3efe6', OXIDE = '#8e3a30';
@@ -35,11 +36,11 @@ const facets = quads => {                                       // flat four-cor
   const p = [], n = []; for (const [a, b, c, d] of quads) { const v = [a, b, c, a, c, d].map(q => new THREE.Vector3(...q)), k = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize(); for (const q of v) { p.push(q.x, q.y, q.z); n.push(k.x, k.y, k.z); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return g;
 };
-const panel = (w, top, hole, depth) => {                        // a flat wall panel with an arch cut out of its lower edge
+export const panel = (w, top, hole, depth) => {                        // a flat wall panel with an arch cut out of its lower edge
   const s = new THREE.Shape([[-w / 2, hole[0][1]], ...hole, [w / 2, hole[0][1]], [w / 2, top], [-w / 2, top]].map(a => new THREE.Vector2(...a)));
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
 };
-const written = (w, h, back, draw) => {                         // lettering on a board
+export const written = (w, h, back, draw) => {                         // lettering on a board
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'); g.fillStyle = back; g.fillRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, c.width, c.height);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: .5 }));
 };
@@ -126,6 +127,19 @@ export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo,
   return { corners, inside: (x, y) => { const dx = x - X, dy = y - Y; return Math.abs(dx * c + dy * s) < FX && Math.abs(-dx * s + dy * c) < FY; } };
 }
 
+// A copper relief: a height picture of pilgrims, water, hills and a tree, coloured by height and lit as if raised
+function copper(k) {
+  const W = 512, H = 320, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); let seed = 91 + k * 37; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const oval = (x, y, a, b, v) => { g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }, stroke = (v, w, ...p) => { g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+  const figure = (x, y, s, v) => { oval(x, y - s * .86, s * .09, s * .11, v); oval(x, y - s * .97, s * .07, s * .06, v - 20); stroke(v, s * .2, [x, y - s * .68], [x, y - s * .42]); stroke(v - 25, s * .24, [x, y - s * .38], [x, y - s * .08]); stroke(v + 15, s * .07, [x - s * .13, y - s * .68], [x - s * .2, y - s * .5], [x, y - s * .56]); stroke(v + 15, s * .07, [x + s * .13, y - s * .68], [x + s * .2, y - s * .5], [x, y - s * .56]); };
+  g.fillStyle = '#5a5a5a'; g.fillRect(0, 0, W, H); for (let i = 0; i < 26; i++) { const y = 170 + i * 5.6 + rnd() * 3, p = []; for (let x = 0; x <= W; x += 16) p.push([x, y + Math.sin(x * .03 + i * 1.7 + k) * 5]); stroke(i % 2 ? 112 : 74, 3, ...p); }
+  for (let i = 0; i < 9; i++) oval(rnd() * W, 312, 40 + rnd() * 40, 14 + rnd() * 18, 105 + rnd() * 30); const tx = [70, 440, 250, 400][k]; stroke(125, 13, [tx, 190], [tx + 6, 70]); for (let i = 0; i < 26; i++) oval(tx + (rnd() - .5) * 130, 58 + (rnd() - .5) * 74, 17, 10, 95 + rnd() * 70);
+  const lead = [360, 150, 120, 200][k]; figure(lead, 292, 190, 175); if (k === 0) { oval(lead, 98, 62, 24, 165); oval(lead, 106, 52, 16, 110); stroke(170, 5, [lead + 40, 110], [lead + 40, 230]); } for (let i = 0; i < 5; i++) figure(k % 2 ? 300 + i * 40 : 30 + i * 44 + (k === 2) * 190, 200 + (i % 2) * 14, 92, 150);
+  g.strokeStyle = '#d0d0d0'; g.lineWidth = 12; g.strokeRect(6, 6, W - 12, H - 12); g.filter = 'blur(1.5px)'; g.drawImage(c, 0, 0); g.filter = 'none';
+  const high = document.createElement('canvas'); high.width = W; high.height = H; high.getContext('2d').drawImage(c, 0, 0); const d = g.getImageData(0, 0, W, H), lo = [82, 38, 20], hi = [222, 134, 78]; for (let i = 0; i < d.data.length; i += 4) { const v = Math.min(1, d.data[i] / 200); for (let q = 0; q < 3; q++) d.data[i + q] = lo[q] + (hi[q] - lo[q]) * v; } g.putImageData(d, 0, 0);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return new THREE.MeshStandardMaterial({ map, bumpMap: new THREE.CanvasTexture(high), bumpScale: 5, roughness: .5, metalness: .25 });
+}
+
 // One spire: a drum, a flared lip and a straight taper with a maroon band inlaid on each face
 function spire(w, drum, h, lathe, ball) {
   const oct = (a, y) => { const c = a * .72; return [[c, y, a], [a, y, c], [a, y, -c], [c, y, -a], [-c, y, -a], [-a, y, -c], [-a, y, c], [-c, y, a]]; };
@@ -149,44 +163,63 @@ export function temple({ join, box, rod, ball, lathe, scatter, place, scene, pho
   const bays = []; for (const [n, L, off, ry] of [[0, len, wide / 2, 0], [1, len, -wide / 2, PI], [2, wide, len / 2, PI / 2], [3, wide, -len / 2, -PI / 2]]) { const k = Math.round(L / BAY), w = L / k; for (const i of range(k)) { const u = -L / 2 + w * (i + .5), [x, y] = n < 2 ? at(u, off) : at(off, u); bays.push([x, y, 0, turn + ry, w / BAY]); } }
   scatter(bay, bays, 1000, 420, stone);
   const IN = 3.4; put([[box(len - .4, .22, wide - .4), PINK, 0, H - .06], [box(len - .2, .1, wide - .2), '#cfc6ba', 0, .05], [box(len - IN * 2, H, wide - IN * 2), '#d8ae95', 0, H / 2], [box(len - IN * 2 + .1, .5, wide - IN * 2 + .1), MAROON, 0, .3], ...range(4).map(i => [box(i % 2 ? .12 : 1.5, 2.6, i % 2 ? 1.5 : .12), '#3d2a22', [0, len / 2 - IN, 0, IN - len / 2][i], 1.4, [wide / 2 - IN, 0, IN - wide / 2, 0][i]])], 0, 0, 0);
-  put([[box(len * .6, 1.5, wide * .55), CREAM, 0, .75], [box(len * .6 + .3, .18, wide * .55 + .3), PINK, 0, 1.55]], 0, 0, H);
-  const raise = (x, z, w, drum, h) => put(spire(w, drum, h, lathe, ball), x, z, H + .1);
+  put([[box(len * .6, 1, wide * .55), CREAM, 0, .5], [box(len * .6 + .3, .15, wide * .55 + .3), PINK, 0, 1.05]], 0, 0, H);
+  const K = len / 40, raise = (x, z, w, drum, h) => put(spire(w * K, drum * K, h * K, lathe, ball), x, z, H + .1);
   raise(0, 0, 10.5, 4.6, 20.5); raise(-len * .28, wide * .24, 9, 2.6, 16.4); raise(-len * .28, -wide * .24, 9, 2.6, 16.4); raise(len * .3, wide * .02, 7.6, 3.8, 13.6);
   for (const s of [-1, 1]) { raise(len * .22, s * wide * .27, 4.6, 2.8, 10.8); raise(len * .36, s * wide * .24, 3.6, 2.2, 8.6); }
   for (const ry of [0, PI]) { const m = written(5.4, 1.15, '#b8322a', (g, w, h) => { g.fillStyle = '#fff4d0'; g.font = '700 118px Mukta, sans-serif'; g.fillText('श्री सर्वेश्वर महादेव मंदिर', w / 2, h * .54); }), [x, y] = at(0, (ry ? -1 : 1) * (wide / 2 + .3)); m.position.set(x, H + .98, -y); m.rotation.y = turn + ry; scene.add(m); }
 }
 
-export function banks({ join, box, rod, ball, scatter, walls, roads, stone, photo, lite }, ponds, outer, island, home) {
+export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, stone, photo, lite }, ponds, outer, island, home) {
   // the arcade: white arches on dark red pillars, with a red back wall that is open now and then
-  const bays = [], open = [], hall = [], HALL = [190, -278.7]; let n = 0;   // the two-storey building stands between two bathing platforms, as in the photo; which side of the tank is a guess
+  // the covered walk: painted pillars, white vaults, a rounded coping over open slots, and a copper relief above every second pillar
+  const plain = [], relief = [], open = [], hall = [], cots = [], bins = [], art = [[], [], [], []], HALL = [-212, 299.2], HOUSE = [36, 260], B = 3.2; let n = 0, house = null;
   for (const [ax, ay, bx, by] of outer) {
     const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
-    for (let d = 2; d < l - 2; d += 4) {
-      const x = ax + dx * d, y = ay + dy * d, r = roads.nearest(x, y, 9); if (r && r.d < r.line[4] / 2 + 3.2) continue;
-      const gap = n++ % 7 === 3, it = [x, y, 0, Math.atan2(dy, dx), 1]; (Math.hypot(x - HALL[0], y - HALL[1]) < 48 ? hall : gap ? open : bays).push(it); walls.add(x - dx * 2, y - dy * 2, x - dx * 2 + .05, y - dy * 2);
-      if (!gap) walls.add(x - dx * 2 + dy * 1.4, y - dy * 2 - dx * 1.4, x + dx * 2 + dy * 1.4, y + dy * 2 - dx * 1.4);
+    for (let d = 2; d < l - 2; d += B) {
+      const x = ax + dx * d, y = ay + dy * d, r = roads.nearest(x, y, 9); if (r && r.d < r.line[4] / 2 + 3.2 || Math.hypot(x + 20.8, y - 269) < 7.4) continue;
+      const it = [x, y, 0, Math.atan2(dy, dx), 1]; if (Math.hypot(x - HOUSE[0], y - HOUSE[1]) < 5.6) { house ??= [HOUSE[0], HOUSE[1], 0, it[3], 1]; continue; }
+      const i = n++, gap = i % 14 === 6, big = Math.hypot(x - HALL[0], y - HALL[1]) < 48, off = (u, o) => [x + dx * u + dy * o, y + dy * u - dx * o]; (big ? hall : gap ? open : i % 2 ? relief : plain).push(it);   // o runs away from the water
+      if (i % 2 && !big) art[(i >> 1) % 4].push([...off(-B / 2, -1.99), 3.62, it[3] + PI, 1]);
+      walls.add(...off(-B / 2, -1.5), ...off(-B / 2, -.6)); if (!gap) walls.add(...off(-B / 2, 1.6), ...off(B / 2, 1.6));
+      if (!gap && !big && i % 3 === 1) { cots.push([...off(.1, .7), .16, it[3], 1]); } if (i % 13 === 5) { bins.push([...off(-B / 2, -2.3), 0, it[3], 1]); walls.add(...off(-B / 2 - .5, -2.3), ...off(-B / 2 + .5, -2.3)); }
     }
   }
-  const curve = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.72, 2.05 + Math.sin(a) * .82]; });
-  const pillar = z => [...range(4).map(i => [box(.62, .5, .62), ['#a4695a', '#9a6152', '#ab7060', '#a06656'][i], -2, .26 + i * .51, z]), [box(.6, 2, .6), '#5f3a31', -2, 1.03, z], [box(.7, .07, .7), '#8a564a', -2, 2.07, z]];   // sandstone blocks with dark joints
-  const frame = [...pillar(-1.3), ...pillar(1.25), [panel(4, 3.3, curve, 3.1), WHITE, 0, 0, -.02], [rod(.17, .05, 14), '#e9dfc8', 0, 2.85], [box(4.02, .16, 3.2), '#e4ddd0', 0, 3.32], [box(4.02, .55, .16), WHITE, 0, 3.62, -1.6], [box(4.02, .1, .28), '#d8d0c2', 0, 3.92, -1.6], [box(4.02, .5, .14), WHITE, 0, 3.6, 1.55]];
-  scatter(join(frame), open, 400, 900, stone); scatter(join([...frame, [box(4, 3.2, .14), '#6e2f2c', 0, 1.6, 1.42], [box(3.2, .42, .5), '#b9afa2', 0, .22, 1.1]]), bays, 400, 900, stone);
+  const BRICK = '#96543f', COPPER = '#9a5c38', curve = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.32, 2.1 + Math.sin(a) * .75]; }), h2 = -B / 2;
+  const frame = [[box(.56, 2.1, 1.3), BRICK, h2, 1.05, -1.02], [box(.58, .05, 1.32), '#d9d2c4', h2, 2.1, -1.02], [box(.4, 2.1, .4), '#e4ded2', h2, 1.05, 1.3], [panel(B, 3.1, curve, 3.3), WHITE, 0, 0, 0], [box(B, .16, 3.5), BRICK, 0, .08, -.05], [rod(.16, .05, 12), '#e9dfc8', 0, 2.83]];
+  const coping = [[box(B, .1, .2), COPPER, 0, 3.12, -1.66], [box(B, .12, .2), COPPER, 0, 3.6, -1.62], ...[-.8, .8].map(x => [box(.2, .46, .3), WHITE, x, 3.36, -1.5]), [new THREE.CylinderGeometry(.27, .27, B, 10, 1, false, 0, PI), WHITE, 0, 3.66, -1.42, [1, 1, 1], [0, 0, PI / 2]], [box(B, .06, .54), WHITE, 0, 3.66, -1.42]];
+  const pennant = ['#b85a78', '#4a3f8f', '#58a05a'].flatMap((c, i) => [[box(.13, .5 + (i === 1) * .14, .02), c, h2 - .14 + i * .14, 2.78 - (i === 1) * .07, -1.665]]);
+  const mount = [[box(2.36, 1.5, .24), '#e9e3d8', h2, 3.62, -1.78], [box(.1, 1.75, .3), WHITE, h2 - 1.2, 3.72, -1.78], [box(.1, 1.75, .3), WHITE, h2 + 1.2, 3.72, -1.78], ...[-1, 1].map(s => [ball(.2, 8, 6), COPPER, h2 + s * .2, 2.78, -1.68, [1.5, .7, .3], [0, 0, s * .5]]), [ball(.13, 8, 6), COPPER, h2, 2.55, -1.68, [.8, 1.5, .4]], ...[-.35, 0, .35].map((x, i) => [new THREE.TorusGeometry(i === 1 ? .15 : .11, .045, 5, 12), COPPER, h2 + x, 4.42, -1.86]), ...[-1, 1].map(s => [box(.5, .16, .14), COPPER, h2 + s * .95, 4.42, -1.86, [1, 1, 1], [0, 0, s * .4]])];
+  const back = [[box(B, 3, .14), '#d8d0c3', 0, 1.6, 1.6], [box(B, .3, .16), BRICK, 0, .3, 1.53]];
+  scatter(join([...frame, ...coping, ...pennant, ...back]), plain, 300, 900, stone); scatter(join([...frame, ...coping, ...mount, ...back]), relief, 300, 900, stone); scatter(join([...frame, ...coping, ...pennant]), open, 300, 900, stone);
+  art.forEach((list, k) => scatter(new THREE.PlaneGeometry(2.3, 1.44), list.map(([x, y, h, a, s]) => [x, y, h, a, s]), 300, 420, copper(k)));
+  scatter(join([[box(1.9, .07, .85), '#8a5f3a', 0, .42], ...[-.85, .85].flatMap(x => [-.36, .36].map(z => [box(.07, .42, .07), '#7a5232', x, .21, z])), [box(1.5, .08, .8), '#a33a36', .15, .49], [box(.32, .12, .7), '#e2d9c6', -.75, .52]]), cots, 100, 110);
+  scatter(join([...[-.24, .24].flatMap((x, i) => [[box(.4, .7, .4), '#27357d', x, .55], [box(.44, .26, .44), i ? '#2a9a45' : '#2f3f8f', x, 1.02], [box(.3, .12, .02), '#101318', x, 1.02, -.23]]), ...[-.49, 0, .49].map(x => [box(.04, 1, .04), '#1d1e20', x, .5]), [box(1, .04, .3), '#1d1e20', 0, .16]]), bins, 100, 120);
+  if (house) {                                                  // the open stone pavilion opposite the bridge
+    const S = '#d3b48c', M = '#a8604a', parts = [], [hx, hy, , a] = house, at = (x, z) => [hx + x * Math.cos(a) + z * Math.sin(a), hy + x * Math.sin(a) - z * Math.cos(a)], taper = w => new THREE.CylinderGeometry(w * .5, w * .78, 5.2, 4).rotateY(PI / 4);
+    for (const x of [-4.4, 0, 4.4]) for (const z of [-2.2, 2.6]) { parts.push([taper(1), S, x, 2.6, z]); const [u, v] = at(x, z); for (const [p, q] of [[-.4, -.4], [.4, .4], [-.4, .4], [.4, -.4]]) walls.add(u + p, v + q, u + p + .05, v + q); }
+    const arch = range(13).map(i => { const q = PI * (1 - i / 12); return [Math.cos(q) * 1.75, 5.2 + Math.sin(q) * .6]; });
+    for (const x of [-2.2, 2.2]) for (const z of [-2.2, 2.6]) parts.push([panel(4.4, 6.9, arch, .7), S, x, 0, z], ...[-1.3, 1.3].map(k => [box(1.5, .62, .76), M, x + k * .8, 6.35, z]));
+    parts.push(...[-4.4, 4.4].flatMap(x => [[box(.7, 1.7, 4.8), S, x, 6.05, .2], [box(.76, .62, 3), M, x, 6.35, .2]]), [box(10.2, .25, 6.4), S, 0, 7, .2], [box(9, .06, 5), '#5d4a3c', 0, 5.25, .2], ...spire(4.6, .5, 4.6, lathe, ball).map(([g, c, x = 0, y = 0, z = 0, ...rest]) => [g, c, x, y + 7.1, z + .2, ...rest]));
+    scatter(join(parts), [house], 300, 900, stone);
+  }
 
   // the building: the same walk below, an open red and white gallery above, and a small spire at each end
-  const upper = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.6, 5.75 + Math.sin(a) * .7]; }), R = '#a83a30';
-  scatter(join([...frame, ...[-1.3, 1.25].flatMap(z => [[box(.42, 2.4, .42), R, -2, 4.7, z], [panel(4, 6.75, upper, .24), WHITE, 0, 0, z], [box(4.02, .12, .3), R, 0, 6.6, z]]), [box(4.02, .16, 3.3), '#e4ddd0', 0, 6.82], [box(4.02, .4, .16), R, 0, 7.05, -1.6], [box(4.02, .08, .24), WHITE, 0, 7.28, -1.6], [box(4.02, .07, .08), R, 0, 4.5, -1.3], ...range(6).map(i => [box(.06, .85, .06), R, -1.67 + i * .67, 4.05, -1.3])]), hall, 400, 900, stone);
+  const upper = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.3, 5.75 + Math.sin(a) * .7]; }), R = '#94493c';
+  scatter(join([...frame, ...[-1.3, 1.25].flatMap(z => [[box(.42, 2.6, .42), R, h2, 4.5, z], [panel(B, 6.75, upper, .24), WHITE, 0, 0, z], [box(B, .12, .3), R, 0, 6.6, z]]), [box(B, .16, 3.4), WHITE, 0, 3.2], [box(B, .16, 3.3), '#e4ddd0', 0, 6.82], [box(B, .4, .16), R, 0, 7.05, -1.6], [box(B, .08, .24), WHITE, 0, 7.28, -1.6], [box(B, .07, .08), R, 0, 4.5, -1.3], ...range(5).map(i => [box(.06, .85, .06), R, -1.28 + i * .64, 3.95, -1.3])]), hall, 400, 900, stone);
   scatter(join([[box(4.6, 8, 3.9), R, 0, 4], ...[-2.31, 2.31].map(x => [box(.1, 7.2, 3.2), WHITE, x, 3.8]), ...[1.7, 5.6].flatMap(y => [[box(3, 2.7, .12), WHITE, 0, y, -1.95], [box(1.7, 2.1, .14), '#4a2d27', 0, y - .1, -1.98]]), [box(5, .22, 4.3), WHITE, 0, 8.05], [box(3.4, .7, 3), WHITE, 0, 8.5], [new THREE.ConeGeometry(1.9, 3.6, 4), '#c98f78', 0, 10.6, 0, [1, 1, 1], [0, PI / 4, 0]], [ball(.22), '#d9a62e', 0, 12.4], [rod(.05, .8, 6, 0), '#d9a62e', 0, 12.9]]), [hall[0], hall.at(-1)], 400, 900, stone);
 
   // along the water: white rails on the middle island, posts and a chain off the bathing steps, tall lights, pilgrims
-  const rails = [], shores = [], masts = [], men = [], women = []; let k = 0, seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const rails = [], lattice = [], HUES = ['#d5dcdf', '#8a5a44', '#a86a55', '#2f7fd0', '#9c3a35', '#b5605c'], shores = [], masts = [], men = [], women = []; let k = 0, seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const near = (x, y) => Math.min(...outer.map(([ax, ay, bx, by]) => Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)));
   for (const pond of ponds) pond.forEach(([ax, ay], i) => {
     const [bx, by] = pond[(i + 1) % pond.length], l = Math.hypot(bx - ax, by - ay); if (l < 1.5) return; const dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx, mx = (ax + bx) / 2, my = (ay + by) / 2, a = Math.atan2(dy, dx), bathing = near(mx, my) < 40 && !island(mx, my);
-    if (deck(mx + nx * -.6, my + ny * -.6) > 0) return; if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
+    if (deck(mx + nx * -.6, my + ny * -.6) > 0) return; if (onCauseway(mx, my)) { const c = Math.round(l / 2.4); for (let q = 0; q < c; q++) { const t = (q + .5) / c; lattice.push([ax + (bx - ax) * t - nx * .25, ay + (by - ay) * t - ny * .25, 0, a, l / c / 2.4, HUES[Math.floor(q / 3 + i) % 6]]); } return; } if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
     shores.push([ax, ay, bx, by]);
     for (let d = 6; d < l; d += 1) { if (k++ % 64 === 20) masts.push([ax + dx * d - nx * 5, ay + dy * d - ny * 5, 0, a, 1]); if (rnd() < (lite ? .03 : .075)) { const s = Math.floor(rnd() * 5), o = s * .75 - .35, u = ax + dx * d + nx * o, v = ay + dy * d + ny * o, it = [u, v, s * -.2, rnd() * 6.28, .95 + rnd() * .12]; rnd() < .55 ? men.push([...it, ['#f4f0e6', '#e8e2d2', '#e9862a', '#f0c22e', '#b9c7d6'][Math.floor(rnd() * 5)]]) : women.push([...it, ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'][Math.floor(rnd() * 6)]]); } }
   });
   scatter(join([[box(.16, 1.1, .16), WHITE, -1, .55], [rod(.075, .12, 8, .02), '#b8322a', -1, 1.16], ...[.28, .6, .92].map(y => [box(2.02, .13, .09), WHITE, 0, y])]), rails, 120, 260, stone);
+  scatter(railing({ join, box, rod }), lattice, 120, 300, tinted(.55, .15));
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
   for (const [make, list] of [[man, men], [woman, women]]) scatter(make(lite ? .07 : .05), list, 80, 130, tinted(.85, 0));
   return shores;

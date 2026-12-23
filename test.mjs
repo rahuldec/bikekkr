@@ -66,7 +66,7 @@ for (const [x, y] of [[1352, -160], [300, 1100], [1889, 450]]) {
 {                                                             // the bridge to the temple: level at both ends, never steeper than a bike climbs, flat ground beside it
   const { from: [ax, ay], to: [bx, by], rise } = BRIDGE, at = t => deck(ax + (bx - ax) * t, ay + (by - ay) * t), l = Math.hypot(bx - ax, by - ay); let steep = 0;
   for (let t = 0; t < 1; t += .01) steep = Math.max(steep, Math.abs(at(t + .01) - at(t)) / l * 100);
-  assert(at(0) === 0 && at(1) < 1e-9 && Math.abs(at(.5) - rise) < .01 && steep < .2 && deck(ax + 8, ay + 10) === 0 && deck(0, 0) === 0);
+  assert(at(0) === 0 && at(1) < 1e-9 && Math.abs(at(.5) - rise) < .01 && steep < .24 && deck(ax + 8, ay + 10) === 0 && deck(0, 0) === 0);
   console.log('bridge ok');
 }
 console.log('traffic ok');

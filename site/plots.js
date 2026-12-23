@@ -3,7 +3,10 @@ export const FRONT = 6.7, DEPTH = 9, STEP = .9;                // metres from th
 const KINDS = ['kirana', 'cloth', 'sweets', 'cloth', 'steel', 'medical', 'kirana', 'pooja', 'books', 'shoes', 'tea', 'cloth', 'bangles', 'mobile', 'kirana', 'sweets', 'tools'];
 
 // The arched bridge from the north ghat to the Sarveshwar temple: the only ground in the game that is not flat.
-export const BRIDGE = { from: [37.95, 221.2], to: [41.6, 244.3], half: 3.3, rise: 1.3 };
+export const BRIDGE = { from: [37.95, 221.2], to: [42.05, 247.2], half: 3.3, rise: 1.7 };
+// The road between the two tanks, north of the middle island and south of it: from, to, half its width.
+export const CAUSEWAY = [[[-23.3, 250], [-42.8, 125.2], 8.1], [[-65.95, -51.7], [-90.9, -211.4], 8.7]];
+export const onCauseway = (x, y) => CAUSEWAY.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), t = ((x - ax) * dx + (y - ay) * dy) / l; return t > 5 && t < l - 5 && Math.abs((x - ax) * dy - (y - ay) * dx) / l < 11; });
 export const deck = (x, y) => {                                 // how high the ground is here
   const { from: [ax, ay], to: [bx, by], half, rise } = BRIDGE, dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), t = ((x - ax) * dx + (y - ay) * dy) / l / l;
   return t <= 0 || t >= 1 || Math.abs((x - ax) * dy - (y - ay) * dx) / l > half + .5 ? 0 : rise * Math.sin(Math.PI * t) ** 2;
