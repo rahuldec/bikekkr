@@ -255,6 +255,9 @@ export function waterSurface(polys, level) {
   return { root, lighten, hidden, turn, sea: w.material.uniforms, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
 }
 
+// One pixel that is not a number, in the picture that shiny things reflect, spreads through its smaller copies and turns the whole bike white. So every surface is kept between 0 and 30; max comes first, as it turns such a value into 0.
+THREE.ShaderChunk.opaque_fragment = 'outgoingLight = min(max(outgoingLight, vec3(0.)), vec3(30.));\n' + THREE.ShaderChunk.opaque_fragment;
+
 // ---------- reflections: a small picture of the street around the rider, taken one side at a time ----------
 const seen = { mTex: { value: null }, mAt: { value: V3(0, 1.8, 0) } };
 // base: how mirror-like the surface is seen straight on (GLSL); metal: tints what it reflects with its own colour
