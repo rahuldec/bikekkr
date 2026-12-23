@@ -1,0 +1,11 @@
+KURUKSHETRA BY CYCLE
+
+Map: streets, water, parks, railway and mapped buildings (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+city.json is a database derived from OpenStreetMap and is available under the same licence.
+
+What is real and what is not
+Real: streets, sarovars, parks, railway, and about 5,100 building outlines.
+Invented: about 20,000 houses that fill streets where the map has no buildings, almost all building heights, trees and lamps.
+Simplified: the Krishna-Arjuna rath, Sheikh Chilli's tomb, temples, gurdwaras and the colonnade are plain models, not copies. The ground is flat.
+
+Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vendor/three-LICENSE.txt)
