@@ -6,16 +6,29 @@ export const stills = [];
 export const stay = (kind, clip, list) => { for (const [x, y, h, turn, size = 1, dye] of list) stills.push({ kind, clip, x, y, h, heading: -turn, size, dye, look: Math.abs(Math.sin(x * 12.9 + y * 78.2) * 43758.5) % 1 }); };
 
 export const MEN = ['boy', 'clerk', 'kurta', 'farmer', 'elder'], WOMEN = ['girl', 'mother', 'granny'];
-const BONES = 21;
+const BONES = 21, RUNS = 20;
+
+// a run, made here from the walk's bones: legs that kick up behind, bent arms, a lean. It starts on the same foot as the walk, so the two blend
+function running(joints, all, clips) {
+  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, P = (x, y, z) => new THREE.Vector3(x, y, z), [at, n] = clips.walk, w = BONES * 12, k = joints[0][1] / .917, { cells, pose } = poser({ joints }, true), foot = i => joints[11].reduce((s, v, j) => s + v * fromHalfFloat(all[(at + i) * w + 11 * 12 + 8 + j]), fromHalfFloat(all[(at + i) * w + 11 * 12 + 11]));
+  let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
+  for (let i = 0; i <= RUNS; i++) {
+    const t = i / RUNS - first / n, turn = [0, .5].map(o => ((t + o) % 1 + 1) % 1);
+    pose(P(0, (.885 + .035 * Math.cos(t * 4 * Math.PI + 2.2)) * k, 0), .2, turn.map((f, j) => { const s = Math.cos(f * 2 * Math.PI); return P((j ? .19 : -.19) * k, (1.08 - s * .1) * k, (-.12 + s * .27) * k); }),
+      turn.map((f, j) => { const u = Math.max(0, f * 2 - 1); return P((j ? .075 : -.075) * k, (.1 + .52 * Math.sin(Math.PI * u ** .72)) * k, -.46 * Math.cos(f * 2 * Math.PI) * k + .06); }));
+    for (let c = 0; c < w; c++) all[(clips.run[0] + i) * w + c] = toHalfFloat(cells[c]);
+  }
+}
 
 export async function loadFolk(base = './people/') {
   const got = async (f, as) => { const r = await fetch(base + f); if (!r.ok) throw Error(f + ' ' + r.status); return r[as](); };
   const [info, bin] = await Promise.all([got('people.json', 'json'), fetch(base + 'people.bin.gz').then(r => { if (!r.ok) throw Error('people.bin.gz ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })]), pics = new THREE.TextureLoader().setPath(base), clips = {}, people = {};
-  let row = 0; for (const [k, [, n]] of Object.entries(info.clips)) { clips[k] = [row, n]; row += n + 1; }            // one extra row: the first frame again, so clips loop smoothly
+  let row = 0; for (const [k, [, n]] of Object.entries(info.clips)) { clips[k] = [row, n]; row += n + 1; } clips.run = [row, RUNS]; row += RUNS + 1;            // one extra row: the first frame again, so clips loop smoothly
   await Promise.all(Object.entries(info.people).map(async ([name, p]) => {
     const map = await pics.loadAsync(name + '.webp'); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
     const from = new Uint16Array(bin, p.anim, p.frames * BONES * 12), w = BONES * 12, all = new Uint16Array(row * w);
     for (const [k, [at, n]] of Object.entries(info.clips)) for (let i = 0; i <= n; i++) all.set(from.subarray((at + i % n) * w, (at + i % n + 1) * w), (clips[k][0] + i) * w);
+    running(p.joints, all, clips);
     const bones = new THREE.DataTexture(all, BONES * 3, row, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; bones.needsUpdate = true;
     people[name] = { stride: p.stride, joints: p.joints, map, bones, rows: row, lods: p.lods.map(l => {
       const g = new THREE.BufferGeometry(), put = (k, A, at, size, norm) => g.setAttribute(k, new THREE.BufferAttribute(new A(bin, at, l.n * size), size, norm));
@@ -65,26 +78,29 @@ export function troupe(scene, { people }, most) {              // most: how many
 // one person posed limb by limb: the player's rider. Places are in the bike's frame (x right, y up, z back); the person faces -z.
 const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 0, 9, 10, 11, 2, 13, 14, 15, 0, 17, 18, 19], UP = new THREE.Vector3(0, 1, 0);
 export function posed({ people }, name, dye) {
-  const p = people[name], v = (x, y, z) => new THREE.Vector3(x, y, z), J = p.joints.map(j => v(...j)), cells = new Float32Array(BONES * 12), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { map: p.map, bones, rows: 1 };
+  const p = people[name], { cells, head, pose } = poser(p, false), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { map: p.map, bones, rows: 1 };
   const g = p.lods[0].clone(); g.setAttribute('act', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); const mesh = new THREE.InstancedMesh(g, moved(new THREE.MeshStandardMaterial({ map: p.map, roughness: .82, alphaTest: .42, side: THREE.DoubleSide }), own, true), 1);
   mesh.customDepthMaterial = moved(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), own, false); mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI)); mesh.setColorAt(0, new THREE.Color(dye)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-  const Q = J.map(() => new THREE.Quaternion()), X = J.map(() => v()), turn = new THREE.Quaternion(), flip = a => v(-a.x, a.y, -a.z), d = v(), m = new THREE.Matrix4(), one = v(1, 1, 1), none = v(1e-4, 1e-4, 1e-4), o = v();
+  return { mesh, head, pose(...a) { pose(...a); bones.needsUpdate = true; } };
+}
+function poser(p, hold) {                                     // hold: whether to show the hands
+  const v = (x, y, z) => new THREE.Vector3(x, y, z), J = p.joints.map(j => v(...j)), cells = new Float32Array(BONES * 12), Q = J.map(() => new THREE.Quaternion()), X = J.map(() => v()), turn = new THREE.Quaternion(), flip = a => v(-a.x, a.y, -a.z), d = v(), m = new THREE.Matrix4(), one = v(1, 1, 1), none = v(1e-4, 1e-4, 1e-4), o = v();
   const joint = b => { const q = PARENT[b]; Q[b].copy(Q[q]); X[b].subVectors(J[b], J[q]).applyQuaternion(Q[q]).add(X[q]); }, point = (b, dir) => { d.subVectors(J[b + 1], J[b]).applyQuaternion(Q[b]).normalize(); Q[b].premultiply(turn.setFromUnitVectors(d, dir)); };
   const reach = (b, to, pole) => {                            // two bones from joint b to a place, the middle joint pushed towards pole
     const l1 = J[b].distanceTo(J[b + 1]), l2 = J[b + 1].distanceTo(J[b + 2]), way = to.clone().sub(X[b]), D = Math.min(way.length(), (l1 + l2) * .999), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D); way.normalize();
     const out = pole.clone().addScaledVector(way, -pole.dot(way)).normalize(), mid = X[b].clone().addScaledVector(way, k).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - k * k))), end = X[b].clone().addScaledVector(way, D);
     point(b, mid.sub(X[b]).normalize()); joint(b + 1); point(b + 1, end.sub(X[b + 1]).normalize()); joint(b + 2);
   };
-  return { mesh, head: v(), pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
+  const head = v(); return { cells, head, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
     X[0].copy(flip(hip)); const back = v(0, Math.cos(lean), Math.sin(lean)); Q[0].setFromUnitVectors(UP, v(0, Math.cos(lean * .4), Math.sin(lean * .4)));
     for (const b of [1, 2]) { joint(b); Q[b].setFromUnitVectors(UP, back); } joint(3); Q[3].setFromUnitVectors(UP, v(0, Math.cos(lean * .5), Math.sin(lean * .5))); joint(4); Q[4].identity();
     for (const [i, s] of [[0, 1], [1, -1]]) {                 // the left of someone facing +z is at +x
       const c = i ? 13 : 5; joint(c); joint(c + 1); reach(c + 1, flip(hands[i]), v(s * .75, -.8, -.25)); joint(c + 4); reach(c + 4, flip(feet[i]), v(s * .35, .6, 1)); Q[c + 6].setFromEuler(new THREE.Euler(.12, s * .12, 0)); joint(c + 7);
     }
     for (let b = 0; b < BONES; b++) {
-      const size = b === 8 || b === 16 ? none : one; m.compose(o.set(0, 0, 0), Q[b], size); const e = m.elements, j = J[b], x = X[b];      // the hands on the grips are drawn by game.js
+      const size = !hold && (b === 8 || b === 16) ? none : one; m.compose(o.set(0, 0, 0), Q[b], size); const e = m.elements, j = J[b], x = X[b];      // the hands on the grips are drawn by game.js
       for (let r = 0; r < 3; r++) { const at = b * 12 + r * 4; cells[at] = e[r]; cells[at + 1] = e[4 + r]; cells[at + 2] = e[8 + r]; cells[at + 3] = x.getComponent(r) - (e[r] * j.x + e[4 + r] * j.y + e[8 + r] * j.z); }
     }
-    bones.needsUpdate = true; this.head.copy(flip(X[4]));
+    head.copy(flip(X[4]));
   } };
 }

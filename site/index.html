@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kurukshetra by bike</title>
-<meta name="claude:search" content="A 3D motorbike game set in Kurukshetra, Haryana. Ride a Hero Honda Splendor around Brahma Sarovar, Sannihit Sarovar, Sheikh Chilli's tomb and the streets of Thanesar, on real OpenStreetMap streets under a real cloudy sky, with leafy trees, reflecting water, markets with Hindi shop signs, moving traffic that keeps left and honks, people who walk, cross and jump aside, wandering cows, scooters, e-rickshaws, a fly-in over the city and a clickable map. An open world bike ride with keyboard and touch controls.">
+<meta name="claude:search" content="A 3D motorbike game set in Kurukshetra, Haryana. Ride a Hero Honda Splendor around Brahma Sarovar, Sannihit Sarovar, Sheikh Chilli's tomb and the streets of Thanesar, on real OpenStreetMap streets under a real cloudy sky, with leafy trees, reflecting water, markets with Hindi shop signs, moving traffic that keeps left and honks, people who walk, cross and jump aside, wandering cows, geese that take off, the sound of temple bells and aarti, getting off to walk, run and sit on the ghats, scooters, e-rickshaws, a fly-in over the city and a clickable map. An open world bike ride with keyboard and touch controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@500;700&display=swap">
 <style>
@@ -23,6 +23,8 @@ button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:6px;backg
 button:hover{background:#2b1a14}button:focus-visible,a:focus-visible{outline:3px solid #ffd27a}
 #credit{left:0;right:0;bottom:0;padding:5px 16px;font-size:13px;background:#0006;pointer-events:auto;text-shadow:none}
 a{color:inherit}
+#keys{max-width:calc(100vw - 210px)}#acts{display:flex;gap:6px;justify-content:flex-end;margin-bottom:12px}#acts button{pointer-events:auto}body:not(.walking) #rest,.walking #speed,body:not(.walking) .w,.walking .r{display:none}
+@media (pointer:coarse){#acts button{min-height:52px;padding:0 20px}}
 .bare .hud:not(#credit){display:none}
 #cover{position:fixed;inset:0;z-index:2;background:#8c3b22;display:grid;place-content:center;justify-items:start;padding:24px;transition:opacity .6s}
 #cover.gone{opacity:0;pointer-events:none}
@@ -44,7 +46,7 @@ h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1.05}
 <nav id="go" class="hud" aria-label="Jump to a place"><button id="mapkey" style="background:#f07818;color:#2b1a14;font-weight:700">City map</button><button id="viewkey" type="button" aria-pressed="false">Rider's view</button><button id="nightkey" type="button" title="Change the time of day">Night</button></nav>
 <button id="minimap" class="hud" aria-label="Open the city map"><canvas id="mini"></canvas></button>
 <div id="speed" class="hud"><span id="kmh">0</span> <small>km/h</small></div>
-<div id="keys" class="hud"><div class="k"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake, reverse<br><b>Shift</b> faster<b>Space</b> skid<b>V</b> view<b>M</b> map<br><b>B</b> horn<b>N</b> sound<b>L</b> evening, night, day<b>R</b> back to street<b>J</b> hop<b>H</b> hide</div><div class="t">Hold to ride, drag to steer<br>Hold near the bottom to brake or reverse</div></div>
+<div id="keys" class="hud"><div id="acts"><button id="rest" type="button">Sit</button><button id="board" type="button" style="background:#f07818;color:#2b1a14;font-weight:700">Get off</button></div><div class="k w"><b>W</b> <b style="margin:0">A</b> <b style="margin:0">S</b> <b style="margin:0">D</b> walk<b>Shift</b> run<b>Drag</b> look around<br><b>E</b> sit, stand up<b>F</b> bike<b>V</b> view<b>M</b> map<b>N</b> sound<b>L</b> time of day<b>H</b> hide</div><div class="k r"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake, reverse<br><b>Shift</b> faster<b>Space</b> skid<b>V</b> view<b>M</b> map<br><b>F</b> get off<b>B</b> horn<b>N</b> sound<b>L</b> evening, night, day<b>R</b> back to street<b>J</b> hop<b>H</b> hide</div><div class="t r">Hold to ride, drag to steer<br>Hold near the bottom to brake or reverse</div><div class="t w">Left thumb: walk, push further to run<br>Right thumb: look around</div></div>
 <dialog id="map" aria-label="City map"><p>Click anywhere to land on the nearest street <button id="shut">Close</button></p><canvas id="chart"></canvas></dialog>
 <div id="ready" class="hud">Hero Splendor. Press any key or tap to ride</div>
 <div id="credit" class="hud">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Streets are real; most houses outside the mapped area are invented. <a href="credits.txt">Credits</a></div>

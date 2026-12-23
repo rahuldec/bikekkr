@@ -3,15 +3,17 @@ const PEOPLE = 150, COWS = 200;
 
 export class Crowd {
   constructor(life, walls, traffic, count, reach = 1, rnd = Math.random) {
-    Object.assign(this, { walls, traffic, count, reach, rnd, list: [], walkers: [], onRoad: [], cells: new Map(), clock: 0, scan: 0 });
+    Object.assign(this, { walls, traffic, count, reach, rnd, list: [], walkers: [], onRoad: [], cries: [], cells: new Map(), clock: 0, scan: 0 });      // cries: who called out and why; the sound takes them away
     for (const kind of ['man', 'woman', 'cow']) for (const [x, y, a] of life[kind]) {
       const t = a * Math.PI / 180, o = this.make(kind, x / 10, y / 10, -Math.sin(t), Math.cos(t)); o.home = [o.x, o.y, o.hx, o.hy]; o.timer = rnd() * 12;
-      const k = Math.floor(o.x / 100) + ',' + Math.floor(o.y / 100); (this.cells.get(k) ?? this.cells.set(k, []).get(k)).push(o);
+      this.keep(o);
     }
   }
+  keep(o) { const k = Math.floor(o.x / 100) + ',' + Math.floor(o.y / 100); (this.cells.get(k) ?? this.cells.set(k, []).get(k)).push(o); }
+  settle({ kind, x, y, heading, size, dye }) { const o = this.make(kind, x, y, Math.sin(heading), Math.cos(heading)); Object.assign(o, { size, dye, home: [x, y, o.hx, o.hy] }); this.keep(o); }
   make(kind, x, y, hx, hy) {
     const cow = kind === 'cow', r = this.rnd;
-    return { kind, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : .5, W: cow ? .7 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0 };
+    return { kind, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : .5, W: cow ? .7 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0, stare: 0, met: r() * 6, scare: false };
   }
   lane(x, y) { const n = this.traffic.lines.nearest(x, y, 7); return !!n && n.d < n.line[4].w / 2 - .1; }      // on the carriageway?
   spot(a) { const t = this.traffic, [dx, dy] = t.dir(a.from, a.to), o = a.side * (a.w / 2 + 1); return [t.X[a.to] - dy * o, t.Y[a.to] + dx * o]; }
@@ -35,10 +37,10 @@ export class Crowd {
   clear(a, seconds, me) {                                     // is it safe to step out here?
     return [...this.traffic.list, me].every(v => { if (v.speed < .8) return true; const hx = v.hx ?? Math.sin(v.heading), hy = v.hy ?? Math.cos(v.heading), rx = a.x - v.x, ry = a.y - v.y, f = rx * hx + ry * hy; return f < -2 || f > v.speed * seconds + 3 || Math.abs(rx * hy - ry * hx) > 6; });
   }
-  flee(a, hx, hy, x, y, time = .9) { const s = Math.sign((a.x - x) * hy - (a.y - y) * hx) || 1; a.run = time; a.rx = hy * s + hx * .25; a.ry = -hx * s + hy * .25; }
+  flee(a, hx, hy, x, y, time = .9) { if (a.run <= 0) a.leap = .36; const s = Math.sign((a.x - x) * hy - (a.y - y) * hx) || 1; a.run = time; a.rx = hy * s + hx * .25; a.ry = -hx * s + hy * .25; }
   honked(b) {                                                 // the horn clears people ahead; cows think about it first
     const hx = Math.sin(b.heading), hy = Math.cos(b.heading);
-    for (const a of this.list) { const rx = a.x - b.x, ry = a.y - b.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx); if (f < 0 || f > 16 || s > 2.2) continue; if (a.kind === 'cow') a.nag += 2.6; else this.flee(a, hx, hy, b.x, b.y, .7); }
+    for (const a of this.list) { const rx = a.x - b.x, ry = a.y - b.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx); if (f < 0 || f > 16 || s > 2.2) { if (a.kind !== 'cow' && Math.hypot(rx, ry) < 18) { a.stare = 1.6 + this.rnd() * 1.6; if (this.rnd() < .12) this.cries.push({ a, why: 'horn' }); } continue; } if (a.kind === 'cow') a.nag += 2.6; else this.flee(a, hx, hy, b.x, b.y, .7); }
   }
   update(dt, me) {
     this.clock += dt;
@@ -50,14 +52,17 @@ export class Crowd {
     if (this.walkers.length < this.count) this.spawn(me, 95 * this.reach, 160 * this.reach);
     const mx = Math.sin(me.heading), my = Math.cos(me.heading);
     for (const a of this.list) {
-      const cow = a.kind === 'cow'; a.timer -= dt; a.run -= dt; a.nag = Math.max(0, a.nag - dt * .4); if (++a.tick % 8 === 0) a.road = this.lane(a.x, a.y);
+      const cow = a.kind === 'cow'; a.timer -= dt; a.run -= dt; a.stare -= dt; a.met -= dt; a.leap = Math.max(0, (a.leap ?? 0) - dt); a.nag = Math.max(0, a.nag - dt * .4); if (++a.tick % 8 === 0) a.road = this.lane(a.x, a.y);
       // about to be run into? jump aside
       if (!cow && a.run <= 0) for (const v of [me, ...(a.road ? this.traffic.list : [])]) {
         if (v.speed < 2.2) continue; const hx = v === me ? mx : v.hx, hy = v === me ? my : v.hy, rx = a.x - v.x, ry = a.y - v.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx);
-        if (f > -.5 && f < v.speed * (v === me ? 1.3 : .75) + 1.5 && s < (v === me ? 1.15 : 1.3)) { this.flee(a, hx, hy, v.x, v.y); break; }
+        if (f > -.5 && f < v.speed * (v === me ? 1.3 : .75) + 1.5 && s < (v === me ? 1.15 : 1.3)) { this.flee(a, hx, hy, v.x, v.y); a.scare = v === me; break; }
       }
+      if (!cow && a.scare && a.run <= 0) { a.scare = false; a.stare = 2.2; this.cries.push({ a, why: 'near' }); }      // safe again: a hard look, and a word about it
+      if (!cow && me.foot && a.met < 0 && Math.abs(a.x - me.x) < 3.2 && Math.abs(a.y - me.y) < 3.2) { a.met = 45; a.stare = 2.4; if (this.rnd() < .5) this.cries.push({ a, why: 'ram' }); }
       let gx = 0, gy = 0, want = 0;
       if (a.run > 0) { gx = a.rx; gy = a.ry; want = 3.6; }
+      else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
         if (cow) {
           if (a.nag > 5) { a.goal = [a.home[0], a.home[1]]; a.timer = 14; a.nag = 0; a.hurry = 1.7; if (Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 2) a.goal = [a.x + (a.y - me.y) * .6 + a.turn * 3, a.y - (a.x - me.x) * .6]; }
@@ -104,7 +109,7 @@ export class Crowd {
       for (const o of cow ? [.65, 0, -.65] : [0]) {
         const x = b.x - a.x - a.hx * o, y = b.y - a.y - a.hy * o, d = Math.hypot(x, y) || .01, gap = cow ? .85 : .6; if (d >= gap) continue;
         const nx = x / d, ny = y / d, into = -(hx * nx + hy * ny) * b.speed; b.x += nx * (gap - d); b.y += ny * (gap - d); if (into * .7 > knock) { b.nx = nx; b.ny = ny; } if (into > 0) { b.speed = Math.max(0, b.speed - into * .9); knock = Math.max(knock, into * .7); }
-        if (cow) a.nag += .8; else this.flee(a, hx, hy, b.x, b.y, .6);
+        if (cow) a.nag += .8; else { this.flee(a, hx, hy, b.x, b.y, .6); a.scare = b.speed > 1; }
       }
     }
     return knock;

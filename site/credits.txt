@@ -52,3 +52,5 @@ The motorbike is modelled by eye from side and front photos the maker supplied. 
 
 Evening: the lights at Brahma Sarovar follow photos the makers supplied; street, shop and house lights are invented.
 The Gita Mahotsav banners and the hazy sunset are drawn for this game after the same photos; the wheel on the banners is not the festival's own emblem.
+
+Sounds: the voices are computer-made with Kokoro-82M (hexgrad, Apache License 2.0); nobody real is speaking. The chant at the aarti is a traditional mantra sung by those voices to a tune made for this game. Bells, water, birds, geese and footsteps are computed by sounds.py. None of it is recorded at Brahma Sarovar.

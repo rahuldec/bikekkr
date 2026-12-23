@@ -12,6 +12,7 @@ const MOVE = `float y0 = position.y, ph = gait.x + (position.x > 0. ? 0. : 3.141
     transformed.y += (sin(gait.x) * gait.y * .1 + sin(gait.z * .6) * .02) * smoothstep(-.6, -1.2, position.z); transformed.x += sin(gait.z * 1.7) * .16 * smoothstep(1.15, .5, y0) * step(.84, position.z);`;
 const moving = (m, code) => { const before = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 gait;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + code); }; const key = m.customProgramCacheKey?.() ?? ''; m.customProgramCacheKey = () => key + code; return m; };
 
+export const runs = speed => Math.max(0, Math.min(1, (speed - 2.2) / .9));      // walking 0, running 1
 const RIDERS = ['clerk', 'boy', 'clerk', 'farmer', 'boy', 'kurta'];
 export function peopleLook(scene, crowd, folk, lite, riders = []) {
   const skin = moving(tinted(.85, 0), MOVE), shade = moving(new THREE.MeshDepthMaterial(), MOVE), { clips } = folk, look = troupe(scene, folk, lite ? [2, 10, 40] : [8, 26, 80]), NEAR = lite ? [4, 13] : [8, 26];
@@ -22,8 +23,9 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), hue = new THREE.Color(), eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;
-  return { meshes: [...look.meshes, ...cows.map(l => l.mesh)], draw(camera) {
+  return { meshes: [...look.meshes, ...cows.map(l => l.mesh)], draw(camera, me) {                          // me: the player on foot, when to be seen
     camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); for (const l of cows) l.mesh.count = 0; const seen = [];
+    if (me) { const pace = runs(me.speed); if (me.sit) look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', clips[me.sit.clip][0]); else if (me.speed > .55) look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', WALK + me.cycle % 1 * STEPS, clips.run[0] + me.cycle % 1 * clips.run[1], pace); else look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', WALK + me.cycle % 1 * STEPS, clips.idle[0] + crowd.clock * 3 % clips.idle[1], 1 - me.speed / .55); }
     for (const list of [crowd.list, stills]) for (const a of list) {
       const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > REACH && a.kind !== 'cow' || d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;      // too far, or behind the camera
       if (a.kind !== 'cow') { seen.push([d, a]); continue; }
@@ -39,7 +41,8 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
       const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50;
       if (a.clip) { const [at, n] = clips[a.clip]; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? (crowd.clock * 3 + sway) % n : 0)); continue; }
       const stride = folk.people[name].stride * a.size, [at, n] = clips.idle;                         // walk.js counts 1.366 m a cycle; the feet must not slide
-      look.add(name, level, a.x, deck(a.x, a.y), a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * 3 + sway) % n, 1 - Math.min(1, a.speed / .55));
+      const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, fast = runs(a.speed); if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / 2.4 % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / 2.4 % 1 * clips.run[1], fast); continue; }
+      look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * 3 + sway) % n, 1 - Math.min(1, a.speed / .55));
     }
     look.done(); for (const { mesh, gait } of cows) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = gait.needsUpdate = true; }
   } };

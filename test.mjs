@@ -143,3 +143,24 @@ console.log('upper walk and people file ok');
   const h = newBike(0, 0, 0); let top = 0; for (let i = 0; i < 90; i++) { step(h, { throttle: 0, brake: 0, steer: 0, hop: i === 0 }, open, true, 1 / 60); top = Math.max(top, h.height); } assert(top > .4 && h.height === 0, 'a hop leaves the ground and lands');
 }
 console.log('ride ok');
+
+// ---------- off the bike ----------
+import { Foot, WALK, RUN } from './site/foot.js';
+{                                                             // water to the north of a stepped edge from (0,0) to (60,0): ground at y < 0
+  const edge = [0, 0, 60, 0], walls = new Lines(20); walls.add(...edge); walls.add(0, -20, 60, -20); const up = new Upper([], walls), f = new Foot(walls, up, [edge]), b = { ...newBike(30, -6, 0), level: 0 };
+  const go = (p, way, run, n) => { for (let i = 0; i < n; i++) f.step(p, way, run, b, 1 / 60); return p; }, stand = (x, y) => ({ ...f.off(b), x, y });
+  let p = f.off(b); assert(Math.abs(p.x - 29.15) < .01 && p.y === -6, 'gets off on the left');
+  p = go(stand(20, -6), [0, 1], false, 60); assert(Math.abs(p.y + 6 - WALK) < .35, 'walks'); p = go(stand(20, -6), [0, 1], true, 900); assert(p.y > 3.6 && p.y < 3.75 && Math.abs(p.h + 1) < .01, 'down the steps to the last one, no further');
+  assert(Math.abs(go(p, [0, -1], false, 900).h) < .001 && p.y > -19.8 && p.y < -8, 'and out again'); go(p, [0, -1], true, 600); assert(p.y > -19.72, 'other walls still hold');
+  p = go(stand(30, -10), [0, 1], true, 90); assert(Math.hypot(p.x - 30, p.y + 6) > .9, 'nobody walks through the parked bike'); assert(p.speed > 3 && RUN > WALK);
+  let s = f.seat(stand(10, -.9), [], []); assert(s.clip === 'step' && s.y < 0 && Math.abs(s.heading) < 1e-9, 'sits on the top step, facing the water'); assert(f.seat(stand(10, -.9), [], [s]).x !== s.x, 'beside someone, not in their lap');
+  s = f.seat(stand(10, -8), [[10, -9, 0, 0]], []); assert(s.clip === 'bench'); assert.equal(f.seat(stand(10, -12), [], []).clip, 'floor'); assert.equal(f.seat({ ...stand(10, 3), h: -1 }, [], []).clip, 'pray');
+  p = stand(10, -8); p.sit = s; go(p, [0, 0], false, 60); assert(p.sit); go(p, [0, -1], false, 5); assert(!p.sit, 'a step stands you up');
+}
+{                                                             // people: they look round at the horn, shout after a near miss, and greet someone on foot
+  const none = new Traffic(city.roads, 0, rnd), one = (dx, dy) => new Crowd({ man: [[13520 + dx * 10, -1600 + dy * 10, 0]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -160, heading: 0, speed: 0 };
+  let c = one(6, 5); c.update(1 / 60, me); c.honked(me); for (let i = 0; i < 60; i++) c.update(1 / 60, me); const a = c.list[0], d = Math.hypot(me.x - a.x, me.y - a.y); assert((a.hx * (me.x - a.x) + a.hy * (me.y - a.y)) / d > .95, 'turns to look');
+  c = one(0, 9); const run = { ...me, speed: 12 }; for (let i = 0; i < 150; i++) { run.y += .2; c.update(1 / 60, run); } assert(c.cries.some(x => x.why === 'near'), 'shouts after jumping aside');
+  let met = 0; for (let k = 0; k < 40; k++) { c = one(1, 2); for (let i = 0; i < 400; i++) c.update(1 / 60, { ...me, foot: true }); met += c.cries.filter(x => x.why === 'ram').length; } assert(met > 8 && met < 36, 'some say Ram Ram');
+}
+console.log('on foot ok');

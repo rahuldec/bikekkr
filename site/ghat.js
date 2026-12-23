@@ -54,7 +54,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   scatter(join([[box(.2, 1.1, .2), '#5d5040', -1.5, .1], [box(3, .13, .1), '#6d5f4c', 0, .5], [box(3, .08, .08), '#5d5040', 0, .12]]), fence, 200, 420);
   scatter(join([[box(.16, .95, .16), RED, 0, .47], [box(.62, .4, .4), '#b04a30', 0, 1.1]]), boxes, 150, 200);
   causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, walls, lay, Mesher }, bench, sit, rnd);
-  for (const [list, neck] of [[awake, 'up'], [asleep, 'down']]) scatter(goose(neck, true, lite ? .045 : .03), list, 80, 125, body);
+  const geese = [[awake, 'up'], [asleep, 'down']].flatMap(([list, neck]) => scatter(goose(neck, true, lite ? .045 : .03), list, 80, 125, body));
   scatter(goose('up', false, lite ? .045 : .03), swim, 120, 125, swimming(tinted(.85, 0)));
   const SEAT = { step: 0, bench: .455, floor: 0 };
   for (const [k, list] of Object.entries(sit)) { const sari = k.endsWith('woman'), pose = k.replace(/(wo)?man$/, ''); stay(sari ? 'woman' : 'man', pose, list.map(it => [it[0], it[1], it[2] + SEAT[pose], ...it.slice(3)])); }
@@ -98,5 +98,6 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   for (const x of [-W, W]) walls.add(...here(x, 0), ...here(x + .05, 0)); walls.add(...here(-2.4, .3), ...here(-W, .3)); walls.add(...here(W, .3), ...here(2.4, .3)); walls.add(...here(-W, -.05), ...here(W, -.05));   // the platform is for the priests
   const flame = new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3, .6) }), 9); range(9).forEach(i => { const a = i / 8 * 2 * PI, big = i === 8, [x, y] = here(.15 + (big ? 0 : Math.cos(a) * .19), -3.4 + (big ? 0 : Math.sin(a) * .19)); flame.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, big ? 1.8 : 1.43, -y), new THREE.Quaternion(), new THREE.Vector3(1, big ? 3 : 1.7, 1))); });
   flame.onBeforeRender = () => { flame.material.color.setRGB(7, 3, .6).multiplyScalar(.8 + Math.sin(clock.value * 13) * .12 + Math.sin(clock.value * 8.3) * .1); }; scene.add(flame);
+  return { geese, bench, stalls };
 }
 export const AARTI = [88, 232];                                 // on the north ghat, with the temple across the water

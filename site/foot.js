@@ -1,0 +1,54 @@
+// Walking rules for the player off the bike: no graphics here, so test.mjs can run it in Node.
+import { Lines } from './bike.js';
+import { deck } from './plots.js';
+import { ROOF } from './upper.js';
+
+const TREAD = .75, DIP = 3.7, R = .3;                         // the bathing steps, as game.js builds them, and how far down them one may wade
+export const WALK = 1.7, RUN = 5;
+const key = l => l.slice(0, 4).join();
+
+export class Foot {
+  // steps: the edges of the tanks with bathing steps, water on the left; the bike stops at them, a walker does not
+  constructor(walls, upper, steps) {
+    this.upper = upper; this.shore = new Lines(20); this.walls = new Lines(20); const open = new Set(steps.map(key));
+    for (const e of steps) this.shore.add(...e);
+    for (const l of new Set([...walls.map.values()].flat())) if (!open.has(key(l))) this.walls.add(...l);
+  }
+  wade(x, y, reach = 12) {                                    // how far out past the edge, and that edge; negative on the bank
+    const n = this.shore.nearest(x, y, reach); if (!n) return null; const [ax, ay, bx, by] = n.line, l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l;
+    return { ...n, nx, ny, o: (x - n.x) * nx + (y - n.y) * ny < 0 ? -n.d : n.d };
+  }
+  ground(x, y, level) {
+    if (level) return level; const bridge = deck(x, y); if (bridge) return bridge;
+    const w = this.wade(x, y, DIP + 1); return !w || w.o <= 0 ? 0 : -.2 * Math.min(5, Math.floor(w.o / TREAD) + 1);
+  }
+  // where the player stands after getting off: beside the bike, on whichever side is free
+  off(b) {
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), walls = b.level > 1.9 ? this.upper.walls : this.walls, free = k => ![.4, .7, 1].some(t => walls.nearest(b.x + c * k * t, b.y - s * k * t, R)), side = [-.85, .85].find(free) ?? 0;
+    return { x: b.x + c * side, y: b.y - s * side, heading: b.heading, speed: 0, level: b.level ?? 0, h: null, lean: 0, fall: 0, height: 0, cycle: 0, sit: null, foot: true };
+  }
+  // go: which way to walk on the map, up to 1 long; bike: the parked bike, which is solid
+  step(p, go, run, bike, dt) {
+    const push = Math.min(1, Math.hypot(...go)); if (p.sit) { if (push < .3) return; p.sit = null; }
+    if (push > .1) { const want = Math.atan2(go[0], go[1]), turn = Math.atan2(Math.sin(want - p.heading), Math.cos(want - p.heading)); p.heading += Math.sign(turn) * Math.min(Math.abs(turn), dt * 9); }
+    p.speed += ((push > .1 ? push * (run ? RUN : WALK) * (p.h < -.8 ? .55 : 1) : 0) - p.speed) * Math.min(1, dt * 8); if (p.speed < .03) p.speed = 0;
+    const n = Math.max(1, Math.ceil(p.speed * dt / .15)), up = p.level > 1.9, walls = up ? this.upper.walls : this.walls;
+    const clear = (x, y, gap) => { const d = Math.hypot(p.x - x, p.y - y); if (d < gap && d) { p.x = x + (p.x - x) / d * gap; p.y = y + (p.y - y) / d * gap; } };
+    for (let i = 0; i < n; i++) {
+      p.x += Math.sin(p.heading) * p.speed * dt / n; p.y += Math.cos(p.heading) * p.speed * dt / n;
+      if (bike && Math.abs((bike.level ?? 0) - p.level) < 1) for (const k of [-.55, 0, .55]) clear(bike.x + Math.sin(bike.heading) * k, bike.y + Math.cos(bike.heading) * k, .5);
+      for (let k = 0; k < 3; k++) { const h = walls.nearest(p.x, p.y, R); if (!h || !h.d) break; clear(h.x, h.y, R); }
+      if (!up) { const w = this.wade(p.x, p.y); if (w && w.o > DIP) { p.x = w.x + w.nx * DIP; p.y = w.y + w.ny * DIP; } }
+    }
+    p.level = this.upper.height(p.x, p.y, p.level); const h = this.ground(p.x, p.y, p.level); p.h = p.h === null ? h : p.h + (h - p.h) * Math.min(1, dt * 12);
+  }
+  // the nearest place to sit: a bench, the long seat on the roof, the top step, or else the floor. taken: people sitting already
+  seat(p, benches, taken) {
+    const free = (x, y) => !taken.some(a => Math.hypot(a.x - x, a.y - y) < .5);
+    if (p.level > ROOF - .1) for (const r of this.upper.runs) { const d = (p.x - r.ax) * r.dx + (p.y - r.ay) * r.dy, o = (p.x - r.ax) * r.dy - (p.y - r.ay) * r.dx; if (d > r.from && d < r.to && o > -1 && o < 1.2) { const [x, y] = this.upper.spot(r, d, -.75); return { clip: 'bench', x, y, h: ROOF + .44, heading: Math.atan2(r.dy, -r.dx) }; } }
+    let best = null; if (!p.level) for (const [x, y, h, turn] of benches) { if (Math.hypot(x - p.x, y - p.y) > 2.6) continue; for (const s of [-.45, .45]) { const u = x + Math.cos(turn) * s, v = y + Math.sin(turn) * s, d = Math.hypot(u - p.x, v - p.y); if (free(u, v) && (!best || d < best.d)) best = { d, clip: 'bench', x: u, y: v, h: h + .455, heading: -turn }; } }
+    if (best) return best;
+    const w = !p.level && !deck(p.x, p.y) && this.wade(p.x, p.y, DIP + 1); if (w && w.o < TREAD * 2 && w.o > -2.2) for (const s of [0, .6, -.6, 1.2, -1.2]) { const x = w.x - w.nx * .18 - w.ny * s, y = w.y - w.ny * .18 + w.nx * s; if (free(x, y)) return { clip: 'step', x, y, h: 0, heading: Math.atan2(w.nx, w.ny) }; }
+    return { clip: w && w.o > 0 || p.h < -.1 ? 'pray' : 'floor', x: p.x, y: p.y, h: this.ground(p.x, p.y, p.level), heading: p.heading };      // in the water one stands and folds the hands
+  }
+}
