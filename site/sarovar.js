@@ -47,7 +47,7 @@ export const written = (w, h, back, draw) => {                         // letter
 
 export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo, walls, lite }, [X, Y], turn) {
   const P = (x, y, z) => new THREE.Vector3(x, y, z), root = new THREE.Group(); root.position.set(X, 0, -Y); root.rotation.y = turn; scene.add(root);
-  const bronze = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .7, side: THREE.DoubleSide });
+  const bronze = photo('plaster', .9, { strength: .5, bump: 1.6, roughness: .46, metalness: .72, side: THREE.DoubleSide });
   const put = (geo, x = 0, y = 0, z = 0, s = 1, ry = 0, mat = bronze) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; root.add(m); return m; };
   const TOP = 2.6, W = 9.8, L = 22.8, rnd = (i => () => (i = i * 16807 % 2147483647) / 2147483647)(41);
 
@@ -72,7 +72,11 @@ export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo,
   for (const z of [-.18, .62]) tack.push([new THREE.TorusGeometry(.37, .016, 5, 22, PI * 1.24), G, 0, 1.215, z, [1, 1, 1], [0, 0, -PI * .12]]);
   tack.push(ring(.375, .026, 0, 1.36, -.56, [1, 1.1, 1.3], [-.95, 0, 0]), ring(.385, .014, 0, 1.31, -.53, [1, 1.1, 1.3], [-.95, 0, 0]));
   for (const i of range(22)) { const a = i / 22 * 2 * PI, q = P(Math.cos(a) * .39, Math.sin(a) * .425, 0).applyEuler(new THREE.Euler(-.95, 0, 0)); tack.push([rod(.014, .07, 4, .004), D, q.x, 1.29 + q.y, -.52 + q.z]); }
-  const gear = s => join([...tack, ring(.13, .014, s * 1.32, 1.86, -1.225, [1, 1, 1], [.62, 0, 0]), ring(.1, .014, s * 1.52, 1.71, -1.31, [1, 1, 1], [.55, 0, 0]), ring(.185, .013, s * .5, 1.9, -.9, [1, 1.05, 1], [1.05, 0, 0]),
+  for (const i of range(15)) { const t = i / 14, y = 1.5 + t * .78, z = -.3 - t * .56 + Math.sin(t * PI) * .05; for (const s of [-1, 1]) tack.push([ball(.075, 7, 5), i % 2 ? D : B, s * (.05 + .035 * Math.sin(t * PI)), y - .05, z + .05, [.55, 1.75, .95], [.75 - t * .5, 0, s * .4]]); }      // the mane, in locks
+  tack.push([new THREE.CylinderGeometry(.352, .362, .86, 26, 1, true, -PI * .62, PI * 1.24), '#857060', 0, 1.225, .24, [1, 1, 1], [PI / 2, PI, 0]]);                                                                // the blanket and its studded edge
+  for (const z of [-.2, .68]) for (const i of range(17)) { const a = (i / 16 - .5) * PI * 1.2; tack.push([ball(.02, 6, 4), G, Math.sin(a) * .372, 1.225 + Math.cos(a) * .372, z]); }
+  for (const s of [-1, 1]) tack.push([box(.02, .05, .86), G, s * .345, 1.09, .24, [1, 1, 1], [0, 0, s * .35]]);
+  const gear = s => join([...tack, [ball(.07, 7, 5), D, s * .95, 2.23, -1.08, [.7, 1.5, .6], [.7, 0, 0]], [ball(.035, 8, 6), G, s * 1.03, 2.05, -1.2, [1, 1, .5]], ...[-1, 1].map(k => [ball(.034, 8, 6), G, s * 1.0 + k * .135, 2.12, -1.03, [.5, 1, 1]]), ring(.13, .014, s * 1.32, 1.86, -1.225, [1, 1, 1], [.62, 0, 0]), ring(.1, .014, s * 1.52, 1.71, -1.31, [1, 1, 1], [.55, 0, 0]), ring(.185, .013, s * .5, 1.9, -.9, [1, 1.05, 1], [1.05, 0, 0]),
     ...[-1, 1].flatMap(k => [tube(P(s * 1.3 + k * .125, 1.95, -1.17), P(s * 1.5 + k * .1, 1.72, -1.31), .011)(G), tube(P(s * .95 + k * .13, 2.14, -1.0), P(s * 1.3 + k * .125, 1.95, -1.17), .011)(G), [ball(.024, 8, 6), '#2a211b', s * 1.02 + k * .118, 2.05, -1.11], [ball(.014, 6, 5), '#2a211b', s * 1.6 + k * .05, 1.64, -1.4]])]);
   const gears = [gear(-.05), gear(.05)];
   team.forEach(([x, z, ry], i) => { const k = i < 2 ? 0 : 1; put(horses[k], x, TOP, z, SC, ry); put(gears[k], x, TOP, z, SC, ry); });
@@ -110,21 +114,22 @@ export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo,
   add([new THREE.TorusGeometry(1.15, .035, 5, 22, PI * .86), G, -1.15, DECK + 1.7, 5.25, [.42, 1, 1], [0, .5, PI * 1.57]]);                                        // Arjuna's bow
 
   // clouds of dust as carved scrolls
-  const scroll = (x, z, r, face) => {                           // a carved curl: smooth ridges on both sides of a rounded core
-    const y = TOP + r * .8, w = .3 + r * .42; add([rod(r * .97, w, 28), B, x, y, z, [1, 1, 1], [0, 0, PI / 2]]);
+  const scroll = (x, z, r, face, sink = .8) => {                           // a carved curl: smooth ridges on both sides of a rounded core
+    const y = TOP + r * sink, w = .3 + r * .42; add([rod(r * .97, w, 28), B, x, y, z, [1, 1, 1], [0, 0, PI / 2]]);
     const line = new THREE.CatmullRomCurve3(range(34).map(i => { const t = i / 33, a = face * (t * PI * 4.2 + 2.6), q = r * (1 - t * .9); return P(0, Math.sin(a) * q, Math.cos(a) * q); }));
     for (const s of [-1, 1]) add([new THREE.TubeGeometry(line, 60, r * .085, 6), G, x + s * w / 2, y, z], [ball(r * .16, 10, 8), G, x + s * w / 2, y, z]);
   };
   for (const s of [-1, 1]) for (const [x, z, r, f] of [[4, -9.7, .95, 1], [2.3, -10.2, .6, -1], [4.15, -4.9, .45, 1], [4, -1.6, .7, -1], [2.9, .7, .85, 1], [2.3, 3.1, .6, -1], [2.6, 4.7, .5, 1], [2.6, 9.7, .5, -1]]) scroll(s * x, z, r, f);
   scroll(0, -10.1, .75, 1);
+  for (const s of [-1, 1]) for (const [x, z, r, f] of [[4.35, -10.6, .5, -1], [3.6, -8.6, .8, -1], [4.4, -8.1, .55, 1], [4.3, -6.4, .5, -1], [3.7, -3.6, .75, 1], [4.4, -2.8, .4, -1], [3.5, -.4, .7, 1], [3.9, .6, .45, -1], [3.2, 2, .75, -1], [3.6, 3, .4, 1], [3, 3.9, .55, 1], [1.4, -9.4, .7, 1], [1.2, -4.2, .6, -1], [1.7, 8.8, .6, 1]]) scroll(s * x, z, r, f, .3);      // bunched low between them
   put(join(parts));
   put(arjuna(cell * .5), 0, DECK + .2, 5.9, 2.15); put(krishna(cell * .5), 0, DECK + .02, 3.65, 2.05, PI * .8); put(krishna(.04), 0, UY + .14, UZ - 1.05, .48, 0);   // the small figure on the umbrella is Hanuman
 
   // black railing with arrow heads
   const c = Math.cos(turn), s = Math.sin(turn), out = (a, b) => [X + a * c - b * s, Y + a * s + b * c], FX = 8.4, FY = 15, posts = [], corners = [[-FX, -FY], [FX, -FY], [FX, FY], [-FX, FY]].map(p => out(...p));
   corners.forEach(([ax, ay], i) => { const [bx, by] = corners[(i + 1) % 4], l = Math.hypot(bx - ax, by - ay), n = Math.round(l / 1.6); walls.add(ax, ay, bx, by); for (let k = 0; k < n; k++) posts.push([ax + (bx - ax) * (k + .5) / n, ay + (by - ay) * (k + .5) / n, 0, Math.atan2(by - ay, bx - ax), 1]); });
-  const I = '#1f2023'; scatter(join([[box(1.64, .05, .035), I, 0, .3], [box(1.64, .05, .035), I, 0, .95], [box(.08, 1.3, .08), I, -.8, .65], [ball(.08, 8, 6), '#3a3a3e', -.8, 1.36], ...[-.6, -.4, -.2, 0, .2, .4, .6].flatMap(x => [[box(.026, 1.15, .026), I, x, .6], [rod(.075, .16, 4, 0), I, x, 1.24, 0, [1, 1, .35]]])]), posts, 60, 160);
-  return { corners, inside: (x, y) => { const dx = x - X, dy = y - Y; return Math.abs(dx * c + dy * s) < FX && Math.abs(-dx * s + dy * c) < FY; } };
+  const I = '#4b3128'; scatter(join([[box(1.64, .05, .035), I, 0, .3], [box(1.64, .05, .035), I, 0, .95], [box(.08, 1.3, .08), I, -.8, .65], [ball(.08, 8, 6), '#5a3c30', -.8, 1.36], ...[-.6, -.4, -.2, 0, .2, .4, .6].flatMap(x => [[box(.026, 1.15, .026), I, x, .6], [box(.016, .1, .02), I, x - .032, 1.185, 0, [1, 1, 1], [0, 0, -.8]], [box(.016, .1, .02), I, x + .032, 1.185, 0, [1, 1, 1], [0, 0, .8]]])]), posts, 60, 160);
+  const AP = 7; return { corners: [[-FX - AP, -FY - AP], [FX + AP, -FY - AP], [FX + AP, FY + AP], [-FX - AP, FY + AP]].map(p => out(...p)), inside: (x, y) => { const dx = x - X, dy = y - Y; return Math.abs(dx * c + dy * s) < FX + AP && Math.abs(-dx * s + dy * c) < FY + AP; } };      // the paved floor reaches past the railing
 }
 
 // A copper relief: a height picture of pilgrims, water, hills and a tree, coloured by height and lit as if raised
@@ -186,12 +191,12 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, ston
     }
   }
   const BRICK = '#96543f', COPPER = '#9a5c38', curve = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.32, 2.1 + Math.sin(a) * .75]; }), h2 = -B / 2;
-  const frame = [[box(.56, 2.1, 1.3), BRICK, h2, 1.05, -1.02], [box(.58, .05, 1.32), '#d9d2c4', h2, 2.1, -1.02], [box(.4, 2.1, .4), '#e4ded2', h2, 1.05, 1.3], [panel(B, 3.1, curve, 3.3), WHITE, 0, 0, 0], [box(B, .16, 3.5), BRICK, 0, .08, -.05], [rod(.16, .05, 12), '#e9dfc8', 0, 2.83]];
+  const pier = new THREE.CylinderGeometry(.44, .58, 2.1, 4, 1).rotateY(PI / 4).toNonIndexed(); pier.computeVertexNormals(); const frameOf = stonePier => [stonePier ? [pier, '#ccb596', h2, 1.05, -1.02, [1.02, 1, 1.55]] : [box(.56, 2.1, 1.3), BRICK, h2, 1.05, -1.02], [box(.72, .06, 1.34), '#d9d2c4', h2, 2.1, -1.02], [box(.4, 2.1, .4), '#e4ded2', h2, 1.05, 1.3], [panel(B, 3.1, curve, 3.3), WHITE, 0, 0, 0], [box(B, .16, 3.5), BRICK, 0, .08, -.05], [rod(.16, .05, 12), '#e9dfc8', 0, 2.83], [panel(B, 3.08, curve.map(([x, y]) => [x * 1.1, y + (y > 2.11 ? .12 : 0)]), .05), '#bd6a4c', 0, 0, -1.68]], frame = frameOf(false);
   const coping = [[box(B, .1, .2), COPPER, 0, 3.12, -1.66], [box(B, .12, .2), COPPER, 0, 3.6, -1.62], ...[-.8, .8].map(x => [box(.2, .46, .3), WHITE, x, 3.36, -1.5]), [new THREE.CylinderGeometry(.27, .27, B, 10, 1, false, 0, PI), WHITE, 0, 3.66, -1.42, [1, 1, 1], [0, 0, PI / 2]], [box(B, .06, .54), WHITE, 0, 3.66, -1.42]];
   const pennant = ['#b85a78', '#4a3f8f', '#58a05a'].flatMap((c, i) => [[box(.13, .5 + (i === 1) * .14, .02), c, h2 - .14 + i * .14, 2.78 - (i === 1) * .07, -1.665]]);
   const mount = [[box(2.36, 1.5, .24), '#e9e3d8', h2, 3.62, -1.78], [box(.1, 1.75, .3), WHITE, h2 - 1.2, 3.72, -1.78], [box(.1, 1.75, .3), WHITE, h2 + 1.2, 3.72, -1.78], ...[-1, 1].map(s => [ball(.2, 8, 6), COPPER, h2 + s * .2, 2.78, -1.68, [1.5, .7, .3], [0, 0, s * .5]]), [ball(.13, 8, 6), COPPER, h2, 2.55, -1.68, [.8, 1.5, .4]], ...[-.35, 0, .35].map((x, i) => [new THREE.TorusGeometry(i === 1 ? .15 : .11, .045, 5, 12), COPPER, h2 + x, 4.42, -1.86]), ...[-1, 1].map(s => [box(.5, .16, .14), COPPER, h2 + s * .95, 4.42, -1.86, [1, 1, 1], [0, 0, s * .4]])];
   const back = [[box(B, 3, .14), '#d8d0c3', 0, 1.6, 1.6], [box(B, .3, .16), BRICK, 0, .3, 1.53]];
-  scatter(join([...frame, ...coping, ...pennant, ...back]), plain, 300, 900, stone); scatter(join([...frame, ...coping, ...mount, ...back]), relief, 300, 900, stone); scatter(join([...frame, ...coping, ...pennant]), open, 300, 900, stone);
+  scatter(join([...frame, ...coping, ...pennant, ...back]), plain, 300, 900, stone); scatter(join([...frameOf(true), ...coping, ...mount, ...back]), relief, 300, 900, stone); scatter(join([...frame, ...coping, ...pennant]), open, 300, 900, stone);
   art.forEach((list, k) => scatter(new THREE.PlaneGeometry(2.3, 1.44), list.map(([x, y, h, a, s]) => [x, y, h, a, s]), 300, 420, copper(k)));
   scatter(join([[box(1.9, .07, .85), '#8a5f3a', 0, .42], ...[-.85, .85].flatMap(x => [-.36, .36].map(z => [box(.07, .42, .07), '#7a5232', x, .21, z])), [box(1.5, .08, .8), '#a33a36', .15, .49], [box(.32, .12, .7), '#e2d9c6', -.75, .52]]), cots, 100, 110);
   scatter(join([...[-.24, .24].flatMap((x, i) => [[box(.4, .7, .4), '#27357d', x, .55], [box(.44, .26, .44), i ? '#2a9a45' : '#2f3f8f', x, 1.02], [box(.3, .12, .02), '#101318', x, 1.02, -.23]]), ...[-.49, 0, .49].map(x => [box(.04, 1, .04), '#1d1e20', x, .5]), [box(1, .04, .3), '#1d1e20', 0, .16]]), bins, 100, 120);
@@ -207,7 +212,7 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, ston
   // the building: the same walk below, an open red and white gallery above, and a small spire at each end
   const upper = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.3, 5.75 + Math.sin(a) * .7]; }), R = '#94493c';
   scatter(join([...frame, ...[-1.3, 1.25].flatMap(z => [[box(.42, 2.6, .42), R, h2, 4.5, z], [panel(B, 6.75, upper, .24), WHITE, 0, 0, z], [box(B, .12, .3), R, 0, 6.6, z]]), [box(B, .16, 3.4), WHITE, 0, 3.2], [box(B, .16, 3.3), '#e4ddd0', 0, 6.82], [box(B, .4, .16), R, 0, 7.05, -1.6], [box(B, .08, .24), WHITE, 0, 7.28, -1.6], [box(B, .07, .08), R, 0, 4.5, -1.3], ...range(5).map(i => [box(.06, .85, .06), R, -1.28 + i * .64, 3.95, -1.3])]), hall, 400, 900, stone);
-  scatter(join([[box(4.6, 8, 3.9), R, 0, 4], ...[-2.31, 2.31].map(x => [box(.1, 7.2, 3.2), WHITE, x, 3.8]), ...[1.7, 5.6].flatMap(y => [[box(3, 2.7, .12), WHITE, 0, y, -1.95], [box(1.7, 2.1, .14), '#4a2d27', 0, y - .1, -1.98]]), [box(5, .22, 4.3), WHITE, 0, 8.05], [box(3.4, .7, 3), WHITE, 0, 8.5], [new THREE.ConeGeometry(1.9, 3.6, 4), '#c98f78', 0, 10.6, 0, [1, 1, 1], [0, PI / 4, 0]], [ball(.22), '#d9a62e', 0, 12.4], [rod(.05, .8, 6, 0), '#d9a62e', 0, 12.9]]), [hall[0], hall.at(-1)], 400, 900, stone);
+  scatter(join([[box(4.6, 8, 3.9), R, 0, 4], ...[-2.31, 2.31].map(x => [box(.1, 7.2, 3.2), WHITE, x, 3.8]), ...[1.7, 5.6].flatMap(y => [[box(3, 2.7, .12), WHITE, 0, y, -1.95], [box(1.7, 2.1, .14), '#4a2d27', 0, y - .1, -1.98]]), [box(5, .22, 4.3), WHITE, 0, 8.05], [box(3.4, .7, 3), WHITE, 0, 8.5], ...spire(3.6, 1.1, 5, lathe, ball).map(([g, c, x = 0, y = 0, z = 0, ...rest]) => [g, c, x, y + 8.8, z, ...rest])]), [hall[0], hall.at(-1)], 400, 900, stone);
 
   // along the water: white rails on the middle island, posts and a chain off the bathing steps, tall lights, pilgrims
   const rails = [], lattice = [], HUES = ['#d5dcdf', '#8a5a44', '#a86a55', '#2f7fd0', '#9c3a35', '#b5605c'], shores = [], masts = [], men = [], women = []; let k = 0, seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;

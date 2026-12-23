@@ -122,7 +122,7 @@ async function build(city, market) {
   const lay = (mesher, order, name, metres, look) => { const m = mesher.mesh(layer(name, metres, order, look)); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
   const lawn = new Mesher(); for (const g of city.green) lawn.flat(ccw(pairs(g)), .012, rgb('#7f8f4c'));
   lay(lawn, 2, 'grass', 2.2);
-  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#b98f74')), 1, 'paving', 2.4);   // the stone walk around Brahma Sarovar
+  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#ac9684')), 1, 'paving', 3);   // the stone walk around Brahma Sarovar
 
   // streets: a dusty shoulder, then the carriageway, then paint
   const shoulder = new Mesher(), tarmac = new Mesher(), lines = new Mesher();
