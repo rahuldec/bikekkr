@@ -1,8 +1,11 @@
 // Brahma Sarovar: the Krishna-Arjuna rath, the Sarveshwar temple, the arcade and the ghats, modelled by eye from the photos listed in credits.txt.
 import * as THREE from 'three';
-import { sculpt, man, woman, tinted } from './street.js';
+import { sculpt, tinted } from './street.js';
+import { stay } from './folk.js';
 import { deck, onCauseway } from './plots.js';
-import { railing } from './causeway.js';
+import { clock } from './look.js';
+import { railing, lamp } from './causeway.js';
+import { Upper, ROOF, RAMP, LANDING, IN, OUT } from './upper.js';
 
 const PI = Math.PI, B = '#97806c', D = '#655345', G = '#b79c82';     // bronze: body, shade, polished edges
 const CREAM = '#e8cba6', PINK = '#d9aa90', MAROON = '#c48877', WHITE = '#f3efe6', OXIDE = '#8e3a30';
@@ -175,29 +178,46 @@ export function temple({ join, box, rod, ball, lathe, scatter, place, scene, pho
   for (const ry of [0, PI]) { const m = written(5.4, 1.15, '#b8322a', (g, w, h) => { g.fillStyle = '#fff4d0'; g.font = '700 118px Mukta, sans-serif'; g.fillText('श्री सर्वेश्वर महादेव मंदिर', w / 2, h * .54); }), [x, y] = at(0, (ry ? -1 : 1) * (wide / 2 + .3)); m.position.set(x, H + .98, -y); m.rotation.y = turn + ry; scene.add(m); }
 }
 
-export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, stone, photo, lite }, ponds, outer, island, home) {
-  // the arcade: white arches on dark red pillars, with a red back wall that is open now and then
-  // the covered walk: painted pillars, white vaults, a rounded coping over open slots, and a copper relief above every second pillar
-  const plain = [], relief = [], open = [], hall = [], cots = [], bins = [], art = [[], [], [], []], HALL = [-212, 299.2], HOUSE = [36, 260], B = 3.2; let n = 0, house = null;
+export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scene, tube, stone, photo, lite }, ponds, outer, island, clear) {
+  // the covered walk: two matching rows of pillars, stone for a stretch and then red, white vaults, and a copper relief above every second pillar. Its roof is a second walk.
+  const B = 3.6, BACK = 6, MID = 2.2, DEEP = 7.7, S = 2.7, HALL = [-212, 299.2], HOUSE = [36, 260], bays = {}, hall = [[], []], ends = [], cots = [], bins = [], art = [[], [], [], []], floor = [], roof = [], rear = [], lamps = [], ramps = [], runs = []; let n = 0, house = null;
   for (const [ax, ay, bx, by] of outer) {
-    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
+    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, a = Math.atan2(dy, dx), at = (d, o) => [ax + dx * d + dy * o, ay + dy * d - dx * o]; let run = null;      // o runs away from the water
     for (let d = 2; d < l - 2; d += B) {
-      const x = ax + dx * d, y = ay + dy * d, r = roads.nearest(x, y, 9); if (r && r.d < r.line[4] / 2 + 3.2 || Math.hypot(x + 20.8, y - 269) < 7.4) continue;
-      const it = [x, y, 0, Math.atan2(dy, dx), 1]; if (Math.hypot(x - HOUSE[0], y - HOUSE[1]) < 5.6) { house ??= [HOUSE[0], HOUSE[1], 0, it[3], 1]; continue; }
-      const i = n++, gap = i % 14 === 6, big = Math.hypot(x - HALL[0], y - HALL[1]) < 48, off = (u, o) => [x + dx * u + dy * o, y + dy * u - dx * o]; (big ? hall : gap ? open : i % 2 ? relief : plain).push(it);   // o runs away from the water
-      if (i % 2 && !big) art[(i >> 1) % 4].push([...off(-B / 2, -1.99), 3.62, it[3] + PI, 1]);
-      walls.add(...off(-B / 2, -1.5), ...off(-B / 2, -.6)); if (!gap) walls.add(...off(-B / 2, 1.6), ...off(B / 2, 1.6));
-      if (!gap && !big && i % 3 === 1) { cots.push([...off(.1, .7), .16, it[3], 1]); } if (i % 13 === 5) { bins.push([...off(-B / 2, -2.3), 0, it[3], 1]); walls.add(...off(-B / 2 - .5, -2.3), ...off(-B / 2 + .5, -2.3)); }
+      const [x, y] = at(d, 0), r = roads.nearest(x, y, 9), it = [x, y, 0, a, 1], off = (u, o) => at(d + u, o), big = Math.hypot(x - HALL[0], y - HALL[1]) < 48; if (run && run.big !== big) run = null;
+      if (r && r.d < r.line[4] / 2 + 3.2 || Math.hypot(x + 20.8, y - 269) < 7.4) { run = null; continue; } if (Math.hypot(x - HOUSE[0], y - HOUSE[1]) < 5.6) { house ??= [HOUSE[0], HOUSE[1], 0, a, 1]; run = null; continue; }
+      if (!run) runs.push(run = { ax, ay, dx, dy, a, big, from: d - B / 2, to: d, ramp: null, bays: [] }); run.to = d + B / 2; run.bays.push(d);
+      const i = n++, cream = Math.floor(i / 11) % 2 === 0, shut = !cream && i % 11 !== 5; floor.push(it);
+      if (big) hall[i % 2].push(it); else { (bays[`${+cream}${+shut}${i % 2}`] ??= []).push(it); roof.push(it); if (i % 2) art[(i >> 1) % 4].push([...off(-B / 2, -1.99), 4.22, a + PI, 1]); }
+      for (const [p, q] of [[-1.5, -.6], [3.6, 4.6]]) walls.add(...off(-B / 2, p), ...off(-B / 2, q)); if (shut || big) walls.add(...off(-B / 2, BACK), ...off(B / 2, BACK));
+      if (shut && !big && i % 3 === 1) { cots.push([...off(.1, 5.2), .05, a, 1]); if (i % 2) stay(i % 4 === 1 ? 'man' : 'woman', 'bench', [[...off(-.2, 4.85), .55, a, 1]]); } if (i % 13 === 5) { bins.push([...off(-B / 2, -2.3), 0, a, 1]); walls.add(...off(-B / 2 - .5, -2.3), ...off(-B / 2 + .5, -2.3)); }
+      if (i % 9 === 4 && !big) { const w = (i * 7) % 5; stay(w % 2 ? 'woman' : 'man', w > 2 ? 'bench' : 'idle', [w > 2 ? [...off(0, -.75), ROOF + .44, a + PI, 1] : [...off(.3, .6 + w), ROOF, a + w * 1.3, 1]]); }
     }
   }
-  const BRICK = '#96543f', COPPER = '#9a5c38', curve = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.32, 2.1 + Math.sin(a) * .75]; }), h2 = -B / 2;
-  const pier = new THREE.CylinderGeometry(.44, .58, 2.1, 4, 1).rotateY(PI / 4).toNonIndexed(); pier.computeVertexNormals(); const frameOf = stonePier => [stonePier ? [pier, '#ccb596', h2, 1.05, -1.02, [1.02, 1, 1.55]] : [box(.56, 2.1, 1.3), BRICK, h2, 1.05, -1.02], [box(.72, .06, 1.34), '#d9d2c4', h2, 2.1, -1.02], [box(.4, 2.1, .4), '#e4ded2', h2, 1.05, 1.3], [panel(B, 3.1, curve, 3.3), WHITE, 0, 0, 0], [box(B, .16, 3.5), BRICK, 0, .08, -.05], [rod(.16, .05, 12), '#e9dfc8', 0, 2.83], [panel(B, 3.08, curve.map(([x, y]) => [x * 1.1, y + (y > 2.11 ? .12 : 0)]), .05), '#bd6a4c', 0, 0, -1.68]], frame = frameOf(false);
-  const coping = [[box(B, .1, .2), COPPER, 0, 3.12, -1.66], [box(B, .12, .2), COPPER, 0, 3.6, -1.62], ...[-.8, .8].map(x => [box(.2, .46, .3), WHITE, x, 3.36, -1.5]), [new THREE.CylinderGeometry(.27, .27, B, 10, 1, false, 0, PI), WHITE, 0, 3.66, -1.42, [1, 1, 1], [0, 0, PI / 2]], [box(B, .06, .54), WHITE, 0, 3.66, -1.42]];
-  const pennant = ['#b85a78', '#4a3f8f', '#58a05a'].flatMap((c, i) => [[box(.13, .5 + (i === 1) * .14, .02), c, h2 - .14 + i * .14, 2.78 - (i === 1) * .07, -1.665]]);
-  const mount = [[box(2.36, 1.5, .24), '#e9e3d8', h2, 3.62, -1.78], [box(.1, 1.75, .3), WHITE, h2 - 1.2, 3.72, -1.78], [box(.1, 1.75, .3), WHITE, h2 + 1.2, 3.72, -1.78], ...[-1, 1].map(s => [ball(.2, 8, 6), COPPER, h2 + s * .2, 2.78, -1.68, [1.5, .7, .3], [0, 0, s * .5]]), [ball(.13, 8, 6), COPPER, h2, 2.55, -1.68, [.8, 1.5, .4]], ...[-.35, 0, .35].map((x, i) => [new THREE.TorusGeometry(i === 1 ? .15 : .11, .045, 5, 12), COPPER, h2 + x, 4.42, -1.86]), ...[-1, 1].map(s => [box(.5, .16, .14), COPPER, h2 + s * .95, 4.42, -1.86, [1, 1, 1], [0, 0, s * .4]])];
-  const back = [[box(B, 3, .14), '#d8d0c3', 0, 1.6, 1.6], [box(B, .3, .16), BRICK, 0, .3, 1.53]];
-  scatter(join([...frame, ...coping, ...pennant, ...back]), plain, 300, 900, stone); scatter(join([...frameOf(true), ...coping, ...mount, ...back]), relief, 300, 900, stone); scatter(join([...frame, ...coping, ...pennant]), open, 300, 900, stone);
-  art.forEach((list, k) => scatter(new THREE.PlaneGeometry(2.3, 1.44), list.map(([x, y, h, a, s]) => [x, y, h, a, s]), 300, 420, copper(k)));
+  for (const r of runs) {                                      // one ramp up from the bank for every long stretch, where nothing stands in its way
+    if (r.big) ends.push(...[r.bays[0], r.bays.at(-1)].map(d => [r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1])); else if (r.to - r.from > 75) r.ramp = r.bays.map(d => d - B / 2 - RAMP).find(s => s > r.from + 3 && range(18).every(k => { const d = s - 4 + k * 2, x = r.ax + r.dx * d + r.dy * 9, y = r.ay + r.dy * d - r.dx * 9; return clear(x, y); })) ?? null;
+    for (const d of r.bays) if (!r.big && !(r.ramp !== null && Math.abs(d - r.ramp - RAMP - B / 2) < 1)) rear.push([r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1]); if (r.ramp !== null) ramps.push([r.ax + r.dx * r.ramp, r.ay + r.dy * r.ramp, 0, r.a, 1]);
+  }
+  const upper = new Upper(runs.filter(r => !r.big), walls);
+  const BRICK = '#963a32', COPPER = '#9a5c38', SAND = '#d2b798', CEIL = '#e6d3c0', TILE = '#c79c82', LINE = '#8b6f5d', arch = (w, y, h) => range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * w, y + Math.sin(a) * h]; }), curve = arch(1.45, S, .66), h2 = -B / 2;
+  const pillar = (z, cream) => [[box(.7, S, 1.15), cream ? SAND : BRICK, h2, S / 2, z], ...(cream ? [.68, 1.36, 2.04].map(y => [box(.712, .014, 1.162), '#a08a70', h2, y, z]) : []), [box(.8, .07, 1.25), cream ? '#c4a886' : '#7f2f29', h2, S - .02, z]];
+  const slope = new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [.42, 0], [0, S]].map(p => new THREE.Vector2(...p))), { depth: .7, bevelEnabled: false }).rotateY(PI / 2).translate(-.35, 0, 0);      // the pillars lean out towards the water
+  const vault = (cream, z = MID) => [...pillar(-.98, cream), ...pillar(4.1, cream), [slope, cream ? SAND : BRICK, h2, 0, -1.55], [panel(B, 3.7, curve, DEEP), CEIL, 0, 0, z], [rod(.16, .05, 12), '#e9dfc8', 0, S + .64, 1.3],
+    [box(B, .012, .012), '#5a4632', 0, S - .06, 1.5], ...[-1.2, 0, 1.2].map(x => [ball(.035, 6, 5), '#2b2a26', x, S - .1, 1.5, [.8, 1.3, .8]])];                                              // festival bulbs on a string
+  const front = hex => [panel(B, 3.68, curve.map(([x, y]) => [x * 1.06, y + (y > S + .01 ? .09 : 0)]), .05), hex, 0, 0, -1.68];
+  const coping = [[box(B, .1, .2), COPPER, 0, 3.72, -1.66], [box(B, .12, .2), COPPER, 0, 4.2, -1.62], ...[-.8, .8].map(x => [box(.3, .5, .4), WHITE, x, 3.96, -1.45]), [rod(.31, B, 16).rotateZ(PI / 2), '#eef1f2', 0, 4.44, -1.42], [rod(.314, .025, 16).rotateZ(PI / 2), '#aeb3b3', h2 + .02, 4.44, -1.42]];                    // the fat round rail of the upper walk
+  const pennant = ['#b85a78', '#4a3f8f', '#58a05a'].flatMap((c, i) => [[box(.13, .5 + (i === 1) * .14, .02), c, h2 - .14 + i * .14, 3.38 - (i === 1) * .07, -1.72]]);
+  const mount = [[box(2.36, 1.5, .24), '#e9e3d8', h2, 4.22, -1.78], ...[-.8, 0, .8].map(x => [rod(.44, .22, 18).rotateX(PI / 2), WHITE, h2 + x, 4.7, -1.76]), [box(.1, 1.75, .3), WHITE, h2 - 1.2, 4.32, -1.78], [box(.1, 1.75, .3), WHITE, h2 + 1.2, 4.32, -1.78], ...[-1, 1].map(s => [ball(.2, 8, 6), COPPER, h2 + s * .2, 3.38, -1.72, [1.5, .7, .3], [0, 0, s * .5]]), [ball(.13, 8, 6), COPPER, h2, 3.15, -1.72, [.8, 1.5, .4]], ...[-.35, 0, .35].map((x, i) => [new THREE.TorusGeometry(i === 1 ? .15 : .11, .045, 5, 12), COPPER, h2 + x, 5.02, -1.9]), ...[-1, 1].map(s => [box(.5, .16, .14), COPPER, h2 + s * .95, 5.02, -1.9, [1, 1, 1], [0, 0, s * .4]])];
+  const back = [[box(B, 3.6, .14), '#e2d6c6', 0, 1.85, BACK], [box(B, .3, .16), BRICK, 0, .2, BACK - .07]], tiles = (y, z0, z1, hex) => [[box(B, .1, z1 - z0), hex, 0, y - .05, (z0 + z1) / 2], ...[-1.2, 0, 1.2].map(x => [box(.022, .006, z1 - z0), LINE, x, y, (z0 + z1) / 2]), ...range(Math.floor((z1 - z0) / 1.2)).map(k => [box(B, .006, .022), LINE, 0, y, z0 + .6 + k * 1.2])];
+  for (const [k, list] of Object.entries(bays)) scatter(join([...vault(+k[0]), front(+k[0] ? '#efe9de' : '#bd5a44'), ...coping, ...(+k[2] ? mount : pennant), ...(+k[1] ? back : [])]), list, 300, 900, stone);
+  scatter(join(tiles(.05, -1.75, 6.1, TILE)), floor, 200, 420, stone);
+  scatter(join([...tiles(ROOF, -1.35, 6.05, '#b98a74'), [box(B, .1, .46), '#e9ebea', 0, ROOF + .4, -.95], ...[-.9, .9].map(x => [box(.3, .36, .36), '#dfe2e2', x, ROOF + .18, -.95])]), roof, 200, 500, stone);                             // red stone underfoot and a long white seat
+  scatter(join([[box(B, .72, .2), WHITE, 0, ROOF + .36, 5.75], [box(B, .1, .5), '#e9ebea', 0, ROOF + .4, 5.42], ...[-.9, .9].map(x => [box(.3, .36, .4), '#dfe2e2', x, ROOF + .18, 5.42])]), rear, 200, 500, stone);
+  const wedge = (up, depth) => new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [RAMP + LANDING, 0], [RAMP + LANDING, ROOF + up], [RAMP, ROOF + up], [0, .02 + up]].map(p => new THREE.Vector2(...p))), { depth, bevelEnabled: false });
+  scatter(join([[wedge(0, OUT - IN), '#b98a74', 0, 0, IN], [wedge(.8, .2), WHITE, 0, 0, OUT], [box(.2, ROOF + .8, OUT - 5.9), WHITE, RAMP + LANDING, (ROOF + .8) / 2, (OUT + 5.9) / 2], [box(LANDING, .1, .7), '#b98a74', RAMP + LANDING / 2, ROOF - .05, 6.2], [box(.2, .8, .7), WHITE, RAMP, ROOF + .4, 6.1],
+    ...range(13).map(i => [box(2.02, .3, .18), WHITE, 1 + i * 2, ROOF * (1 + i * 2) / RAMP + .62, IN - .05, [1, 1, 1], [0, 0, Math.atan(ROOF / RAMP)]])]), ramps, 300, 900, stone);
+  for (const [x, y, , a] of ramps) { const m = written(1.7, .62, '#16603a', (g, w, h) => { g.fillStyle = '#fff'; g.font = '700 170px Mukta, sans-serif'; g.fillText('ऊपर का रास्ता', w / 2, h * .36); g.font = '600 110px Mukta, sans-serif'; g.fillText('Upper walkway', w / 2, h * .76); }), o = OUT + .3; m.position.set(x + Math.sin(a) * o, 1.5, -(y - Math.cos(a) * o)); m.rotation.y = a - PI / 2; scene.add(m); }
+  art.forEach((list, k) => scatter(new THREE.PlaneGeometry(2.3, 1.44), list, 300, 420, copper(k)));
   scatter(join([[box(1.9, .07, .85), '#8a5f3a', 0, .42], ...[-.85, .85].flatMap(x => [-.36, .36].map(z => [box(.07, .42, .07), '#7a5232', x, .21, z])), [box(1.5, .08, .8), '#a33a36', .15, .49], [box(.32, .12, .7), '#e2d9c6', -.75, .52]]), cots, 100, 110);
   scatter(join([...[-.24, .24].flatMap((x, i) => [[box(.4, .7, .4), '#27357d', x, .55], [box(.44, .26, .44), i ? '#2a9a45' : '#2f3f8f', x, 1.02], [box(.3, .12, .02), '#101318', x, 1.02, -.23]]), ...[-.49, 0, .49].map(x => [box(.04, 1, .04), '#1d1e20', x, .5]), [box(1, .04, .3), '#1d1e20', 0, .16]]), bins, 100, 120);
   if (house) {                                                  // the open stone pavilion opposite the bridge
@@ -209,10 +229,11 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, ston
     scatter(join(parts), [house], 300, 900, stone);
   }
 
-  // the building: the same walk below, an open red and white gallery above, and a small spire at each end
-  const upper = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.3, 5.75 + Math.sin(a) * .7]; }), R = '#94493c';
-  scatter(join([...frame, ...[-1.3, 1.25].flatMap(z => [[box(.42, 2.6, .42), R, h2, 4.5, z], [panel(B, 6.75, upper, .24), WHITE, 0, 0, z], [box(B, .12, .3), R, 0, 6.6, z]]), [box(B, .16, 3.4), WHITE, 0, 3.2], [box(B, .16, 3.3), '#e4ddd0', 0, 6.82], [box(B, .4, .16), R, 0, 7.05, -1.6], [box(B, .08, .24), WHITE, 0, 7.28, -1.6], [box(B, .07, .08), R, 0, 4.5, -1.3], ...range(5).map(i => [box(.06, .85, .06), R, -1.28 + i * .64, 3.95, -1.3])]), hall, 400, 900, stone);
-  scatter(join([[box(4.6, 8, 3.9), R, 0, 4], ...[-2.31, 2.31].map(x => [box(.1, 7.2, 3.2), WHITE, x, 3.8]), ...[1.7, 5.6].flatMap(y => [[box(3, 2.7, .12), WHITE, 0, y, -1.95], [box(1.7, 2.1, .14), '#4a2d27', 0, y - .1, -1.98]]), [box(5, .22, 4.3), WHITE, 0, 8.05], [box(3.4, .7, 3), WHITE, 0, 8.5], ...spire(3.6, 1.1, 5, lathe, ball).map(([g, c, x = 0, y = 0, z = 0, ...rest]) => [g, c, x, y + 8.8, z, ...rest])]), [hall[0], hall.at(-1)], 400, 900, stone);
+  // the building: the same walk below and an arched gallery above, its panels red and white in turn, with a small spire at each end
+  const high = arch(1.45, 6.2, .75), R = '#94393a', floors = (low, top) => join([...vault(false), front(low), ...[-1.1, 5.5].flatMap(z => [[box(.62, 2.5, .8), R, h2, 4.95, z]]), [panel(B, 7.35, high, DEEP), CEIL, 0, 0, MID], [panel(B, 7.33, high.map(([x, y]) => [x * 1.05, y + (y > 6.21 ? .08 : 0)]), .05), top, 0, 0, -1.68],
+    [box(B, .95, .22), low, 0, 4.12, -1.6], [box(B, .16, DEEP + .1), WHITE, 0, 3.72, MID], [box(B, .14, DEEP + .3), WHITE, 0, 7.42, MID], [box(B, .4, .16), R, 0, 7.65, -1.6], [box(B, .08, .24), WHITE, 0, 7.88, -1.6], [box(.74, 4.6, .1), R, h2, 5.4, -1.7], [box(B, 3.6, .14), '#e2d6c6', 0, 1.85, BACK]]);
+  hall.forEach((list, i) => scatter(i ? floors(R, '#eef0ec') : floors('#eef0ec', R), list, 400, 900, stone));
+  scatter(join([[box(4.6, 8.6, DEEP + .2), R, 0, 4.3, MID], ...[-2.31, 2.31].map(x => [box(.1, 7.8, 7), WHITE, x, 4.1, MID]), ...[1.7, 6].flatMap(y => [[box(3, 2.7, .12), WHITE, 0, y, -1.95], [box(1.7, 2.1, .14), '#4a2d27', 0, y - .1, -1.98]]), [box(5, .22, DEEP + .6), WHITE, 0, 8.65, MID], [box(3.4, .7, 3), WHITE, 0, 9.1, .6], ...spire(3.6, 1.1, 5, lathe, ball).map(([g, c, x = 0, y = 0, z = 0, ...rest]) => [g, c, x, y + 9.4, z + .6, ...rest])]), ends, 400, 900, stone);
 
   // along the water: white rails on the middle island, posts and a chain off the bathing steps, tall lights, pilgrims
   const rails = [], lattice = [], HUES = ['#d5dcdf', '#8a5a44', '#a86a55', '#2f7fd0', '#9c3a35', '#b5605c'], shores = [], masts = [], men = [], women = []; let k = 0, seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -221,11 +242,35 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, ston
     const [bx, by] = pond[(i + 1) % pond.length], l = Math.hypot(bx - ax, by - ay); if (l < 1.5) return; const dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx, mx = (ax + bx) / 2, my = (ay + by) / 2, a = Math.atan2(dy, dx), bathing = near(mx, my) < 40 && !island(mx, my);
     if (deck(mx + nx * -.6, my + ny * -.6) > 0) return; if (onCauseway(mx, my)) { const c = Math.round(l / 2.4); for (let q = 0; q < c; q++) { const t = (q + .5) / c; lattice.push([ax + (bx - ax) * t - nx * .25, ay + (by - ay) * t - ny * .25, 0, a, l / c / 2.4, HUES[Math.floor(q / 3 + i) % 6]]); } return; } if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
     shores.push([ax, ay, bx, by]);
-    for (let d = 6; d < l; d += 1) { if (k++ % 64 === 20) masts.push([ax + dx * d - nx * 5, ay + dy * d - ny * 5, 0, a, 1]); if (rnd() < (lite ? .03 : .075)) { const s = Math.floor(rnd() * 5), o = s * .75 - .35, u = ax + dx * d + nx * o, v = ay + dy * d + ny * o, it = [u, v, s * -.2, rnd() * 6.28, .95 + rnd() * .12]; rnd() < .55 ? men.push([...it, ['#f4f0e6', '#e8e2d2', '#e9862a', '#f0c22e', '#b9c7d6'][Math.floor(rnd() * 5)]]) : women.push([...it, ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'][Math.floor(rnd() * 6)]]); } }
+    for (let d = 6; d < l; d += 1) { if (k++ % 64 === 20) masts.push([ax + dx * d - nx * 5, ay + dy * d - ny * 5, 0, a, 1]); else if (k % 32 === 5) { const p = [ax + dx * d - nx * 1.5, ay + dy * d - ny * 1.5]; lamps.push([...p, 0, a + PI, 1]); walls.add(...p, p[0] + .05, p[1]); } if (rnd() < (lite ? .03 : .075)) { const s = Math.floor(rnd() * 5), o = s * .75 - .35, u = ax + dx * d + nx * o, v = ay + dy * d + ny * o, it = [u, v, s * -.2, rnd() * 6.28, .95 + rnd() * .12]; rnd() < .55 ? men.push([...it, ['#f4f0e6', '#e8e2d2', '#e9862a', '#f0c22e', '#b9c7d6'][Math.floor(rnd() * 5)]]) : women.push([...it, ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'][Math.floor(rnd() * 6)]]); } }
   });
-  scatter(join([[box(.16, 1.1, .16), WHITE, -1, .55], [rod(.075, .12, 8, .02), '#b8322a', -1, 1.16], ...[.28, .6, .92].map(y => [box(2.02, .13, .09), WHITE, 0, y])]), rails, 120, 260, stone);
+  scatter(join([[box(.36, .62, .34), WHITE, -.9, .31], [rod(.2, 2.02, 12).rotateZ(PI / 2), '#eef1f2', 0, .74], [box(2.02, .12, .36), '#cfd2d0', 0, .06]]), rails, 120, 260, stone);
+  scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420);
   scatter(railing({ join, box, rod }), lattice, 120, 300, tinted(.55, .15));
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
-  for (const [make, list] of [[man, men], [woman, women]]) scatter(make(lite ? .07 : .05), list, 80, 130, tinted(.85, 0));
-  return shores;
+  men.forEach((m, i) => stay('man', i % 3 ? 'idle' : 'pray', [m])); women.forEach((w, i) => stay('woman', i % 3 ? 'idle' : 'pray', [w]));
+  return { shores, upper };
+}
+
+export function tower({ join, box, rod, ball, lathe, place, stone, walls }, x, y) {      // the tall round tower seen past the end of the north walk; its place and size are read off photos
+  const N = 17, H = 4.2, R = i => i < 11 ? 16 + i * .12 : 17.3 - (i - 11) ** 1.35 * .62, slab = '#968f85', wall = '#6f665c', dark = '#3a3632', parts = [[box(46, .5, 46), '#a59a8a', 0, .2]];
+  for (const i of range(N)) {
+    const r = R(i), y0 = i * H; parts.push([lathe([[r - 1.5, 0], [r - 1.5, H]], 32), wall, 0, y0], [lathe([[r - 1.4, 1.5], [r - 1.4, 2.9]], 32), i > 13 ? dark : '#5b534b', 0, y0], [lathe([[r - 1.6, H - 1.15], [r, H - 1.05], [r, H - .05], [r - .25, H], [r - .25, H - .7], [r - 1.6, H - .7]], 32), slab, 0, y0]);
+    for (const k of range(16)) { const a = (k + .5) * PI / 8, c = Math.cos(a), s = Math.sin(a); parts.push([box(.5, 2.4, .5), slab, c * (r - 1.35), y0 + 1.6, s * (r - 1.35), [1, 1, 1], [0, -a, 0]]); if (k % 2) parts.push([box(1.7, 1.5, 2.6), slab, c * (r + .2), y0 + H - .6, s * (r + .2), [1, 1, 1], [0, -a, 0]]); }
+  }
+  const top = N * H; parts.push([lathe([[11, 0], [0, .1]], 32), slab, 0, top], ...range(10).map(k => [box(.35, 2 + k % 3, .35), '#6d655c', Math.cos(k * .628) * 9.6, top + 1, Math.sin(k * .628) * 9.6]), [lathe([[6.2, 0], [7, .8], [7.1, 2], [6.3, 3.6], [4.2, 5], [1.6, 5.7], [0, 5.8]], 40), '#d9d7d2', 0, top + .6],
+    ...range(20).map(k => [new THREE.TorusGeometry(6.6, .16, 4, 10, PI / 2.1), '#c4c1ba', 0, top + .7, 0, [1, .86, 1], [0, k * PI / 10, 0]]), [ball(1.1, 12, 8), '#b98d78', 0, top + 7.1], [ball(.5, 8, 6), '#b98d78', 0, top + 8.3], [rod(.08, 6, 6), '#5a5a5a', -7.6, top + 4], [box(1.7, 1.1, .05), '#e9862a', -8.5, top + 6.4]);
+  place(join(parts), x, y, 0, 0, stone); for (const k of range(12)) { const a = k * PI / 6, b = a + PI / 6; walls.add(x + Math.cos(a) * 16, y + Math.sin(a) * 16, x + Math.cos(b) * 16, y + Math.sin(b) * 16); }
+}
+
+export function tricolour({ join, box, rod, ball, place, scene, stone, walls }, x, y) {      // the great national flag and the floodlight mast beside it, placed from a photo
+  const c = document.createElement('canvas'), W = 768, H = 512; c.width = W; c.height = H; const g = c.getContext('2d'); ['#ff9933', '#ffffff', '#138808'].forEach((hex, i) => { g.fillStyle = hex; g.fillRect(0, i * H / 3, W, H / 3 + 1); });
+  g.strokeStyle = g.fillStyle = '#000080'; g.lineWidth = 7; g.translate(W / 2, H / 2); g.beginPath(); g.arc(0, 0, 73, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.lineWidth = 3; for (const i of range(24)) { const a = i * PI / 12; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * 72, Math.sin(a) * 72); g.stroke(); }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const cloth = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: .8 });
+  cloth.onBeforeCompile = s => { s.uniforms.clock = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock; float wave(float x, float y) { return x * .16 * (sin(x * .62 - clock * 2.4 + y * .12) + .4 * sin(x * 1.3 - clock * 3.7 - y * .3)); }')
+    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(wave(position.x, position.y) - wave(position.x + .1, position.y), 0., .1));').replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.z += wave(position.x, position.y); transformed.y -= position.x * position.x * .016;'); };
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(15, 10, 48, 12).translate(7.5, 0, 0), cloth); flag.position.set(x + .3, 49, -y); flag.rotation.y = 2.6; flag.frustumCulled = false; scene.add(flag);
+  place(join([[box(5, .5, 5), '#cbb79c', 0, .25], [box(3, .5, 3), '#b98a74', 0, .7], [rod(.42, 54, 16, .2), '#dfe2e4', 0, 27.5], [ball(.38, 12, 8), '#d9a62e', 0, 54.8]]), x, y, 0, 0, stone);
+  place(join([[rod(.32, 32, 12, .14), '#9aa0a4', 0, 16], [rod(1.1, .14, 16), '#70767a', 0, 31.4], [rod(.8, .14, 16), '#70767a', 0, 32.6], ...range(16).map(i => { const a = i * PI / 4, r = i < 8 ? 1.25 : .95; return [box(.55, .5, .28), '#33383b', Math.cos(a) * r, i < 8 ? 31.5 : 32.7, Math.sin(a) * r, [1, 1, 1], [.5, PI / 2 - a, 0]]; })]), x - 12, y - 6, 0, 0, stone);
+  for (const [a, b] of [[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]]) walls.add(x + a, y + b, x - b, y + a); walls.add(x - 12, y - 6, x - 11.9, y - 6);
 }

@@ -6,8 +6,9 @@ import { Traffic } from './drive.js';
 import { fleet } from './fleet.js';
 import { Crowd } from './walk.js';
 import { peopleLook } from './people.js';
+import { loadFolk, posed } from './folk.js';
 import { effects } from './effects.js';
-import { rath, temple, banks } from './sarovar.js';
+import { rath, temple, banks, tower, tricolour } from './sarovar.js';
 import { ghatLife, AARTI } from './ghat.js';
 import { splendor } from './splendor.js';
 import { plan, deck, onCauseway } from './plots.js';
@@ -30,7 +31,7 @@ const progress = f => { $('bar').style.transform = `scaleX(${f})`; $('track').se
 const FLOOR = 3.2, WATER = -0.74, FAR = 850, NEAR = lite ? 40 : 75;
 const HOUSE = 0, TEMPLE = 1, GURDWARA = 2, TOMB = 3, BIG = 4;
 const SARVAR = [[-490, 343], [-570, -159], [490, -326], [570, 176]];   // the mapped outer edge of Brahma Sarovar
-const RATH = [-5, 58];
+const RATH = [-5, 58], FLAG = [-70, 32];
 
 // ---------- geometry helpers ----------
 class Mesher {
@@ -223,8 +224,11 @@ async function build(city, market) {
     [ball(1.15), '#c98960', 0, 9.9, 0, [1, .4, 1]], [ball(.4), '#e8b23c', 0, 10.6], [rod(.05, 3.4), '#6b5030', 0, 12], [box(1.5, .8, .04), '#f07818', .8, 13.1]]), towers, 1000, 2500, stone);
   scatter(join([[rod(2.4, 1.4, 16), '#fbf7ef', 0, .7], [lathe([[2.3, 1.4], [2.8, 2.4], [2.7, 3.4], [1.9, 4.6], [.7, 5.5], [.15, 6.2], [0, 7]], 24), '#e9b63f']]), domes, 1000, 2500);
   scatter(join([[rod(.55, 1.1, 10), '#1c1c1e', 0, 1.25], [rod(.3, .15, 10), '#1c1c1e', 0, 1.85], [box(1.2, .7, 1.2), '#a79f92', 0, .35]]), tanks, 300, 260);
+  const covered = (x, y, wide = 7.4) => edges(SARVAR).some(([ax, ay, bx, by]) => { const l = (bx - ax) ** 2 + (by - ay) ** 2, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)); return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y) < wide; }), inside = (x, y) => covered(x, y) && edges(SARVAR).some(([ax, ay, bx, by]) => ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay) < 1.7);      // under the arcade around the tank
+  const planted = pairs(city.trees).filter(([x, y]) => covered(x, y, 18)), clear = (x, y) => { const r = roads.nearest(x, y, 8); return !(r && r.d < r.line[4] / 2 + 2.5) && !walls.nearest(x, y, 2.4) && !planted.some(([u, v]) => Math.hypot(u - x, v - y) < 1); };
+  const { shores: ghatLine, upper } = banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island, clear), climbs = (x, y) => upper.runs.some(r => { const d = (x - r.ax) * r.dx + (y - r.ay) * r.dy, o = (x - r.ax) * r.dy - (y - r.ay) * r.dx; return r.ramp !== null && o > 5 && o < 13 && d > r.ramp - 8 && d < r.ramp + 32; });
   const species = trees(), stands = species.map(() => []);
-  for (const [x, y] of pairs(city.trees)) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || onCauseway(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
+  for (const [x, y] of pairs(city.trees)) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
   species.forEach(({ leaf, bark, forms: [near, away] }, i) => {
     scatter(near.wood, stands[i], 60, NEAR, bark, -1); scatter(near.leaf, stands[i], 60, NEAR, leaf, -1);
     scatter(away.wood, stands[i], 60, 400, bark, NEAR); scatter(away.leaf, stands[i], 60, 400, leaf, NEAR);
@@ -235,17 +239,18 @@ async function build(city, market) {
   scatter(join([[box(5, .3, 5), '#cfa88c', 0, .15], ...[[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => [rod(.22, 3.2, 8, .18), '#e2c3a0', x, 1.9, z]),
     [box(5.4, .3, 5.4), '#c98f78', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#e6c8a4', 0, 3.7]]), chhatris, 1500, 1500, stone);
   for (const [x, y] of chhatris) for (const [a, b] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) walls.add(x + a, y + b, x + a + .05, y + b);
-  ghatLife({ ...kit(), Mesher, lay }, banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island), WATER);
+  ghatLife({ ...kit(), Mesher, lay }, ghatLine, WATER);
   const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0')); lay(yard, 3, 'paving', 2.4);
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
+  tower(kit(), 678, 150); tricolour(kit(), ...FLAG);
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
   const strip = new Mesher(); for (const p of bazaar({ ...kit(), Mesher, far }, market)) strip.flat(ccw(p), .035, rgb('#a29a8c')); lay(strip, 5, 'paving', 1.6);
   progress(.95); await pause();
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
-  const isLawn = (x, y) => !court.inside(x, y) && lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
+  const isLawn = (x, y) => !court.inside(x, y) && lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !covered(x, y) && !climbs(x, y) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
   const turf = grass(isLawn); scene.add(turf.mesh);
   water.lighten(far.map(f => f[0]).filter(m => m.userData.from)); 
-  return { walls, roads, water, turf, shores: ponds.flatMap(edges) };
+  return { walls, roads, water, turf, inside, upper, shores: ponds.flatMap(edges) };
 }
 
 function place(geometry, x, y, h = 0, turn = 0, material = paint) {
@@ -258,7 +263,7 @@ function tomb(x, y, h) {                                      // Sheikh Chilli: 
     ...[...Array(8).keys()].flatMap(i => [niche(i), kiosk(i)])]), x, y, h, 0, stone);
 }
 // ---------- Hero Honda Splendor and rider, facing -z ----------
-function makeRider() {
+function makeRider(folk) {
   const P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2], sides = f => [-1, 1].flatMap(f);
   const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body, rider); body.add(bars); body.rotation.order = 'ZXY';
   const gloss = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), '.05'), metal = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), '.7', { metal: true }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
@@ -281,10 +286,8 @@ function makeRider() {
   const rear = new THREE.WebGLRenderTarget(lite ? 256 : 640, lite ? 128 : 300, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 }), back2 = new THREE.PerspectiveCamera(34, 2.13, .3, 170), silver = new THREE.MeshBasicMaterial({ map: rear.texture });
   for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(.0535, 28), t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i) * .56 + (s < 0 ? 0 : .44); t.setXY(i, 1 - u, .12 + t.getY(i) * .76); } const m = new THREE.Mesh(g, silver); m.scale.set(1.12, .76, 1); m.position.set(s * .33, .4, .0165); bars.add(m); }
 
-  const SHIRT = '#f08a24', JEANS = '#33415a', SKIN = '#8a5f47';
-  const trunk = [add(rider, sculpt([[JEANS, 0, .93, .24, .145, 0, .98, .22, .14], [SHIRT, 0, 1.02, .22, .14, 0, 1.3, .06, .155], [SHIRT, -.13, 1.35, .04, .085, .13, 1.35, .04, .085], [SKIN, 0, 1.42, .02, .055, 0, 1.5, -.01, .055],
-    ...[-1, 1].flatMap(s => [[JEANS, s * .1, .91, .2, .1, s * .19, .72, -.2, .07], [JEANS, s * .19, .72, -.2, .067, s * .19, .36, .06, .05], ['#22201f', s * .19, .32, .08, .045, s * .2, .305, -.1, .04]])], .024, .05), cloth),
-  add(rider, join([[ball(.14), '#e9e9e6', 0, 1.6, -.03, [.93, 1.06, 1.08]], [ball(.13), '#15181c', 0, 1.6, -.055, [.94, .5, 1.06]], [box(.2, .015, .02), RED, 0, 1.7, .06]]))];
+  const SHIRT = '#f08a24', SKIN = '#8a5f47';
+  const who = posed(folk, 'boy', SHIRT), helmet = add(rider, join([[ball(.14), '#e9e9e6', 0, 0, 0, [.98, 1.08, 1.12]], [ball(.13), '#15181c', 0, .005, -.04, [1.03, .66, 1.06]], [box(.2, .015, .02), RED, 0, .105, .085]])); rider.add(who.mesh);
   const limb = (r, hex, end = 1.15) => add(rider, join([[rod(r, 1, 14, r * end), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
   const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.041, SKIN, .64), hand: add(rider, sculpt([[SKIN, 0, .034, .1, .0255, 0, .04, .055, .026], ...[-.029, -.01, .01, .028].flatMap((x, i) => { const r = [.0112, .0118, .0112, .0096][i], z = [-.004, -.009, -.006, .002][i];     // a fist closed round the grip
       return [[SKIN, x * .55, .037, .06, .019, x, .036, .012 + z, .0135], [SKIN, x, .036, .012 + z, r + .0015, x * 1.04, .025, -.03 + z, r], [SKIN, x * 1.04, .025, -.03 + z, r, x * 1.04, -.008, -.036 + z, r - .0008], [SKIN, x * 1.04, -.008, -.036 + z, r - .0008, x, -.024, -.012, r - .0015]]; }),
@@ -299,12 +302,12 @@ function makeRider() {
   const stop = new THREE.Mesh(box(.11, .05, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .738, .972); body.add(stop);
   let gone = 0, was = null, count = 0;
   return { root, rider, shade, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
-    const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y) + (b.level ?? 0); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
     hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
   }, pose(b, braking, inside) {
     if (was && Math.hypot(b.x - was[0], b.y - was[1]) < 8) gone += Math.hypot(b.x - was[0], b.y - was[1]); was = [b.x, b.y]; if (count++ % (inside ? 2 : 20) === 0) drawClocks(Math.abs(b.speed) * 3.6, gone, braking);
-    for (const m of trunk) m.visible = !inside;
-    const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy)) / 1.2), -b.heading - b.slide, 0, 'YXZ'); stop.visible = braking;
+    who.mesh.visible = helmet.visible = !inside; for (const m of arms) m.top.visible = m.low.visible = inside; const wrists = [];
+    const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y) + (b.level ?? 0), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy) + (b.rise ?? 0)) / 1.2), -b.heading - b.slide, 0, 'YXZ'); stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
     front.position.y = -.58 - b.heave - .66 * b.pitch; back.position.y = .3 - b.heave + .6 * b.pitch;             // the wheels stay on the ground while the springs move
     bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll;
@@ -313,9 +316,10 @@ function makeRider() {
     if (off) { rider.quaternion.slerp(tumble.setFromEuler(lying.set(-.25, b.side * -.5, b.side * -1.42)), ease); rider.position.x += b.side * .75 * ease; rider.position.z -= .5 * ease; rider.position.y += .12 * ease; }
     for (const m of arms) {
       const hand = P(m.s * .32, .18, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = inside ? P(m.s * .3, 1.2, .5) : P(m.s * .2, 1.35, .04); if (off) hand.lerp(P(m.s * .5, 1.12 + m.s * b.side * .1, -.2), ease);
-      m.hand.position.copy(hand); m.hand.rotation.set(0, m.s * -.5 - b.steer, 0); const wrist = P(0, .036, .1).applyEuler(m.hand.rotation).add(hand), elbow = bend(sh, wrist, .3, .3, -1);
+      m.hand.position.copy(hand); m.hand.rotation.set(0, m.s * -.5 - b.steer, 0); const wrist = P(0, .036, .1).applyEuler(m.hand.rotation).add(hand); wrists.push(wrist); const elbow = bend(sh, wrist, .3, .3, -1);
       stretch(m.top, sh, elbow); stretch(m.low, elbow, wrist); if (m === arms[0]) watch.quaternion.copy(m.hand.quaternion).invert().multiply(turned.setFromUnitVectors(AWAY, d.subVectors(elbow, wrist).normalize()));     // the strap goes round the forearm, not the hand
     }
+    if (!inside) { who.pose(P(0, .87, .22), .3, wrists, [-1, 1].map(s => P(s * .17, .355, .09))); helmet.position.copy(who.head).add(P(0, .06, -.02)); }
   } };
 }
 
@@ -378,9 +382,11 @@ async function main() {
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
+  const people3d = loadFolk(); people3d.catch(() => {});      // comes down alongside the map
   const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
   const city = await res.json(), market = plan(city); progress(.2);
-  const { walls, roads, water, turf, shores } = await build(city, market), rider = makeRider(); scene.add(rider.root);
+  const folk = await people3d; progress(.3);
+  const { walls, roads, water, turf, inside, upper, shores } = await build(city, market), rider = makeRider(folk); scene.add(rider.root);
   for (const p of market.plots) city.buildings.push([HOUSE, p.floors, ...p.outline.flat().map(v => v * 10)]);     // so that the maps show the shops
   const traffic = new Traffic(city.roads, lite ? 24 : 64), cars = fleet({ join, box, rod, ball, tube }, scene, traffic, text => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#15161a'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#ffc93c'; g.font = '700 104px Mukta, "Kohinoor Devanagari", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 88);
@@ -391,8 +397,9 @@ async function main() {
   const VIEWS = [                                              // label, where you stand, what you face
     ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Aarti ghat', AARTI[0] + 10, AARTI[1] + 8, AARTI[0] - 3, AARTI[1]], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
-  const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
+  const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
+  const start = upper.runs.filter(r => r.ramp !== null).sort((p, q) => Math.hypot(...upper.spot(p, p.ramp, 0).map((v, i) => v - [40, 250][i])) - Math.hypot(...upper.spot(q, q.ramp, 0).map((v, i) => v - [40, 250][i])))[0]; if (start) VIEWS.splice(1, 0, ['Upper walkway', ...upper.spot(start, start.ramp - 3, 8), ...upper.spot(start, start.ramp + 20, 8)]);      // at the foot of its ramp
   const visit = ([, x, y, tx, ty]) => newBike(x, y, facing(x, y, tx, ty));
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
@@ -471,16 +478,17 @@ async function main() {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
     const road = roads.nearest(b.x, b.y, 8);
     const onRoad = !!road && road.d < road.line[4] / 2 + .3, brake = Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), skid = !!on('Space');
-    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake, back: brake > 0, skid, steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!touch || !!on('ShiftLeft', 'ShiftRight'), hop }, walls, onRoad, dt);
+    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake, back: brake > 0, skid, steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!touch || !!on('ShiftLeft', 'ShiftRight'), hop }, (b.level ?? 0) > 1.9 ? upper.walls : walls, onRoad, dt);
+    b.level = upper.height(b.x, b.y, b.level ?? 0); { const x = Math.sin(b.heading) * .6, y = Math.cos(b.heading) * .6, rise = b.level && upper.height(b.x + x, b.y + y, b.level) - upper.height(b.x - x, b.y - y, b.level); b.rise = Math.abs(rise) < .4 ? rise : 0; }
     if (snap) { traffic.fill(b); crowd.fill(b); } else traffic.update(dt, b, crowd.onRoad);
     crowd.update(dt, b);
-    const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(Math.max(0, b.speed), b.fall > 0 ? 0 : throttle); hear(traffic, b);
+    const knock = Math.max(hit, ...(b.level > 1.9 ? [0] : [traffic.bump(b), crowd.bump(b)])); hop = false; rev(Math.max(0, b.speed), b.fall > 0 ? 0 : throttle); hear(traffic, b);
     const dusty = !onRoad && !ghats(b.x, b.y); if (crash(b, knock)) { smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.pose(b, brake > 0 || skid, !behind);
-    const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height + deck(b.x, b.y);
-    const wantEye = behind ? V(b.x - s * 4.4, 2.1 + Math.max(up * .6, deck(b.x - s * 4.4, b.y - c * 4.4)), b.y - c * 4.4) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
-    const wantLook = behind ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), roof = b.level, up = b.height + deck(b.x, b.y) + roof;
+    const wantEye = behind ? V(b.x - s * 4.4, (!roof && inside(b.x, b.y) ? 1.85 : 2.1) + roof + Math.max((up - roof) * .6, deck(b.x - s * 4.4, b.y - c * 4.4)), b.y - c * 4.4) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
+    const wantLook = behind ? V(b.x + s * 5, 1.5 + roof + (up - roof) * .6, b.y + c * 5) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * (7 + b.speed * .15)); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);
     camera.position.copy(eye);
@@ -526,6 +534,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, upper, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });

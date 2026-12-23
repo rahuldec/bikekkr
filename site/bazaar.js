@@ -1,7 +1,8 @@
 // The old bazaar: open shopfronts on raised floors, balconies, awnings, hanging goods, drains and wires. plots.js decides where the shops stand.
 // Every shop name, poster and price here is invented. Shops are drawn in their own metres: x along the front, y up, z out towards the road.
 import * as THREE from 'three';
-import { man, tinted } from './street.js';
+import { tinted } from './street.js';
+import { stay } from './folk.js';
 import { mirrored } from './look.js';
 import { FRONT, DEPTH, STEP } from './plots.js';
 
@@ -238,7 +239,7 @@ export function bazaar({ Mesher, join, box, rod, ball, lathe, tube, scatter, sce
     mast: [join([...[-1, 1].map(s => [rod(.12, 8, 8, .1), '#a19d94', 0, 4, s * .75]), [box(.3, .1, 1.8), '#5b5e60', 0, 3.7], [box(.6, .95, .95), '#7f8784', 0, 4.25], ...[-.4, -.27, -.13, 0, .13, .27, .4].map(z => [box(.78, .7, .04), '#6c7471', 0, 4.2, z]), ...[-.25, 0, .25].map(z => [rod(.05, .3, 8, .03), '#6b3324', 0, 4.87, z]), [box(.09, .09, 1.9), '#5b5e60', 0, 7.4], loop(.26, 6, 0, .3), loop(.2, 5.8, .1, -.2)]), 330],
   };
   const look = tinted(.7, .05), shine = tinted(.3, .7);
-  for (const [k, items] of Object.entries(props)) if (k === 'keeper') scatter(man(.05), items, 60, 45, tinted(.85, 0)); else { const [geo, reach] = models[k]; scatter(geo, items, 60, lite ? reach * .6 : reach, k === 'pan' ? shine : look); }
+  for (const [k, items] of Object.entries(props)) if (k === 'keeper') stay('man', 'idle', items); else { const [geo, reach] = models[k]; scatter(geo, items, 60, lite ? reach * .6 : reach, k === 'pan' ? shine : look); }
   // a strip of worn concrete between the road and the drains, for game.js to lay with the streets
   const strip = []; for (let s = 0; s < length; s += 6) for (const side of [1, -1]) { const e = Math.min(length, s + 6), [x, y, dx, dy] = at(s), [u, v, ex, ey] = at(e), a = side * (W / 2 - .15), b = side * (FRONT - 1.2); strip.push([[x - dy * a, y + dx * a], [u - ey * a, v + ex * a], [u - ey * b, v + ex * b], [x - dy * b, y + dx * b]]); }
   return strip;

@@ -1,7 +1,8 @@
 // Life on the ghats of Brahma Sarovar: the arched bridge to the temple, the float line with geese, benches, bathers, puja sellers and the aarti.
 // Modelled by eye from photos. Where each person, goose and stall stands is invented.
 import * as THREE from 'three';
-import { sculpt, head, tinted } from './street.js';
+import { sculpt, tinted } from './street.js';
+import { stay } from './folk.js';
 import { BRIDGE, deck } from './plots.js';
 import { clock } from './look.js';
 import { causeway, lamp } from './causeway.js';
@@ -10,22 +11,6 @@ const PI = Math.PI, T = '#ffffff', SKIN = '#8a5c3e', HAIR = '#1a1411', GOLD = '#
 const range = n => [...Array(n).keys()], P = (x, y, z) => new THREE.Vector3(x, y, z);
 const both = list => list.flatMap(([c, x, y, z, r, a, b, d, e]) => [[c, x, y, z, r, a, b, d, e], [c, -x, y, z, r, -a, b, d, e]]);
 const path = (hex, ...p) => p.slice(1).map((b, i) => [hex, ...p[i], ...b]);
-
-// ---------- people who stay put, facing -z ----------
-const LEGS = {                                                  // hip, knee, ankle: on the steps, on a bench, cross-legged on the ground
-  step: [.12, [.1, .12, -.02, .09], [.13, .44, -.36, .075], [.12, -.1, -.42, .05]], bench: [.5, [.1, .5, -.02, .09], [.12, .5, -.42, .075], [.12, .1, -.44, .05]], floor: [.12, [.1, .1, 0, .1], [.33, .1, -.26, .08], [-.04, .07, -.4, .055]],
-};
-const sitting = (pose, sari, cell) => {
-  const [H, hip, knee, foot] = LEGS[pose], fat = sari ? 1.25 : 1, cloth = sari ? T : '#e9e2d2', wide = p => [...p.slice(0, 3), p[3] * fat];
-  return sculpt([...head(H + .75), ...(sari ? [[HAIR, 0, H + .77, .05, .09, 0, H + .7, .07, .08], [T, 0, H + .81, .03, .108, 0, H + .64, .08, .1], [T, 0, H + .62, .08, .1, .04, H + .2, .12, .1]] : [[HAIR, 0, H + .79, .02, .1, 0, H + .75, .035, .095]]),
-    [T, 0, H + .05, .02, .17, 0, H + .47, .02, .145], ...both([[T, .1, H + .52, .02, .08, .16, H + .5, .02, .07], [sari ? '#7a2438' : T, .19, H + .47, .02, .06, .25, H + .24, -.06, .05], [SKIN, .25, H + .23, -.07, .042, .12, H + .2, -.3, .034],
-      [cloth, ...wide(hip), ...wide(knee)], [cloth, ...wide(knee), ...wide(foot)], [SKIN, foot[0], foot[1] - .06, foot[2], .04, foot[0], foot[1] - .07, foot[2] - .13, .036]])], cell, .045);
-};
-const bather = cell => sculpt([...head(1.62), [HAIR, 0, 1.66, .02, .1, 0, 1.62, .035, .095], [SKIN, 0, 1.33, .01, .15, 0, 1.02, .01, .13], [T, 0, .98, .01, .15, 0, .7, .01, .17],   // waist-deep, palms together
-  ...both([[SKIN, .1, 1.39, .01, .08, .17, 1.38, .01, .065], [SKIN, .2, 1.35, .01, .055, .24, 1.12, -.08, .045], [SKIN, .24, 1.12, -.09, .042, .03, 1.27, -.26, .034], [SKIN, .02, 1.27, -.27, .026, .015, 1.4, -.29, .018]])], cell, .045);
-const priest = (up, cell) => sculpt([...head(1.62), [HAIR, 0, 1.66, .02, .1, 0, 1.62, .035, .095], ['#7d1f2b', 0, 1.33, .01, .15, 0, .95, .01, .17], ['#e6b325', 0, .92, .01, .17, 0, .3, .01, .19], ['#e6b325', .1, .3, 0, .12, .1, .16, .02, .09], ['#e6b325', -.1, .3, 0, .12, -.1, .16, .02, .09], ['#d8432e', .1, 1.4, -.12, .03, -.13, .95, -.16, .03],
-  ['#7d1f2b', -.19, 1.35, .01, .062, -.26, 1.12, -.08, .05], [SKIN, -.26, 1.12, -.09, .04, -.12, 1.14, -.34, .034], ...(up ? [['#7d1f2b', .19, 1.38, 0, .062, .33, 1.56, -.12, .05], [SKIN, .33, 1.56, -.12, .04, .3, 1.84, -.2, .034]] : [['#7d1f2b', .19, 1.35, .01, .062, .26, 1.12, -.08, .05], [SKIN, .26, 1.12, -.09, .04, .12, 1.14, -.34, .034]]),
-  ...both([[SKIN, .1, .04, .02, .042, .1, .035, -.12, .038]])], cell, .045);
 
 // ---------- geese ----------
 const goose = (neck, legs, cell) => sculpt([[T, 0, .36, .14, .13, 0, .38, -.12, .15], [T, 0, .42, .22, .07, 0, .46, .38, .018], ...both([[T, .11, .4, -.06, .07, .07, .43, .24, .035]]),
@@ -39,7 +24,7 @@ const swimming = m => { const before = m.onBeforeCompile; m.onBeforeCompile = (s
 }; m.customProgramCacheKey = () => 'swimming'; return m; };
 
 export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lay, lite }, shores, WATER) {
-  let seed = 137; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)], body = tinted(.85, 0), fine = lite ? .07 : .045;
+  let seed = 137; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)], body = tinted(.85, 0);
   const SARIS = ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'], SHIRTS = ['#f4f0e6', '#e8e2d2', '#b9c7d6', '#e9862a', '#8b9a72'];
   const fence = [], boxes = [], line = [], awake = [], asleep = [], swim = [], bench = [], stalls = [], sellers = [], bathers = [], bowls = [], shoes = [], sit = { stepman: [], stepwoman: [], benchman: [], benchwoman: [], floorman: [], floorwoman: [] };
   let last = 0; const busy = ([x, y], r = 4) => Math.hypot(x - AARTI[0], y - AARTI[1]) < r || Math.hypot(x - BRIDGE.to[0], y - BRIDGE.to[1]) < r * 3;      // room for the aarti and the way onto the bridge
@@ -71,8 +56,9 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, walls, lay, Mesher }, bench, sit, rnd);
   for (const [list, neck] of [[awake, 'up'], [asleep, 'down']]) scatter(goose(neck, true, lite ? .045 : .03), list, 80, 125, body);
   scatter(goose('up', false, lite ? .045 : .03), swim, 120, 125, swimming(tinted(.85, 0)));
-  for (const [k, list] of Object.entries(sit)) { const sari = k.endsWith('woman'); for (const it of list) it[5] ??= pick(sari ? SARIS : SHIRTS); scatter(sitting(k.replace(/(wo)?man$/, ''), sari, fine), list, 80, 125, body); }
-  scatter(bather(fine), bathers, 80, 125, body);
+  const SEAT = { step: 0, bench: .455, floor: 0 };
+  for (const [k, list] of Object.entries(sit)) { const sari = k.endsWith('woman'), pose = k.replace(/(wo)?man$/, ''); stay(sari ? 'woman' : 'man', pose, list.map(it => [it[0], it[1], it[2] + SEAT[pose], ...it.slice(3)])); }
+  stay('bather', 'pray', bathers);
   scatter(join([[lathe([[0, .0], [.09, .01], [.13, .05]], 8), '#5d7a35', 0, .01], ...range(5).map(i => [ball(.036, 6, 4), i % 2 ? '#f0b21e' : ORANGE, Math.cos(i * 1.26) * .06, .06, Math.sin(i * 1.26) * .06]), [ball(.02, 5, 4), '#b5304a', .24, .012, .1, [1, .3, 1]], [ball(.02, 5, 4), ORANGE, -.2, .012, .2, [1, .3, 1]]]), bowls, 60, 60);
   scatter(join(range(6).map(i => [box(.09, .05, .25), ['#3b2a20', '#22242a', '#8a5a34'][i >> 1], (i >> 1) * .32 + (i % 2) * .12, .03, Math.sin(i * 2) * .06])), shoes, 60, 60);
   const slat = (y, z, tilt) => [box(1.8, .03, .085), WOOD, 0, y, z, [1, 1, 1], [tilt, 0, 0]];
@@ -108,7 +94,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
     [box(.7, .7, .5), '#8e3a30', .15, .5, -3.4], [box(.8, .05, .6), GOLD, .15, .87, -3.4], [lathe([[.16, 0], [.05, .06], [.035, .34], [.2, .42], [.22, .47], [.04, .5], [.03, .68], [.13, .74], [.14, .78], [0, .78]], 12), BRASS, .15, .9, -3.4], ...range(9).map(i => [ball(.045, 6, 4), i % 2 ? '#f0b21e' : ORANGE, -.2 + i * .088, .9, -3.12]),
     tube(P(1.14, 2.0, -2.5), P(1.0, 2.35, -2.65), .015)(BRASS), [ball(.1, 8, 6), WHITE, .93, 2.5, -2.74, [1, 1.9, 1], [.2, 0, .35]]];
   place(join(gate), ox, oy, 0, along, stone);
-  place(priest(true, lite ? .05 : .03), ...here(.8, -2.3), .14, along, body); place(priest(false, lite ? .05 : .03), ...here(-1.1, -2.5), .14, along - .5, body);
+  stay('kurta', 'aarti', [[...here(.8, -2.3), .14, along, 1, '#8a2230']]); stay('kurta', 'pray', [[...here(-1.1, -2.5), .14, along - .5, 1, '#e08a24']]);
   for (const x of [-W, W]) walls.add(...here(x, 0), ...here(x + .05, 0)); walls.add(...here(-2.4, .3), ...here(-W, .3)); walls.add(...here(W, .3), ...here(2.4, .3)); walls.add(...here(-W, -.05), ...here(W, -.05));   // the platform is for the priests
   const flame = new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3, .6) }), 9); range(9).forEach(i => { const a = i / 8 * 2 * PI, big = i === 8, [x, y] = here(.15 + (big ? 0 : Math.cos(a) * .19), -3.4 + (big ? 0 : Math.sin(a) * .19)); flame.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, big ? 1.8 : 1.43, -y), new THREE.Quaternion(), new THREE.Vector3(1, big ? 3 : 1.7, 1))); });
   flame.onBeforeRender = () => { flame.material.color.setRGB(7, 3, .6).multiplyScalar(.8 + Math.sin(clock.value * 13) * .12 + Math.sin(clock.value * 8.3) * .1); }; scene.add(flame);

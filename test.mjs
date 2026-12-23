@@ -114,3 +114,21 @@ for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450], [27, 1385]]) {
   console.log('cow in the lane:', { waited, 'longest wait s': +longest.toFixed(1), struck }); assert(waited > 0 && struck === 0 && longest < 40);
 }
 console.log('people ok');
+
+// ---------- the walk on the arcade's roof ----------
+import { Upper, ROOF } from './site/upper.js';
+{
+  const ground = new Lines(20), up = new Upper([{ ax: 0, ay: 0, dx: 1, dy: 0, from: 0, to: 100, ramp: 20 }], ground), ride = (b, n, steer = 0) => { let top = 0, jump = 0; for (let i = 0; i < n; i++) { step(b, { throttle: 1, brake: 0, steer: 0 }, b.level > 1.9 ? up.walls : ground, true, 1 / 60); const h = up.height(b.x, b.y, b.level); jump = Math.max(jump, Math.abs(h - b.level)); b.level = h; top = Math.max(top, h); } return { top, jump }; };
+  const at = (d, o, h, level = 0) => Object.assign(newBike(...up.spot(up.runs[0], d, o), h), { level });
+  let b = at(10, 8, Math.PI / 2), r = ride(b, 900); assert(r.top === ROOF && r.jump < .2, 'the ramp climbs smoothly'); assert(b.level === ROOF && b.x < 50.2, 'and its end is closed');
+  b = at(47.8, 8, 0, ROOF); ride(b, 400); assert(b.level === ROOF && b.y > -5.2 && b.y < .8, 'from the top one turns onto the roof, and its rail holds');
+  b = at(47.8, 8, -Math.PI / 2, ROOF); r = ride(b, 500); assert(b.level === 0 && r.jump < .3, 'and rides down again');
+  b = at(60, 2, Math.PI / 2, ROOF); ride(b, 1200); assert(b.level === ROOF && b.x < 100, 'the roof ends in a wall');
+  b = at(10, 2, Math.PI / 2); assert.equal(ride(b, 600).top, 0, 'the walk below stays below');
+  b = at(35, 14, 0); ride(b, 300); assert(b.level === 0 && b.y < -9, 'nobody rides into the side of the ramp');
+}
+{                                                             // the people file: every pose and level of detail is where the index says
+  const { gunzipSync } = await import('node:zlib'), dir = new URL('./site/people/', import.meta.url), info = JSON.parse(readFileSync(new URL('people.json', dir))), bin = gunzipSync(readFileSync(new URL('people.bin.gz', dir))), frames = Object.values(info.clips).reduce((n, c) => n + c[1], 0);
+  for (const [name, p] of Object.entries(info.people)) { assert(p.frames === frames && p.joints.length === 21 && p.anim + frames * 21 * 24 <= bin.length, name); for (const l of p.lods) { const ix = new Uint16Array(bin.buffer.slice(bin.byteOffset + l.ix, bin.byteOffset + l.ix + l.t * 6)); assert(ix.length === l.t * 3 && ix.every(i => i < l.n), name); } }
+}
+console.log('upper walk and people file ok');
