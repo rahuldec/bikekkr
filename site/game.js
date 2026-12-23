@@ -431,25 +431,44 @@ async function main() {
   // city map: click to land on the nearest street
   const chart = $('chart'), M = { x: 400, y: 450, w: 5600, h: 4700 }; let drawn = null;
   const spot = (x, y) => [(x - M.x) / M.w * chart.width + chart.width / 2, chart.height / 2 - (y - M.y) / M.w * chart.width];
-  function drawMap() {
-    const g = chart.getContext('2d'), path = (p, close) => { g.beginPath(); for (const a of p) g.lineTo(...spot(...a)); if (close) g.closePath(); };
-    if (!drawn) {
-      chart.width = 2000; chart.height = 2000 * M.h / M.w; g.lineJoin = 'round';
-      g.fillStyle = '#efe6d2'; g.fillRect(0, 0, chart.width, chart.height);
-      g.fillStyle = '#b9cf94'; for (const p of city.green) { path(pairs(p), 1); g.fill(); }
-      g.fillStyle = '#d9b195'; for (const p of city.buildings) { path(pairs(p, 2), 1); g.fill(); }
-      g.strokeStyle = '#fff'; for (const p of city.roads) { path(pairs(p, 1)); g.lineWidth = Math.max(2, p[0] / 18); g.stroke(); }
-      g.strokeStyle = '#6b5a50'; g.lineWidth = 3; g.setLineDash([12, 7]); for (const p of city.rails) { path(pairs(p)); g.stroke(); } g.setLineDash([]);
-      g.fillStyle = '#4d93b5'; for (const p of city.water) { path(pairs(p), 1); g.fill(); }
-      g.font = '700 34px Mukta, sans-serif'; g.textAlign = 'center'; g.lineWidth = 7;
-      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); g.fillStyle = '#b3261e'; g.beginPath(); g.arc(a, c, 9, 0, 7); g.fill(); g.strokeStyle = '#efe6d2'; g.strokeText(name, a, c - 18); g.fillStyle = '#3a1d12'; g.fillText(name, a, c - 18); }
-      drawn = g.getImageData(0, 0, chart.width, chart.height);
-    }
-    g.putImageData(drawn, 0, 0);
-    const [x, y] = spot(b.x, b.y); g.save(); g.translate(x, y); g.rotate(b.heading); g.fillStyle = '#f07818'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, -30); g.lineTo(19, 22); g.lineTo(0, 11); g.lineTo(-19, 22); g.closePath(); g.stroke(); g.fill(); g.restore();
+  // px: pixels per metre; near leaves out what the picture will not show
+  function paintCity(g, at, px, near = () => true) {
+    const path = (p, close) => { g.beginPath(); for (const a of p) g.lineTo(...at(...a)); if (close) g.closePath(); }, all = (list, from, close, draw) => { for (const raw of list) { const p = pairs(raw, from); if (p.some(near) || close && p.length > 12) { path(p, close); draw(raw); } } };
+    g.lineJoin = g.lineCap = 'round'; g.fillStyle = '#efe6d2'; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    g.fillStyle = '#b9cf94'; all(city.green, 0, 1, () => g.fill()); g.fillStyle = '#d9b195'; all(city.buildings, 2, 1, () => g.fill());
+    if (px > .5) { g.strokeStyle = '#a8967f'; all(city.roads, 1, 0, p => { g.lineWidth = p[0] / 10 * px * 1.25 + 3; g.stroke(); }); }
+    g.strokeStyle = '#fff'; all(city.roads, 1, 0, p => { g.lineWidth = Math.max(2, p[0] / 10 * px * (px > .5 ? 1.25 : 1.55)); g.stroke(); });
+    g.strokeStyle = '#6b5a50'; g.lineWidth = 3; g.setLineDash([12, 7]); all(city.rails, 0, 0, () => g.stroke()); g.setLineDash([]);
+    g.fillStyle = '#4d93b5'; all(city.water, 0, 1, () => g.fill());
   }
-  const toggleMap = () => { if ($('map').open) $('map').close(); else { drawMap(); $('map').showModal(); } };
-  $('mapkey').onclick = toggleMap; $('shut').onclick = toggleMap; $('map').onclose = () => $('view').focus();
+  const arrow = (g, size) => { g.beginPath(); g.moveTo(0, -size); g.lineTo(size * .72, size * .8); g.lineTo(0, size * .42); g.lineTo(-size * .72, size * .8); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = size * .38; g.stroke(); g.fillStyle = '#1463ff'; g.fill(); };
+  function drawMap() {
+    const g = chart.getContext('2d');
+    if (!drawn) {
+      chart.width = 2000; chart.height = 2000 * M.h / M.w; drawn = document.createElement('canvas'); drawn.width = chart.width; drawn.height = chart.height; const d = drawn.getContext('2d');
+      paintCity(d, spot, chart.width / M.w); d.font = '700 34px Mukta, sans-serif'; d.textAlign = 'center'; d.lineWidth = 7;
+      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, 9, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; d.strokeText(name, a, c - 18); d.fillStyle = '#3a1d12'; d.fillText(name, a, c - 18); }
+    }
+    g.drawImage(drawn, 0, 0);
+    const k = chart.width / (chart.clientWidth || 1000), [x, y] = spot(b.x, b.y), beat = calm ? .5 : performance.now() / 1400 % 1;      // k keeps the marker the same size on any screen
+    g.fillStyle = `rgba(20, 99, 255, ${.42 * (1 - beat)})`; g.beginPath(); g.arc(x, y, (12 + beat * 24) * k, 0, 7); g.fill();
+    g.save(); g.translate(x, y); g.rotate(b.heading); arrow(g, 13 * k); g.restore();
+    g.font = `700 ${14 * k}px Mukta, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = 'You are here', w = g.measureText(text).width + 18 * k, tx = Math.max(w / 2 + 4 * k, Math.min(chart.width - w / 2 - 4 * k, x)), ty = y + (y > chart.height - 60 * k ? -34 : 34) * k;
+    g.fillStyle = '#1463ff'; g.beginPath(); g.roundRect(tx - w / 2, ty - 12 * k, w, 24 * k, 12 * k); g.fill(); g.fillStyle = '#fff'; g.fillText(text, tx, ty + k); g.textBaseline = 'alphabetic';
+  }
+  // the round map in the corner: turns with you, and repaints its patch of the city every couple of hundred metres
+  const mini = $('mini'), patch = document.createElement('canvas'), REACH = 520, PX = 1.15, SEEN = 170; patch.width = patch.height = REACH * 2 * PX; let px0 = 1e9, py0 = 1e9;
+  function drawMini() {
+    if (Math.hypot(b.x - px0, b.y - py0) > 240) { px0 = b.x; py0 = b.y; paintCity(patch.getContext('2d'), (x, y) => [(x - px0 + REACH) * PX, (py0 - y + REACH) * PX], PX, ([x, y]) => Math.abs(x - px0) < REACH + 60 && Math.abs(y - py0) < REACH + 60); }
+    const size = Math.round(mini.clientWidth * Math.min(2, devicePixelRatio)); if (!size) return; if (mini.width !== size) mini.width = mini.height = size;
+    const g = mini.getContext('2d'), R = size / 2, z = R / (SEEN * PX), dot = R / 75; g.save(); g.fillStyle = '#efe6d2'; g.fillRect(0, 0, size, size); g.translate(R, R * 1.2); g.rotate(-b.heading); g.scale(z, z); g.drawImage(patch, -(b.x - px0 + REACH) * PX, -(py0 - b.y + REACH) * PX); g.restore();
+    const mark = (x, y) => { const dx = x - b.x, dy = y - b.y, s = Math.sin(b.heading), c = Math.cos(b.heading); return [(dx * c - dy * s) * z * PX, -(dx * s + dy * c) * z * PX]; };
+    for (const [, , , x, y] of VIEWS) { const [u, v] = mark(x, y); if (Math.hypot(u, v + R * .2) < R * .95) { g.fillStyle = '#b3261e'; g.strokeStyle = '#fff'; g.lineWidth = 2 * dot; g.beginPath(); g.arc(R + u, R * 1.2 + v, 5 * dot, 0, 7); g.stroke(); g.fill(); } }
+    const nx = -Math.sin(b.heading) * R * .84, ny = -Math.cos(b.heading) * R * .84; g.fillStyle = '#2b1a14'; g.beginPath(); g.arc(R + nx, R + ny, 9 * dot, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `700 ${12 * dot}px Mukta, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', R + nx, R + ny + dot);
+    g.save(); g.translate(R, R * 1.2); arrow(g, 10 * dot); g.restore();
+  }
+  const toggleMap = () => { if ($('map').open) $('map').close(); else { $('map').showModal(); drawMap(); } };
+  $('mapkey').onclick = $('minimap').onclick = toggleMap; $('shut').onclick = toggleMap; $('map').onclose = () => $('view').focus();
   chart.onclick = e => {
     const r = chart.getBoundingClientRect();
     b = newBike(((e.clientX - r.left) / r.width - .5) * M.w + M.x, (.5 - (e.clientY - r.top) / r.height) * M.h + M.y, 0);
@@ -509,6 +528,7 @@ async function main() {
       slow = dt > .023 ? slow + 1 : Math.max(0, slow - 2); quick = dt < .0175 ? quick + 1 : 0;
       if (slow > 45 && sharp > .55) { sharp -= .15; slow = quick = 0; fit(); } else if (quick > 900 && sharp < 1) { sharp = Math.min(1, sharp + .15); quick = 0; fit(); }
     }
+    if ($('map').open) { if (tick % 2 === 0) drawMap(); } else if (tick % 2 === 0) drawMini();
     if (tick++ % 15 === 0) {
       for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)); }
       water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
