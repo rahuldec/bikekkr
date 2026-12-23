@@ -34,6 +34,8 @@ h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1.05}
 #map p{margin:0;padding:8px 0;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px}
 #chart{display:block;width:min(94vw,calc(80vh*1.1915));border-radius:6px;cursor:crosshair}
 #sign{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 32px);box-sizing:border-box}
+.intro .hud:not(#credit):not(#ready){display:none}body:not(.intro) #ready{display:none}
+#ready{left:0;right:0;bottom:56px;text-align:center;font-size:18px}
 </style>
 </head>
 <body>
@@ -44,6 +46,7 @@ h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1.05}
 <div id="speed" class="hud"><span id="kmh">0</span> <small>km/h</small></div>
 <div id="keys" class="hud"><div class="k"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake, reverse<br><b>Shift</b> faster<b>Space</b> skid<b>V</b> view<b>M</b> map<br><b>B</b> horn<b>N</b> sound<b>R</b> back to street<b>J</b> hop<b>H</b> hide</div><div class="t">Hold to ride, drag to steer<br>Hold near the bottom to brake or reverse</div></div>
 <dialog id="map" aria-label="City map"><p>Click anywhere to land on the nearest street <button id="shut">Close</button></p><canvas id="chart"></canvas></dialog>
+<div id="ready" class="hud">Hero Splendor. Press any key or tap to ride</div>
 <div id="credit" class="hud">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Streets are real; most houses outside the mapped area are invented. <a href="credits.txt">Credits</a></div>
 <div id="cover"><h1>Kurukshetra by bike</h1><p id="status">Laying out the streets around Brahma Sarovar</p><div id="track" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>

@@ -9,6 +9,7 @@ import { peopleLook } from './people.js';
 import { effects } from './effects.js';
 import { rath, temple, banks } from './sarovar.js';
 import { ghatLife, AARTI } from './ghat.js';
+import { splendor } from './splendor.js';
 import { plan, deck, onCauseway } from './plots.js';
 import { bazaar } from './bazaar.js';
 
@@ -262,47 +263,10 @@ function makeRider() {
   const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body, rider); body.add(bars); body.rotation.order = 'ZXY';
   const gloss = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), '.05'), metal = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), '.7', { metal: true }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   const add = (to, geo, mat = gloss) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m; };
-  const arc = (z, y, r, from, to) => { const p = [], n = 14; for (const [R, up] of [[r, 1], [r + .012, 0]]) for (let i = 0; i <= n; i++) { const a = (from + (to - from) * (up ? i : n - i) / n) * Math.PI / 180; p.push([z + R * Math.cos(a), y + R * Math.sin(a)]); } return p; };
-  const badge = (to, w, h, x, y, z, turn, draw) => {           // lettering and stripes on a flat panel
-    const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, 512, c.height);
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .3 })); m.position.set(x, y, z); m.rotation.y = turn; to.add(m);
-  };
-  const INK = '#121215', RED = '#c3202b', CHROME = '#dfe2e4', ALLOY = '#a3a7a9';
-  const tyre = join([[new THREE.TorusGeometry(.262, .038, 10, 40), '#17171a', 0, 0, 0, one, [0, Math.PI / 2, 0]]]);
-  const rim = join([[new THREE.TorusGeometry(.226, .013, 8, 40), CHROME, 0, 0, 0, [1, 1, 2], [0, Math.PI / 2, 0]], [rod(.055, .11, 18), ALLOY, 0, 0, 0, one, AX], ...[...Array(18).keys()].map(i => [rod(.0022, .45, 4), CHROME, (i % 2 - .5) * .03, 0, 0, one, [i * Math.PI / 18, 0, 0]])]);
-  const wheel = (to, x, y, z) => { const w = new THREE.Group(); add(w, tyre, cloth); add(w, rim, metal); w.position.set(x, y, z); to.add(w); return w; };
-
-  add(body, join([
-    [shape([[-.31, .76], [-.3, .87], [-.18, .93], [-.02, .9], [.04, .82], [.0, .76]], .28, .05), INK], [shape([[.06, .54], [.07, .73], [.4, .75], [.35, .59], [.2, .51]], .26, .02), INK],
-    [shape([[.42, .72], [.44, .79], [.76, .83], [.87, .81], [.85, .75], [.62, .71]], .2, .02), INK], [shape(arc(.6, .3, .335, 8, 125), .14, .008), INK],
-    [box(.15, .07, .03), RED, 0, .79, .9], [box(.17, .1, .012), '#f2f2ec', 0, .6, .955], [box(.1, .14, .012), INK, 0, .68, .94],
-    tube(P(0, .8, -.36), P(0, .3, -.18), .02)(INK), tube(P(0, .78, -.34), P(0, .72, .5), .02)(INK), ...sides(s => [tube(P(s * .08, .72, .1), P(s * .08, .3, .12), .014)(INK), tube(P(s * .08, .31, .12), P(s * .08, .3, .62), .018)(INK), tube(P(s * .09, .5, .2), P(s * .1, .74, .72), .012)(INK), [ball(.026), '#e88a1c', s * .17, .74, .84], tube(P(s * .09, .74, .84), P(s * .17, .74, .84), .008)(INK), [rod(.02, .1), '#222', s * .2, .27, .02, one, AX]]),
-    [box(.03, .07, .46), INK, -.1, .3, .38], [rod(.012, .1), '#222', .19, .4, .12, one, AX]]));
-  add(body, join([[shape([[.03, .82], [.06, .845], [.3, .825], [.5, .85], [.74, .875], [.75, .84], [.42, .795], [.08, .795]], .27, .03), '#1c1b1c']]), cloth);
-  add(body, join([
-    [box(.17, .18, .26), ALLOY, 0, .35, .0], ...sides(s => [[rod(.1, .04, 24), ALLOY, s * .105, .34, .05, one, AX], [rod(.075, .035, 24), ALLOY, s * .11, .35, -.09, one, AX]]), ...[...Array(7).keys()].map(i => [box(.16, .16, .008), '#85898b', 0, .39 + i * .004, -.15 - i * .024]), [box(.12, .13, .06), ALLOY, 0, .42, -.33],
-    tube(P(.05, .37, -.3), P(.1, .21, -.24), .017)(CHROME), tube(P(.1, .21, -.24), P(.15, .2, .06), .017)(CHROME), tube(P(.15, .2, .06), P(.17, .28, .84), .038)(CHROME),
-    ...sides(s => [tube(P(s * .03, .64, -.33), P(s * .27, .58, -.35), .011)(CHROME), tube(P(s * .27, .58, -.35), P(s * .27, .36, -.33), .011)(CHROME), tube(P(s * .27, .36, -.33), P(s * .04, .29, -.2), .011)(CHROME), tube(P(s * .12, .31, .6), P(s * .12, .68, .47), .024)(CHROME), tube(P(s * .13, .8, .52), P(s * .13, .9, .82), .009)(CHROME)]),
-    tube(P(-.13, .9, .82), P(.13, .9, .82), .009)(CHROME), tube(P(.21, .42, .12), P(.22, .54, .02), .009)(CHROME), tube(P(-.17, .66, .44), P(-.17, .66, .8), .007)(CHROME), tube(P(-.17, .4, .44), P(-.17, .4, .8), .007)(CHROME), ...[.44, .53, .62, .71, .8].map(z => tube(P(-.17, .66, z), P(-.17, .4, z), .005)(CHROME))]), metal);
-  const back = wheel(body, 0, .3, .6);
-  for (const s of [-1, 1]) {
-    badge(body, .27, .1, s * .1415, .835, -.14, s * Math.PI / 2, (g, w, h) => { [[RED, .72], ['#e8b23a', .82], ['#6d3fa0', .9]].forEach(([c, y]) => { g.fillStyle = c; g.fillRect(0, h * y, w, h * .07); }); g.fillStyle = '#f4f4f4'; g.font = 'italic 800 62px Mukta, sans-serif'; g.fillText('HERO HONDA', w / 2, h * .4); });
-    badge(body, .23, .1, s * .1315, .655, .21, s * Math.PI / 2, (g, w, h) => { g.fillStyle = RED; g.fillRect(0, h * .8, w, h * .08); g.fillStyle = '#f4f4f4'; g.font = 'italic 800 92px Mukta, sans-serif'; g.fillText('Splendor', w / 2, h * .45); });
-  }
-  const plate = (g, w, h) => { g.fillStyle = '#f2f2ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = `700 ${h * .42}px Mukta, sans-serif`; g.fillText('HR 07', w / 2, h * .29); g.fillText('KKR', w / 2, h * .73); };   // Kurukshetra's code, but not a real number
-  badge(body, .16, .1, 0, .6, .9625, 0, plate);
-
-  bars.position.set(0, .88, -.42);                             // everything that turns with the handlebar
-  add(bars, join([
-    [shape([[-.27, -.05], [-.29, .07], [-.2, .12], [-.1, .1], [-.05, .02], [-.14, -.07]], .22, .03), INK], [box(.25, .036, .135), '#141416', 0, .188, -.1, one, [.72, 0, 0]], [box(.27, .02, .03), INK, 0, .242, -.152, one, [.72, 0, 0]],
-    [shape(arc(-.24, -.58, .32, 20, 150), .11, .006), INK], ...sides(s => [[rod(.018, .12), '#1a1a1a', s * .32, .18, .1, one, [0, s * -.5, Math.PI / 2]], [ball(.026), '#e88a1c', s * .19, .0, -.16], tube(P(s * .1, 0, -.14), P(s * .19, 0, -.16), .008)(INK), tube(P(s * .24, .2, .05), P(s * .31, .37, .0), .006)(INK), [ball(.064, 24, 14), INK, s * .33, .4, .0, [1.1, .77, .25]], tube(P(s * .075, -.1, -.07), P(s * .075, -.4, -.18), .024)(INK)])]));
-  add(bars, join([tube(P(0, .13, -.02), P(-.2, .2, .02), .012)(CHROME), tube(P(0, .13, -.02), P(.2, .2, .02), .012)(CHROME), ...sides(s => [tube(P(s * .2, .2, .02), P(s * .37, .17, .12), .012)(CHROME), tube(P(s * .075, .1, .0), P(s * .075, -.58, -.24), .015)(CHROME), tube(P(s * .24, .19, .0), P(s * .38, .17, .04), .005)(CHROME)]), [box(.2, .13, .02), CHROME, 0, .015, -.312]]), metal);
-  add(bars, join([[box(.18, .11, .02), '#f5f8f6', 0, .015, -.318]]));
-  const front = wheel(bars, 0, -.58, -.24);
+  const INK = '#121215', RED = '#c3202b'; bars.position.set(0, .88, -.42); const { front, back, shade } = splendor({ join, box, rod, ball, lathe }, body, bars); root.add(shade);
   // the clocks: a speedometer that works, how far you have come, and a fuel gauge that always reads three quarters
   const face = document.createElement('canvas'); face.width = 512; face.height = 264; const dial = new THREE.CanvasTexture(face); dial.colorSpace = THREE.SRGBColorSpace; dial.anisotropy = 8;
-  const clocks = new THREE.Mesh(new THREE.PlaneGeometry(.236, .122), new THREE.MeshStandardMaterial({ map: dial, emissiveMap: dial, emissive: '#ffffff', emissiveIntensity: .45, roughness: .35 })); clocks.position.set(0, .202, -.087); clocks.rotation.x = .72 - Math.PI / 2; bars.add(clocks);
+  const clocks = new THREE.Mesh(new THREE.PlaneGeometry(.236, .122), new THREE.MeshStandardMaterial({ map: dial, emissiveMap: dial, emissive: '#ffffff', emissiveIntensity: .45, roughness: .35 })); clocks.position.set(0, .188, -.045); clocks.rotation.x = .72 - Math.PI / 2; bars.add(clocks);
   function drawClocks(kmh, metres, braking) {
     const g = face.getContext('2d'), turn = (v, top) => (-222 + 264 * v / top) * Math.PI / 180, needle = (x, y, a, l) => { g.strokeStyle = '#ff4a26'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - Math.cos(a) * 18, y - Math.sin(a) * 18); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); g.fillStyle = '#26282b'; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); };
     const ring = (x, y, r) => { g.fillStyle = '#0c0d0f'; g.strokeStyle = '#8e9498'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); }; g.fillStyle = '#17181b'; g.fillRect(0, 0, 512, 264); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -332,9 +296,9 @@ function makeRider() {
     const D = Math.min(a.distanceTo(b), l1 + l2 - .001), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), v = b.clone().sub(a).normalize();
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
-  const stop = new THREE.Mesh(box(.155, .074, .036), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .79, .901); body.add(stop);
+  const stop = new THREE.Mesh(box(.11, .05, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .738, .972); body.add(stop);
   let gone = 0, was = null, count = 0;
-  return { root, rider, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
+  return { root, rider, shade, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
     const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
     hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
   }, pose(b, braking, inside) {
@@ -411,7 +375,7 @@ async function main() {
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = photo('plaster', 1.3, { bump: 1.2 }); progress(.12);
   scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; scene.add(new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45));   // the second colour is sunlight bounced up off the ground
   const sun = new THREE.DirectionalLight('#ffd9a6', 4.6), toSun = light.sun;
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
   const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
@@ -433,7 +397,7 @@ async function main() {
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
     const el = document.createElement('button'); el.textContent = v[0]; $('go').append(el);
-    el.onclick = () => { flight = 1; b = visit(v); snap = true; $('view').focus(); };
+    el.onclick = () => { skip(); b = visit(v); snap = true; $('view').focus(); };
   }
   // city map: click to land on the nearest street
   const chart = $('chart'), M = { x: 400, y: 450, w: 5600, h: 4700 }; let drawn = null;
@@ -483,18 +447,20 @@ async function main() {
   };
   const reset = () => { for (const r of [40, 200, 3000]) { const n = roads.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by] = n.line; b = newBike(n.x, n.y, facing(ax, ay, bx, by)); snap = true; return; } } };
 
-  const held = new Set(); let touch = null, flight = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city
-  const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { flight = 1; turnView(); $('view').focus(); };
+  const held = new Set(); let touch = null, flight = calm ? 1 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
+  const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
+  const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
+  const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
   const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if ($('map').open && e.code !== 'KeyM') return;
-    flight = 1; startEngine(); if (!e.repeat) taps[e.code]?.(); held.add(e.code);
+    skip(); startEngine(); if (!e.repeat) taps[e.code]?.(); held.add(e.code);
   });
   addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); touch = null; });
   const view = $('view');
-  view.addEventListener('pointerdown', e => { flight = 1; startEngine(); if (e.pointerType !== 'mouse') touch = { id: e.pointerId, x: e.clientX, steer: 0, brake: e.clientY > innerHeight * .82 }; });
+  view.addEventListener('pointerdown', e => { skip(); startEngine(); if (e.pointerType !== 'mouse') touch = { id: e.pointerId, x: e.clientX, steer: 0, brake: e.clientY > innerHeight * .82 }; });
   view.addEventListener('pointermove', e => { if (touch?.id === e.pointerId) touch.steer = Math.max(-1, Math.min(1, (e.clientX - touch.x) / 90)); });
   for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { if (touch?.id === e.pointerId) touch = null; });
   const on = (...k) => +k.some(c => held.has(c));
@@ -518,16 +484,25 @@ async function main() {
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * (7 + b.speed * .15)); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);
     camera.position.copy(eye);
+    const shown = show, near = (o) => V(b.x + c * o[0] - s * o[2], up + o[1], b.y - s * o[0] - c * o[2]);
+    if (show < 1) {                                           // the opening shots: the bike alone, before the rider gets on
+      const total = SHOTS.reduce((n, x) => n + x[0], 0); if (flight === 1) show = Math.min(1, show + dt / total);
+      let at = show * total, i = 0; while (i < 2 && at > SHOTS[i][0]) at -= SHOTS[i++][0]; const [time, from, to, aim, wideLens] = SHOTS[i], k = at / time, lens = Math.min(82, Math.atan(Math.tan(wideLens * Math.PI / 360) * Math.max(1, 1.2 / camera.aspect)) * 360 / Math.PI);      // tall phone screens need a wider lens to fit the whole bike
+      wantLook.copy(near(aim)); look.copy(wantLook); camera.position.copy(near(from.map((v, j) => v + (to[j] - v) * k))); if (camera.fov !== lens) { camera.fov = lens; camera.updateProjectionMatrix(); }
+      if (show === 1) snap = true;
+    }
+    if (show === 1 && document.body.classList.contains('intro')) { document.body.classList.remove('intro'); camera.fov = 62; camera.updateProjectionMatrix(); snap = true; }
+    rider.rider.visible = show === 1; rider.shade.visible = b.height < .02;
     if (flight < 1) {
-      flight = Math.min(1, flight + Math.min(dt, .04) / 6.5);
+      flight = Math.min(1, flight + dt / 6.5);
       const f = flight * flight * (3 - 2 * flight);
-      camera.position.lerpVectors(high, eye, f); camera.position.y = eye.y + (high.y - eye.y) * (1 - f) ** 1.6; look.lerpVectors(centre, wantLook, f);
+      const end = camera.position.clone(); camera.position.lerpVectors(high, end, f); camera.position.y = end.y + (high.y - end.y) * (1 - f) ** 1.6; look.lerpVectors(centre, wantLook, f);
     }
     camera.lookAt(look);
     if (!calm) {                                              // speed widens the view and rattles it a little; people who asked for less motion get none of this
       camera.rotateZ(-(b.fall > 0 ? 0 : b.lean) * (third ? .15 : .5));
       const t = now / 1000, j = shake * .09 + (onRoad ? .0009 : .0035) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
-      const wide = 62 + Math.min(16, Math.max(0, b.speed - 5) * .7); if (Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+      const wide = 62 + Math.min(16, Math.max(0, b.speed - 5) * .7); if (shown === 1 && Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     }
     const cell = 150 / sun.shadow.mapSize.x, tx = Math.round(b.x / cell) * cell, ty = Math.round(b.y / cell) * cell;
     sun.target.position.copy(V(tx + s * 30, 0, ty + c * 30)); sun.position.copy(sun.target.position).addScaledVector(toSun, 200);
@@ -551,6 +526,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });
