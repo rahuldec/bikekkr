@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CAUSEWAY } from './plots.js';
 import { tinted } from './street.js';
+import { dark } from './look.js';
 import { shineOn } from './night.js';
 import { panel, written } from './sarovar.js';
 
@@ -20,6 +21,24 @@ export const lamp = ({ rod, ball, lathe, tube }, arms, horns) => {
   if (horns) for (const [x, y, ry] of [[.3, 3.2, .5], [-.3, 2.95, -.7]]) parts.push([lathe([[.03, 0], [.05, .1], [.1, .2], [.21, .3], [.24, .32], [.22, .3], [.02, .16]], 14), '#d4d2ca', x * .4, y, 0, [1, 1, 1], [PI / 2 - .1, 0, -ry]]);
   return parts;
 };
+
+// a pair of Gita Mahotsav banners on each lamp post, one either side, readable from both ways
+let cloth = null;
+export function banners({ join, box, scatter }, lamps) {
+  const W = .33, TOP = 3.4, LOW = 2.2, TIP = 1.88;
+  cloth ??= written(W * 2, TOP - TIP, '#13204a', (g, w, h) => {
+    const text = (s, y, px, hex) => { g.fillStyle = hex; g.font = `700 ${px}px Mukta, "Kohinoor Devanagari", sans-serif`; g.fillText(s, w / 2, y, w * .92); };
+    for (let i = 0; i < 700; i++) { g.fillStyle = i % 3 ? '#2b478a55' : '#4f8fc455'; g.fillRect((i * 397) % w, (i * 911) % h, 7, 7); }
+    g.save(); g.translate(w / 2, h * .13); g.strokeStyle = '#ffd23c'; g.lineWidth = 24; g.beginPath(); g.arc(0, 0, 135, 0, 7); g.stroke(); g.lineWidth = 10; for (const i of range(16)) { g.rotate(PI / 8); g.beginPath(); g.moveTo(0, 34); g.lineTo(0, 124); g.stroke(); } g.restore();      // a chariot wheel
+    text('अन्तर्राष्ट्रीय', h * .27, 150, '#ffffff'); text('गीता', h * .385, 300, '#d8f02c'); text('महोत्सव', h * .51, 270, '#d8f02c'); g.fillStyle = '#1fa3b8'; g.fillRect(0, h * .6, w, h * .085); text('कुरुक्षेत्र', h * .645, 140, '#ffffff');
+    const low = h * (TOP - LOW) / (TOP - TIP); ['#e2571e', '#f2a51d', '#c5281c'].forEach((hex, i) => { const y = low - 150 + i * 62; g.fillStyle = hex; g.beginPath(); g.moveTo(0, y); g.lineTo(w / 2, y + h - low); g.lineTo(w, y); g.lineTo(w, h); g.lineTo(0, h); g.fill(); });
+  }).material;
+  cloth.onBeforeCompile = s => { s.uniforms.dark = dark; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float dark;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * dark * .4;'); };      // the lamp above shines through the cloth at night
+  const at = [], uv = [], nor = [], pts = [[-W, TOP], [-W, LOW], [0, TIP], [W, LOW], [W, TOP]];
+  for (const c of [-.47, .47]) for (const f of [-1, 1]) for (const k of [0, 1, 2, 0, 2, 3, 0, 3, 4]) { const [u, y] = pts[k]; at.push(f * .006, y, c - f * u); uv.push(u / W / 2 + .5, (y - TIP) / (TOP - TIP)); nor.push(f, 0, 0); }
+  const g = new THREE.BufferGeometry(); for (const [name, list, n] of [['position', at, 3], ['uv', uv, 2], ['normal', nor, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
+  scatter(g, lamps, 200, 220, cloth); scatter(join([TOP, LOW].map(y => [box(.03, .03, 1.62), '#c9b36a', 0, y])), lamps, 200, 220);
+}
 
 export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, walls, lay, Mesher }, bench, sit, rnd) {
   const kerbs = [], lamps = [[], []], tar = new Mesher(), walk = new Mesher(), lines = new Mesher();
@@ -52,6 +71,7 @@ export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, sc
   });
   lay(walk, 4, 'paving', 1.7); lay(tar, 5, 'road', 3.2, { roughness: .82, patchy: .15, strength: .8 }); lay(lines, 6, 'road', 3.2);
   scatter(join([[box(.98, .24, .22), T, 0, .02]]), kerbs, 120, 260, tinted(.85, 0));
+  banners({ join, box, scatter }, lamps[0]);      // the other posts carry loudspeakers
   lamps.forEach(l => shineOn(l, 0, 3.8, -.84, '#ffe2b0', 1.2, 15)); lamps.forEach((l, i) => scatter(join(lamp({ rod, ball, lathe, tube }, 1, i)), l, 200, 420));
 }
 

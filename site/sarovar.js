@@ -5,7 +5,7 @@ import { stay } from './folk.js';
 import { deck, onCauseway } from './plots.js';
 import { shine, shineOn } from './night.js';
 import { clock, dark } from './look.js';
-import { railing, lamp } from './causeway.js';
+import { railing, lamp, banners } from './causeway.js';
 import { Upper, ROOF, RAMP, LANDING, IN, OUT } from './upper.js';
 
 const PI = Math.PI, B = '#97806c', D = '#655345', G = '#b79c82';     // bronze: body, shade, polished edges
@@ -251,7 +251,7 @@ export function banks({ join, box, rod, ball, lathe, scatter, walls, roads, scen
   });
   scatter(join([[box(.36, .62, .34), WHITE, -.9, .31], [rod(.2, 2.02, 12).rotateZ(PI / 2), '#eef1f2', 0, .74], [box(2.02, .12, .36), '#cfd2d0', 0, .06]]), rails, 120, 260, stone);
   shineOn(lamps, 0, 3.8, -.84, '#ffe2b0', 1.2, 15); shineOn(masts, 0, 13.1, .3, '#e6efff', .9, 30, 2.2);
-  scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420);
+  scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420); banners({ join, box, scatter }, lamps);
   scatter(railing({ join, box, rod }), lattice, 120, 300, tinted(.55, .15));
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
   men.forEach((m, i) => stay('man', i % 3 ? 'idle' : 'pray', [m])); women.forEach((w, i) => stay('woman', i % 3 ? 'idle' : 'pray', [w]));

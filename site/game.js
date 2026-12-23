@@ -464,7 +464,7 @@ async function main() {
   const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
   const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
-  const turnNight = () => { night.set(!night.on); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').setAttribute('aria-pressed', night.on); $('nightkey').textContent = night.on ? 'Day' : 'Night'; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); };
+  const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').textContent = night.next; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); };
   const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;

@@ -1,4 +1,4 @@
-// Evening: a night sky, and lamps that really light what is around them. Everything is switched by numbers the shaders already hold, so nothing is rebuilt.
+// Sunset and night: their skies and light, and lamps that really light what is around them. Everything is switched by numbers the shaders already hold, so nothing is rebuilt.
 import * as THREE from 'three';
 import { lite, dark, sunDir } from './look.js';
 import { KINDS } from './drive.js';
@@ -32,9 +32,25 @@ function nightSky() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; t.wrapS = THREE.RepeatWrapping; return t;
 }
 
+function sunsetSky() {                                           // a hazy winter sky, orange low down
+  const c = document.createElement('canvas'), w = c.width = 2048, h = c.height = 1024, g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, h / 2); let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  [[0, '#5f6784'], [.45, '#8d8088'], [.72, '#c79a7c'], [.9, '#e8a765'], [1, '#e3a26c']].forEach(([k, hex]) => f.addColorStop(k, hex)); g.fillStyle = f; g.fillRect(0, 0, w, h);
+  const d = sunDir.value, x = (Math.atan2(d.z, d.x) / 2 / Math.PI + .5) * w, y = (.5 - Math.asin(d.y) / Math.PI) * h;
+  g.filter = 'blur(5px)'; for (let i = 0; i < 46; i++) { const cx = rnd() * w, cy = h * (.24 + rnd() * .19), l = 60 + rnd() * 190; g.fillStyle = i % 3 ? '#ffc79a30' : '#7a636e30'; for (const wrap of [-w, 0, w]) { g.beginPath(); g.ellipse(cx + wrap, cy, l, 3 + rnd() * 5, 0, 0, 7); g.fill(); } } g.filter = 'none';
+  for (const [r, hex] of [[420, '#ffb45c66'], [130, '#ffd48a88'], [34, '#fff0c0cc']]) for (const wrap of [-w, 0, w]) { const s = g.createRadialGradient(x + wrap, y, 0, x + wrap, y, r); s.addColorStop(0, hex); s.addColorStop(1, hex.slice(0, 7) + '00'); g.fillStyle = s; g.fillRect(x + wrap - r, y - r, r * 2, r * 2); }
+  g.fillStyle = '#fffbe6'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; t.wrapS = THREE.RepeatWrapping; return t;
+}
+
+const LOOKS = [                                                // day, sunset, night: how strong the sky light is, the sun or moon, light from above and from the ground, glitter and body of the water
+  { name: 'Day', ambient: 1.4, sun: '#ffd9a6', power: 4.6, above: '#dbe6f5', below: '#d9a873', glint: '#fff0d8', water: '#32553f' },
+  { name: 'Sunset', ambient: .62, sun: '#ff9a52', power: 3.4, above: '#e6bd9f', below: '#8a5a44', glint: '#ffae62', water: '#3b3a30', paint: sunsetSky },
+  { name: 'Night', ambient: .085, sun: '#8ea4d6', power: .3, above: '#33446e', below: '#2a2028', glint: '#141a28', water: '#04090c', paint: nightSky }];
+const AZ = 243 * Math.PI / 180, UP = 8 * Math.PI / 180, LOW = [Math.sin(AZ) * Math.cos(UP), Math.sin(UP), -Math.cos(AZ) * Math.cos(UP)];      // where the winter sun goes down here: west-south-west
+
 // cars: how many vehicles there can be
 export function evening(scene, { sun, hemi, sea, film, day }, cars) {
-  const N = beacons.length, all = N + cars * 2 + 1, at = new Float32Array(all * 3), hue = new Float32Array(all * 4), g = new THREE.BufferGeometry(), tall = { value: 900 }; let on = false, sky = null, count = 0;
+  const N = beacons.length, all = N + cars * 2 + 1, at = new Float32Array(all * 3), hue = new Float32Array(all * 4), g = new THREE.BufferGeometry(), tall = { value: 900 }; const skies = [day], high = sunDir.value.clone(); let now = 0, count = 0;
   beacons.forEach((b, i) => { at.set([b.x, b.h, -b.y], i * 3); hue.set([...b.hue, b.size], i * 4); });
   g.setAttribute('position', new THREE.BufferAttribute(at, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('hue', new THREE.BufferAttribute(hue, 4).setUsage(THREE.DynamicDrawUsage));
   const bulbs = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { tall },
@@ -42,13 +58,14 @@ export function evening(scene, { sun, hemi, sea, film, day }, cars) {
     fragmentShader: 'varying vec4 l; varying float far; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1. || l.w < .02) discard; float core = smoothstep(mix(.16, .75, far), mix(.07, .1, far), r), halo = (1. - r) * (1. - r) * .32; gl_FragColor = vec4((l.rgb * halo + mix(l.rgb, vec3(1.), .55 * l.g) * core * 4.) * l.w, 1.); }' }));
   bulbs.frustumCulled = bulbs.visible = false; bulbs.renderOrder = 19; scene.add(bulbs);
   return {
-    get on() { return on; }, bulbs,
-    set(yes) {
-      on = yes; sky ??= nightSky(); dark.value = +on; bulbs.visible = on; count = 0; lampHue.fill(0); scene.background = on ? sky : day; film.sky(scene.background); scene.environmentIntensity = on ? .085 : 1.4;
-      sun.color.set(on ? '#8ea4d6' : '#ffd9a6'); sun.intensity = on ? .3 : 4.6; hemi.color.set(on ? '#33446e' : '#dbe6f5'); hemi.groundColor.set(on ? '#2a2028' : '#d9a873'); sea.sunColor.value.set(on ? '#141a28' : '#fff0d8'); sea.waterColor.value.set(on ? '#04090c' : '#32553f');
+    get on() { return now === 2; }, get next() { return LOOKS[(now + 1) % 3].name; }, bulbs, turn() { this.set((now + 1) % 3); },
+    set(which) {                                               // 0 day, 1 sunset, 2 night
+      now = which; const l = LOOKS[now]; if (now === 1) sunDir.value.set(...LOW); else sunDir.value.copy(high);
+      const sky = skies[now] ??= l.paint(); dark.value = +this.on; bulbs.visible = this.on; count = 0; lampHue.fill(0); scene.background = sky; film.sky(sky); scene.environmentIntensity = l.ambient;
+      sun.color.set(l.sun); sun.intensity = l.power; hemi.color.set(l.above); hemi.groundColor.set(l.below); sea.sunColor.value.set(l.glint); sea.waterColor.value.set(l.water);
     },
     draw(camera, bike, list, height) {                         // bike: { x, y, heading, up }
-      if (!on) return; tall.value = height; const eye = camera.position, fx = Math.sin(bike.heading), fy = Math.cos(bike.heading);
+      if (now !== 2) return; tall.value = height; const eye = camera.position, fx = Math.sin(bike.heading), fy = Math.cos(bike.heading);
       list.forEach((v, k) => { if (k >= cars) return; const long = KINDS[v.kind].L * .47, s = v.hx, c = v.hy, front = s * (eye.x - v.x) + c * (-eye.z - v.y) > 0, i = N + k * 2;
         at.set([v.x + s * long, .85, -v.y - c * long, v.x - s * long, .8, -v.y + c * long], i * 3); hue.set([1, .93, .75, front ? .75 : 0, 1, .06, .03, front ? 0 : .32], i * 4); });
       g.attributes.position.needsUpdate = g.attributes.hue.needsUpdate = true;
