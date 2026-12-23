@@ -7,9 +7,26 @@ What is real and what is not
 Real: streets, sarovars, parks, railway, and about 5,100 building outlines.
 Invented: about 20,000 houses that fill streets where the map has no buildings, almost all building heights, trees and lamps.
 Also invented: every shop name, and where all vehicles, carts, cows, people, poles and wires stand.
-Simplified: the Krishna-Arjuna rath, Sheikh Chilli's tomb, temples, gurdwaras and the colonnade are plain models, not copies. The ground is flat.
+Modelled by eye from photos: the Krishna-Arjuna rath, Sarveshwar temple, the white arcade and the ghats at Brahma Sarovar. Sizes are estimates, and the temple's inside and the arched bridge are not built.
+Simplified: Sheikh Chilli's tomb, other temples, gurdwaras and the colonnade are plain models, not copies. The ground is flat.
 
 Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vendor/three-LICENSE.txt)
 
 Surfaces and sky: Poly Haven, https://polyhaven.com, CC0 (asphalt_02, grass_path_2, leafy_grass, red_sandstone_pavement, painted_plaster_wall, kloofendal_48d_partly_cloudy_puresky)
 The motorbike is a home-made model of a Hero Honda Splendor. This is a fan project, not connected with Hero MotoCorp or Honda.
+
+Reference photos for Brahma Sarovar, from Wikimedia Commons. They were used to look at; no photo is included in the game.
+- Hors.jpg, by Sally Moril, CC BY-SA 3.0
+- Shri Krishna Arjun chariot.jpg, by Kavurisgs, CC BY-SA 4.0
+- Shri Krishna Chariot Front view.jpg, by Dr GSB, CC BY-SA 4.0
+- Shri Krishna Chariot.jpg, by Dr GSB, CC BY-SA 4.0
+- Kurukshetra Shri Krishna Arjun chariot.jpg, by Tsevang, CC BY-SA 4.0
+- Bhramsarovar.png, by Muskan1903, CC0
+- Brahama Sarovar,Kurukshtra.JPG, by Harvinder Chandigarh, CC BY-SA 4.0
+- Brahma sarovar 2013.jpg, by எஸ். பி. கிருஷ்ணமூர்த்தி, CC BY-SA 3.0
+- BRAHMA SAROVAR TEMPLE.jpg, by Kavurisgs, CC BY-SA 4.0
+- Brahma Sarovar, Kurukshetra 2.jpg, by आशीष_भटनागर, CC BY-SA 3.0
+- Brahma Sarovar, Kurukshetra.jpg, by आशीष_भटनागर, CC BY-SA 3.0
+- Brahma Sarovar.JPG, by Ratnadeep Chaskar, Public domain
+- Temple in Brahma Sarovar.jpg, by Dr GSB, CC BY-SA 4.0
+- Bheem Ghat, Kurukshetra, Haryana.jpg, by Wikirapra, CC BY-SA 3.0

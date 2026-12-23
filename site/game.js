@@ -7,6 +7,7 @@ import { fleet } from './fleet.js';
 import { Crowd } from './walk.js';
 import { peopleLook } from './people.js';
 import { effects } from './effects.js';
+import { rath, temple, banks } from './sarovar.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -134,8 +135,9 @@ async function build(city) {
   for (const r of city.roads) {
     const w = r[0] / 10, pts = pairs(r, 1).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .05);
     if (pts.length < 2) continue;
-    ribbon(shoulder, pts, w + 2.2, .015, rgb('#a8977a'));
-    ribbon(tarmac, pts, w, .03, rgb(w >= 7 ? '#66676a' : '#77736d'));
+    const paved = w < 6 && pts.every(([x, y]) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > -2));   // the walks around the tank are stone, not tarmac
+    if (!paved) ribbon(shoulder, pts, w + 2.2, .015, rgb('#a8977a'));
+    if (!paved || w > 5) ribbon(tarmac, pts, w, .03, rgb(w >= 7 ? '#66676a' : '#77736d'));
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
       roads.add(ax, ay, bx, by, w);
@@ -148,7 +150,7 @@ async function build(city) {
   progress(.4); await pause();
 
   // sarovars: stone steps going down into still water
-  const steps = new Mesher(), chhatris = [];
+  const steps = new Mesher(), quay = new Mesher(), chhatris = [], island = (x, y) => Math.hypot(x - 36, y - 199) < 42, TREAD = .75;
   for (const p of ponds) {
     block(p);
     const big = Math.abs(area(p)) > 60000;
@@ -160,17 +162,20 @@ async function build(city) {
     for (const [i, [ax, ay, bx, by]] of edges(p).entries()) {
       const l = Math.hypot(bx - ax, by - ay); if (l < .1) continue;
       const nx = -(by - ay) / l, ny = (bx - ax) / l, [px, py] = mitre[i], [qx, qy] = mitre[(i + 1) % p.length];
+      if (big && island((ax + bx) / 2, (ay + by) / 2)) { quay.wall(bx, by, ax, ay, -1.4, .02, rgb('#a5412f'), [0, 0, 1, 0, 1, 1, 0, 1]); quay.wall(bx, by, ax, ay, -1.4, -.62, rgb('#3d4430'), [0, 0, 1, 0, 1, 1, 0, 1]); continue; }
       for (let k = 0; k < 5; k++) {
-        const o = k * .5, z = -k * .2, c = rgb(k % 2 ? '#b98468' : '#cfa388'), A = [ax + px * o, ay + py * o], B = [bx + qx * o, by + qy * o];
+        const o = k * TREAD, z = -k * .2, c = rgb(['#c79c84', '#bb8a72', '#b07f68', '#8a6a55', '#59563f'][k]), A = [ax + px * o, ay + py * o], B = [bx + qx * o, by + qy * o];
         steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0], z, -B[1]], [A[0], z, -A[1]], [nx, 0, -ny], [0, 0, 1, 0, 1, 1, 0, 1], c);
-        steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0] + qx * .5, z - .2, -(B[1] + qy * .5)], [A[0] + px * .5, z - .2, -(A[1] + py * .5)], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], c);
+        steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0] + qx * TREAD, z - .2, -(B[1] + qy * TREAD)], [A[0] + px * TREAD, z - .2, -(A[1] + py * TREAD)], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], c);
       }
       if (big && l > 19 && l < 32) chhatris.push([(ax + bx) / 2 - nx * 3.6, (ay + by) / 2 - ny * 3.6, 0, Math.atan2(ny, nx), 1]);
     }
   }
   const stairs = steps.mesh(photo('paving', 1.9, { side: THREE.DoubleSide })); stairs.receiveShadow = true; scene.add(stairs);
+  const front = quay.mesh(photo('plaster', 2, { side: THREE.DoubleSide })); front.receiveShadow = true; scene.add(front);
   const water = waterSurface(ponds, WATER); scene.add(water.root);
 
+  const kit = () => ({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, roads, lite });
   // buildings, in blocks so that distant ones can be skipped
   const { upper: upperMat, street: streetMat, carved: carvedMat } = wallMaterials(), roofMat = photo('plaster', 3);
   const cells = new Map(), tanks = [], towers = [], domes = [], S = 220;
@@ -180,6 +185,7 @@ async function build(city) {
     if (n % 4000 === 0) { progress(.4 + .45 * n / city.buildings.length); await pause(); }
     const [kind, floors] = b, p = ccw(pairs(b, 2)), [mx, my] = middle(p), size = Math.sqrt(area(p));
     block(p);
+    if (kind === TEMPLE && Math.hypot(mx - 36, my - 199) < 12) { temple(kit(), p); continue; }
     const key = Math.floor(mx / S) + ',' + Math.floor(my / S);
     if (!cells.has(key)) cells.set(key, { holy: new Mesher(), up: new Mesher(), low: new Mesher(), roof: new Mesher(), x: mx, y: my });
     const cell = cells.get(key), h = kind === TOMB ? 4 : kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE || kind === TOMB || kind === GURDWARA;
@@ -210,7 +216,7 @@ async function build(city) {
   scatter(join([[rod(2.4, 1.4, 16), '#fbf7ef', 0, .7], [lathe([[2.3, 1.4], [2.8, 2.4], [2.7, 3.4], [1.9, 4.6], [.7, 5.5], [.15, 6.2], [0, 7]], 24), '#e9b63f']]), domes, 1000, 2500);
   scatter(join([[rod(.55, 1.1, 10), '#1c1c1e', 0, 1.25], [rod(.3, .15, 10), '#1c1c1e', 0, 1.85], [box(1.2, .7, 1.2), '#a79f92', 0, .35]]), tanks, 300, 260);
   const species = trees(), stands = species.map(() => []);
-  for (const [x, y] of pairs(city.trees)) { const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
+  for (const [x, y] of pairs(city.trees)) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
   species.forEach(({ leaf, bark, forms: [near, away] }, i) => {
     scatter(near.wood, stands[i], 60, NEAR, bark, -1); scatter(near.leaf, stands[i], 60, NEAR, leaf, -1);
     scatter(away.wood, stands[i], 60, 400, bark, NEAR); scatter(away.leaf, stands[i], 60, 400, leaf, NEAR);
@@ -218,27 +224,16 @@ async function build(city) {
   scatter(join([[rod(.08, 7, 6, .05), '#6d7276', 0, 3.5], [box(1.8, .06, .06), '#6d7276', .85, 7], [box(.6, .1, .22), '#fff3d0', 1.7, 6.95]]), city.lamps.map(([x, y, a]) => [x / 10, y / 10, 0, (a - 90) * Math.PI / 180, 1]), 300, 450);
 
   // Brahma Sarovar: pavilions on the ghats and the colonnade around the tank
-  scatter(join([[box(5, .3, 5), '#c98a6a', 0, .15], ...[[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => [rod(.22, 3.2, 8, .18), '#d39270', x, 1.9, z]),
-    [box(5.4, .3, 5.4), '#c07a58', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#d99a78', 0, 3.7]]), chhatris, 1500, 1500, stone);
+  scatter(join([[box(5, .3, 5), '#cfa88c', 0, .15], ...[[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => [rod(.22, 3.2, 8, .18), '#e2c3a0', x, 1.9, z]),
+    [box(5.4, .3, 5.4), '#c98f78', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#e6c8a4', 0, 3.7]]), chhatris, 1500, 1500, stone);
   for (const [x, y] of chhatris) for (const [a, b] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) walls.add(x + a, y + b, x + a + .05, y + b);
-  const bays = [];
-  for (const [ax, ay, bx, by] of edges(SARVAR)) {
-    const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
-    for (let d = 2; d < l - 2; d += 4) {
-      const x = ax + dx * d, y = ay + dy * d, r = roads.nearest(x, y, 9);
-      if (r && r.d < r.line[4] / 2 + 3.2) continue;
-      bays.push([x, y, 0, Math.atan2(dy, dx), 1]);
-      walls.add(x - dx * 2, y - dy * 2, x - dx * 2 + .05, y - dy * 2);
-    }
-  }
-  const arch = new THREE.TorusGeometry(1.55, .16, 5, 10, Math.PI);
-  scatter(join([[rod(.2, 3), '#cf8d6a', -2, 1.5, -1.2], [rod(.2, 3), '#cf8d6a', -2, 1.5, 1.2], [arch, '#c07a58', 0, 2.1, -1.2, [1.15, .6, 1]], [arch, '#c07a58', 0, 2.1, 1.2, [1.15, .6, 1]], [box(4.02, .5, 3), '#d9a184', 0, 3.3], [box(4.02, .12, 3.6), '#b56f4e', 0, 3.6]]), bays, 400, 900, stone);
-  rath(block);
+  banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island);
+  const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0')); lay(yard, 3, 'paving', 2.4);
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
   progress(.95); await pause();
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
-  const isLawn = (x, y) => lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
+  const isLawn = (x, y) => !court.inside(x, y) && lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
   const turf = grass(isLawn); scene.add(turf.mesh);
   water.lighten(far.map(f => f[0]).filter(m => m.userData.from)); 
   return { walls, roads, water, turf, shores: ponds.flatMap(edges) };
@@ -253,28 +248,6 @@ function tomb(x, y, h) {                                      // Sheikh Chilli: 
   place(join([[rod(9, 8, 8), '#dcb08c', 0, 4], [rod(9.4, .5, 8), '#f3ebdc', 0, 8], [rod(5, 3, 16), '#efe6d6', 0, 9.5], [lathe([[5, 11], [5.7, 12.4], [5.5, 14.4], [4, 16.6], [1.6, 18.2], [.3, 19], [0, 20.6]], 32), '#fbf7ef'],
     ...[...Array(8).keys()].flatMap(i => [niche(i), kiosk(i)])]), x, y, h, 0, stone);
 }
-function rath(block) {                                        // Krishna driving Arjuna's chariot, in bronze on a stone plinth; faces -z in its own frame
-  const B = '#7d5a34', D = '#644626', G = '#a57a3e', parts = [[box(9, 2.4, 22), '#b9805f', 0, 1.2], [box(9.8, .4, 22.8), '#d9a184', 0, 2.4]];
-  const leg = (x, z, lean) => [rod(.16, 2, 6, .24), D, x, 3.6, z, [1, 1, 1], [lean, 0, 0]];
-  for (const x of [-3, -1, 1, 3]) {
-    const z = -5.2 - (Math.abs(x) < 2 ? .7 : 0);
-    parts.push([ball(1, 12, 8), B, x, 5.1, z, [.62, .75, 1.6]], [rod(.42, 1.9, 8, .26), B, x, 6, z - 1.7, [1, 1, 1], [-.6, 0, 0]], [ball(.5), B, x, 6.8, z - 2.6, [.5, .55, 1.1], [.5, 0, 0]], [box(.12, 1.5, .7), D, x, 6.3, z - 1.3, [1, 1, 1], [-.6, 0, 0]],
-      leg(x - .3, z - 1.1, .75), leg(x + .3, z - 1.2, .35), leg(x - .3, z + 1.1, -.3), leg(x + .3, z + 1.2, .2), [rod(.1, 1.6, 6, .2), D, x, 4.8, z + 1.8, [1, 1, 1], [-.5, 0, 0]]);
-  }
-  parts.push([rod(.12, 7), D, 0, 4.4, -2.6, [1, 1, 1], [Math.PI / 2, 0, 0]], [box(4, .4, 5.4), G, 0, 4.7, 4], [box(4, 1.5, .25), B, 0, 5.5, 1.5], [box(.25, 1.5, 5), B, -1.9, 5.5, 4], [box(.25, 1.5, 5), B, 1.9, 5.5, 4]);
-  for (const x of [-2.4, 2.4]) {
-    parts.push([new THREE.TorusGeometry(1.6, .18, 8, 24), D, x, 4.2, 4.4, [1, 1, 1], [0, Math.PI / 2, 0]]);
-    for (let i = 0; i < 6; i++) parts.push([rod(.07, 3.1, 6), G, x, 4.2, 4.4, [1, 1, 1], [i * Math.PI / 6, 0, 0]]);
-  }
-  for (const [x, z] of [[-1.7, 2.4], [1.7, 2.4], [1.7, 6.2], [-1.7, 6.2]]) parts.push([rod(.1, 4), G, x, 7, z]);
-  parts.push([lathe([[2.9, 0], [2.6, .7], [1.5, 1.7], [.4, 2.4], [0, 3.2]], 16), G, 0, 9, 4.3], [rod(.05, 2.4), D, 0, 13, 4.3], [box(.05, .8, 1.5), '#e8781c', 0, 13.7, 5.1]);
-  const figure = (x, y, z, s) => parts.push([rod(.55 * s, 1.5 * s, 10, .4 * s), B, x, y, z], [ball(.32 * s), G, x, y + 1.15 * s, z], [rod(.26 * s, .5 * s, 8, .08), G, x, y + 1.55 * s, z], [rod(.12 * s, 1.3 * s, 6), B, x - .5 * s, y + .3 * s, z - .4 * s, [1, 1, 1], [1.1, 0, 0]], [rod(.12 * s, 1.3 * s, 6), B, x + .5 * s, y + .3 * s, z - .4 * s, [1, 1, 1], [1.1, 0, 0]]);
-  figure(0, 6, 2.5, 1); figure(0, 6.3, 5, 1.15);
-  place(join(parts), ...RATH, 0, -.15, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .35 }));
-  const c = Math.cos(-.15), s = Math.sin(-.15);
-  block([[-4.9, -11.4], [4.9, -11.4], [4.9, 11.4], [-4.9, 11.4]].map(([a, b]) => [RATH[0] + a * c - b * s, RATH[1] + a * s + b * c]));
-}
-
 // ---------- Hero Honda Splendor and rider, facing -z ----------
 function makeRider() {
   const P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2], sides = f => [-1, 1].flatMap(f);
@@ -418,7 +391,7 @@ async function main() {
 
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
-    ['Krishna-Arjuna Rath', -31, 28, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
+    ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes); fit(); let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
