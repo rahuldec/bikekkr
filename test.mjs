@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { Lines, newBike, step } from './site/bike.js';
+import { Lines, newBike, step, crash } from './site/bike.js';
 const go = { throttle: 1, brake: 0, steer: 0, sprint: true };
 const box = new Lines(20);
 for (const [a, b, c, d] of [[-30, -30, 30, -30], [30, -30, 30, 30], [30, 30, -30, 30], [-30, 30, -30, -30]]) box.add(a, b, c, d);
@@ -10,9 +10,18 @@ for (let h = 0; h < 6.28; h += 0.1) {                      // never escapes a wa
 }
 const b = newBike(0, 0, Math.PI / 2), open = new Lines(20);
 for (let i = 0; i < 1200; i++) step(b, go, open, true, 1 / 60);
-assert(b.x > 250 && Math.abs(b.y) < 1 && b.speed > 18 && b.speed < 23);   // heading 90 degrees goes east at a believable speed
+assert(b.x > 300 && Math.abs(b.y) < 1 && b.speed > 27 && b.speed < 28.5);   // heading 90 degrees goes east at a believable speed
 for (let i = 0; i < 300; i++) step(b, { ...go, throttle: 0, brake: 1 }, open, true, 1 / 60);
 assert.equal(b.speed, 0);
+{                                                             // suspension, skids and falls
+  const run = (b, input, n, w = open, road = true, dt = 1 / 60) => { let least = 9, most = -9, knock = 0; for (let i = 0; i < n; i++) { knock = Math.max(knock, step(b, { throttle: 0, brake: 0, steer: 0, ...input }, w, road, dt)); least = Math.min(least, b.pitch); most = Math.max(most, b.pitch); } return { least, most, knock }; };
+  const a = newBike(0, 0, 0); assert(run(a, { throttle: 1, sprint: true }, 300).most > .02); assert(run(a, { brake: 1 }, 40).least < -.04); run(a, { brake: 1 }, 400); assert(a.speed === 0 && Math.abs(a.pitch) < .004 && Math.abs(a.heave) < .004, 'settles when stopped');
+  for (const dt of [.004, .03, .1]) { const r = newBike(0, 0, 0); run(r, { throttle: 1, sprint: true }, 400, open, false, dt); assert(Number.isFinite(r.heave) && Math.abs(r.heave) < .1 && Math.abs(r.pitch) <= .1, 'stays steady at any frame rate'); }
+  const turned = skid => { const c = newBike(0, 0, 0); run(c, { throttle: 1 }, 400); run(c, { steer: 1, skid }, 60); return c.heading; }; assert(turned(true) > turned(false) * 1.5, 'a skid turns tighter');
+  const wall = new Lines(20); wall.add(-50, 60, 50, 60);
+  const fast = newBike(0, 0, 0); let fell = 0; for (let i = 0; i < 1400; i++) { const k = step(fast, { throttle: fell ? 0 : 1, brake: 0, steer: 0, sprint: true }, wall, true, 1 / 60); if (crash(fast, k)) fell++; } assert(fell === 1 && fast.fall === 0 && Math.abs(fast.lean) < .05 && fast.y < 60, 'falls once, then gets up');
+  const slow = newBike(0, 50, 0); slow.speed = 5; let k = 0; for (let i = 0; i < 200; i++) k = Math.max(k, step(slow, { throttle: 0, brake: 0, steer: 0 }, wall, true, 1 / 60)); assert(k > 0 && !crash(slow, k), 'a gentle bump is not a fall');
+}
 console.log('ok');
 
 // ---------- traffic, on the real map ----------
@@ -68,7 +77,7 @@ for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450]]) {
 }
 {                                                             // ride straight at someone: they jump clear
   let hit = 0, n = 0; const none = new Traffic(city.roads, 0, rnd);
-  for (let k = 0; k < 40; k++) for (const v of [6, 13, 21]) { const c = new Crowd({ man: [[13520, -1600, k * 9]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352 + (k % 5 - 2) * .2, y: -190, heading: 0, speed: v }; n++; for (let i = 0; i < 60 * 60 / v; i++) { me.y += v / 60; me.speed = v; c.update(1 / 60, me); if (c.bump(me)) { hit++; break; } } }
+  for (let k = 0; k < 40; k++) for (const v of [6, 13, 21, 28]) { const c = new Crowd({ man: [[13520, -1600, k * 9]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352 + (k % 5 - 2) * .2, y: -190, heading: 0, speed: v }; n++; for (let i = 0; i < 60 * 60 / v; i++) { me.y += v / 60; me.speed = v; c.update(1 / 60, me); if (c.bump(me)) { hit++; break; } } }
   console.log('ridden at', n, 'people, touched', hit); assert(hit === 0);
 }
 {                                                             // a cow planted in the lane: traffic stops or goes round, and she moves on in the end

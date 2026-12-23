@@ -116,7 +116,7 @@ export class Traffic {
       const [nx, ny, depth] = pf < ps ? [v.hx * Math.sign(f || 1), v.hy * Math.sign(f || 1), pf] : [v.hy * Math.sign(s || 1), -v.hx * Math.sign(s || 1), ps];
       const mine = -(Math.sin(b.heading) * nx + Math.cos(b.heading) * ny) * b.speed, theirs = (v.hx * nx + v.hy * ny) * v.speed;
       b.x += nx * depth; b.y += ny * depth; if (mine > 0) b.speed = Math.max(0, b.speed - mine * .9);
-      if (mine + theirs > .8) { knock = Math.max(knock, mine + theirs); v.stun = 1.6; if (v.quiet < 1.5) { this.honks.push(v); v.quiet = 3; } }
+      if (mine + theirs > knock) { b.nx = nx; b.ny = ny; } if (mine + theirs > .8) { knock = Math.max(knock, mine + theirs); v.stun = 1.6; if (v.quiet < 1.5) { this.honks.push(v); v.quiet = 3; } }
     }
     return knock;
   }

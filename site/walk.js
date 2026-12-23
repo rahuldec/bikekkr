@@ -103,7 +103,7 @@ export class Crowd {
       const cow = a.kind === 'cow'; if (Math.abs(a.x - b.x) > 2.4 || Math.abs(a.y - b.y) > 2.4) continue;
       for (const o of cow ? [.65, 0, -.65] : [0]) {
         const x = b.x - a.x - a.hx * o, y = b.y - a.y - a.hy * o, d = Math.hypot(x, y) || .01, gap = cow ? .85 : .6; if (d >= gap) continue;
-        const nx = x / d, ny = y / d, into = -(hx * nx + hy * ny) * b.speed; b.x += nx * (gap - d); b.y += ny * (gap - d); if (into > 0) { b.speed = Math.max(0, b.speed - into * .9); knock = Math.max(knock, into * .7); }
+        const nx = x / d, ny = y / d, into = -(hx * nx + hy * ny) * b.speed; b.x += nx * (gap - d); b.y += ny * (gap - d); if (into * .7 > knock) { b.nx = nx; b.ny = ny; } if (into > 0) { b.speed = Math.max(0, b.speed - into * .9); knock = Math.max(knock, into * .7); }
         if (cow) a.nag += .8; else this.flee(a, hx, hy, b.x, b.y, .6);
       }
     }

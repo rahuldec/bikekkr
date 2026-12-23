@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { Lines, newBike, step } from './bike.js';
+import { Lines, newBike, step, crash, FALL } from './bike.js';
 import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
 import { Traffic } from './drive.js';
 import { fleet } from './fleet.js';
 import { Crowd } from './walk.js';
 import { peopleLook } from './people.js';
+import { effects } from './effects.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -277,7 +278,7 @@ function rath(block) {                                        // Krishna driving
 // ---------- Hero Honda Splendor and rider, facing -z ----------
 function makeRider() {
   const P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2], sides = f => [-1, 1].flatMap(f);
-  const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body); body.add(bars, rider);
+  const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body, rider); body.add(bars); body.rotation.order = 'ZXY';
   const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   const add = (to, geo, mat = gloss) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m; };
   const arc = (z, y, r, from, to) => { const p = [], n = 14; for (const [R, up] of [[r, 1], [r + .012, 0]]) for (let i = 0; i <= n; i++) { const a = (from + (to - from) * (up ? i : n - i) / n) * Math.PI / 180; p.push([z + R * Math.cos(a), y + R * Math.sin(a)]); } return p; };
@@ -325,18 +326,24 @@ function makeRider() {
   add(rider, join([[ball(.14), '#e9e9e6', 0, 1.6, -.03, [.93, 1.06, 1.08]], [ball(.13), '#15181c', 0, 1.6, -.055, [.94, .5, 1.06]], [box(.2, .015, .02), RED, 0, 1.7, .06]]));
   const limb = (r, hex) => add(rider, join([[rod(r, 1, 10, r * 1.15), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
   const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.036, SKIN), hand: add(rider, join([[ball(.045), SKIN, 0, 0, 0, [1.1, .9, 1]]]), cloth) }));
-  const Y = P(0, 1, 0), d = P(0, 0, 0);
+  const Y = P(0, 1, 0), d = P(0, 0, 0), tumble = new THREE.Quaternion(), lying = new THREE.Euler();
   const stretch = (m, a, b) => { d.subVectors(b, a); m.position.copy(a); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(Y, d.normalize()); };
   const bend = (a, b, l1, l2, out) => {                       // where the elbow goes, in the side plane
     const D = Math.min(a.distanceTo(b), l1 + l2 - .001), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), v = b.clone().sub(a).normalize();
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
-  return { root, rider, pose(b) {
-    root.position.copy(V(b.x, b.height, b.y)); root.rotation.y = -b.heading; body.rotation.z = -b.lean;
+  const stop = new THREE.Mesh(box(.155, .074, .036), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .79, .901); body.add(stop);
+  return { root, rider, pose(b, braking) {
+    root.position.copy(V(b.x, b.height, b.y)); root.rotation.y = -b.heading - b.slide; stop.visible = braking;
+    body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
+    front.position.y = -.58 - b.heave - .66 * b.pitch; back.position.y = .3 - b.heave + .6 * b.pitch;             // the wheels stay on the ground while the springs move
     bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll;
     if (!rider.visible) return;
+    const t = FALL - b.fall, off = b.fall > 0 ? Math.min(1, t / .45, b.fall / .9) : 0, ease = off * off * (3 - 2 * off);   // thrown clear, then climbs back on
+    rider.quaternion.copy(body.quaternion); rider.position.set(0, b.heave * .6 + Math.sin(Math.min(1, t / .45) * Math.PI) * (b.fall > 0 ? .35 : 0), 0);
+    if (off) { rider.quaternion.slerp(tumble.setFromEuler(lying.set(-.25, b.side * -.5, b.side * -1.42)), ease); rider.position.x += b.side * .75 * ease; rider.position.z -= .5 * ease; rider.position.y += .12 * ease; }
     for (const m of arms) {
-      const hand = P(m.s * .32, .19, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = P(m.s * .2, 1.35, .04), elbow = bend(sh, hand, .3, .3, -1);
+      const hand = P(m.s * .32, .19, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = P(m.s * .2, 1.35, .04), reach = off ? hand.lerp(P(m.s * .5, 1.12 + m.s * b.side * .1, -.2), ease) : hand, elbow = bend(sh, reach, .3, .3, -1);
       stretch(m.top, sh, elbow); stretch(m.low, elbow, hand); m.hand.position.copy(hand);
     }
   } };
@@ -360,7 +367,10 @@ function startEngine() {
   const rate = audio.sampleRate, beat = Math.round(rate / 14), buf = audio.createBuffer(1, beat * 8, rate), d = buf.getChannelData(0); let n = 0;
   for (let i = 0; i < d.length; i++) { const t = i % beat / rate, k = Math.floor(i / beat); n += (Math.random() * 2 - 1 - n) * .25; d[i] = (Math.sin(t * 2 * Math.PI * 92) * .9 + Math.sin(t * 2 * Math.PI * 187) * .4 + n * .9) * Math.exp(-t * 48) * Math.min(1, t * 900) * (.85 + .15 * Math.sin(k * 2.4)); }
   const voice = () => { const src = audio.createBufferSource(), low = audio.createBiquadFilter(), gain = audio.createGain(), side = audio.createStereoPanner(); src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 900; gain.gain.value = 0; src.connect(low).connect(gain).connect(side).connect(audio.destination); src.start(0, Math.random()); return { src, low, gain, side }; };
-  engine = voice(); engine.others = [voice(), voice(), voice()];
+  const hiss = audio.createBuffer(1, rate * 2, rate), w = hiss.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+  const noise = (type, hz, q) => { const src = audio.createBufferSource(), low = audio.createBiquadFilter(), gain = audio.createGain(); src.buffer = hiss; src.loop = true; low.type = type; low.frequency.value = hz; low.Q.value = q; gain.gain.value = 0; src.connect(low).connect(gain).connect(audio.destination); src.start(0, Math.random()); return { src, low, gain }; };
+  engine = voice(); engine.skid = noise('bandpass', 1500, 5); engine.wind = noise('bandpass', 420, .5); engine.gravel = noise('lowpass', 520, .7); engine.thud = noise('lowpass', 700, .5);
+  engine.others = [voice(), voice(), voice()];
 }
 // the three nearest vehicles are heard passing, and every honk comes from where the vehicle is
 const PITCH = { bike: 30, scooter: 38, rick: 70, car: 44, jeep: 34, bus: 19, tractor: 15 }, HORN = { bike: [440, 0], scooter: [510, 0], rick: [620, 0], car: [410, 515], jeep: [370, 465], bus: [290, 345], tractor: [330, 0] };
@@ -373,9 +383,15 @@ function hear(traffic, b) {
 }
 function rev(speed, throttle) {
   if (!engine) return;
-  const gears = [0, 5, 10, 15.5, 40], g = gears.findIndex((v, i) => speed < gears[i + 1]), hz = Math.max(12 + throttle * 5, speed / [5, 10, 15.5, 22][g] * 46), t = audio.currentTime;
+  const gears = [0, 5, 10, 15.5, 40], g = gears.findIndex((v, i) => speed < gears[i + 1]), hz = Math.max(12 + throttle * 5, speed / [5, 10, 15.5, 28][g] * 46), t = audio.currentTime;
   engine.src.playbackRate.setTargetAtTime(hz / 14, t, .09); engine.low.frequency.setTargetAtTime(700 + throttle * 1500, t, .1); engine.gain.gain.setTargetAtTime(muted ? 0 : .16 + throttle * .16, t, .08);
 }
+function ground(b, dusty, onRoad) {                          // tyres, wind and loose earth
+  if (!engine) return; const t = audio.currentTime, on = muted ? 0 : 1, set = (v, loud) => v.gain.gain.setTargetAtTime(loud * on, t, .06);
+  set(engine.skid, b.skidding && !dusty ? .1 + Math.min(.16, b.speed * .012) : 0); engine.skid.low.frequency.setTargetAtTime(b.fall > 0 ? 2600 : 1150 + b.speed * 45, t, .08);
+  set(engine.wind, Math.min(.12, b.speed * b.speed * .0003)); set(engine.gravel, b.height > 0 ? 0 : (onRoad ? .012 : .055) * Math.min(3, b.speed * .3) + (b.skidding && dusty ? .2 : 0));
+}
+function smash() { if (!engine || muted || audio.state !== 'running') return; const t = audio.currentTime, g = engine.thud.gain.gain; g.cancelScheduledValues(t); g.setValueAtTime(.7, t); g.exponentialRampToValueAtTime(.0001, t + .5); for (const [f, at] of [[310, 0], [523, .05], [870, .11], [640, .3]]) tone('square', f, f * .8, .05, .22, at); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else if (engine) audio.resume(); });
 
 // ---------- run ----------
@@ -384,8 +400,8 @@ async function main() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const camera = new THREE.PerspectiveCamera(62, 1, .08, 3500);
   let sharp = 1, slow = 0, quick = 0;                          // image resolution, lowered when the computer cannot keep up
-  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); };
-  let film; addEventListener('resize', fit); fit();
+  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); fx?.size(innerHeight * renderer.getPixelRatio() * .85); };
+  let film, fx; addEventListener('resize', fit); fit();
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = photo('plaster', 1.3, { bump: 1.2 }); progress(.12);
   scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.75;
   const sun = new THREE.DirectionalLight('#ffeed6', 4), toSun = light.sun;
@@ -405,6 +421,7 @@ async function main() {
     ['Krishna-Arjuna Rath', -31, 28, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
+  fx = effects(scene); water.hidden.push(...fx.meshes); fit(); let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
   const visit = ([, x, y, tx, ty]) => newBike(x, y, facing(x, y, tx, ty));
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
@@ -441,7 +458,7 @@ async function main() {
   const reset = () => { for (const r of [40, 200, 3000]) { const n = roads.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by] = n.line; b = newBike(n.x, n.y, facing(ax, ay, bx, by)); snap = true; return; } } };
 
   const held = new Set(); let touch = null, flight = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city
-  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), Space: () => { hop = true; } };
+  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -460,16 +477,18 @@ async function main() {
   function frame(now) {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
     const road = roads.nearest(b.x, b.y, 8);
-    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake: Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop }, walls, !!road && road.d < road.line[4] / 2 + .3, dt);
+    const onRoad = !!road && road.d < road.line[4] / 2 + .3, brake = Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), skid = !!on('Space');
+    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake, skid, steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!touch || !!on('ShiftLeft', 'ShiftRight'), hop }, walls, onRoad, dt);
     if (snap) { traffic.fill(b); crowd.fill(b); } else traffic.update(dt, b, crowd.onRoad);
     crowd.update(dt, b);
-    const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(b.speed, throttle); hear(traffic, b);
+    const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(b.speed, b.fall > 0 ? 0 : throttle); hear(traffic, b);
+    const dusty = !onRoad && !ghats(b.x, b.y); if (crash(b, knock)) { smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
-    rider.rider.visible = third; rider.pose(b);
+    const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.rider.visible = behind; rider.pose(b, brake > 0 || skid);
     const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
-    const wantEye = third ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .2 + c * Math.sin(b.lean) * 1.5, 1.55 + up, b.y - c * .2 - s * Math.sin(b.lean) * 1.5);
-    const wantLook = third ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .7 + up, b.y + c * 10);
-    const k = snap || !third ? 1 : 1 - Math.exp(-dt * 7); if (snap) tick = 0; snap = false;
+    const wantEye = behind ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .2 + c * Math.sin(b.lean) * 1.5, 1.55 + up + b.heave, b.y - c * .2 - s * Math.sin(b.lean) * 1.5);
+    const wantLook = behind ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .7 + up + b.pitch * 9, b.y + c * 10);
+    const k = snap || !behind ? 1 : 1 - Math.exp(-dt * (7 + b.speed * .15)); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);
     camera.position.copy(eye);
     if (flight < 1) {
@@ -477,7 +496,12 @@ async function main() {
       const f = flight * flight * (3 - 2 * flight);
       camera.position.lerpVectors(high, eye, f); camera.position.y = eye.y + (high.y - eye.y) * (1 - f) ** 1.6; look.lerpVectors(centre, wantLook, f);
     }
-    camera.lookAt(look); if (!calm) camera.rotateZ(-b.lean * (third ? .15 : .5));
+    camera.lookAt(look);
+    if (!calm) {                                              // speed widens the view and rattles it a little; people who asked for less motion get none of this
+      camera.rotateZ(-(b.fall > 0 ? 0 : b.lean) * (third ? .15 : .5));
+      const t = now / 1000, j = shake * .09 + (onRoad ? .0009 : .0035) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
+      const wide = 62 + Math.min(16, Math.max(0, b.speed - 5) * .7); if (Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+    }
     const cell = 150 / sun.shadow.mapSize.x, tx = Math.round(b.x / cell) * cell, ty = Math.round(b.y / cell) * cell;
     sun.target.position.copy(V(tx + s * 30, 0, ty + c * 30)); sun.position.copy(sun.target.position).addScaledVector(toSun, 200);
     turf.follow(b.x, b.y);
@@ -497,6 +521,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera };
+  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera, crash };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });

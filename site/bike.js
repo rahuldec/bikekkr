@@ -25,21 +25,33 @@ export class Lines {
 }
 
 export const RADIUS = 0.5;
-export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0 });
+export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, slide: 0, skidding: false, fall: 0, side: 1, nx: 0, ny: 0 });
+
+export const FALL = 3.4;                                      // seconds from hitting the ground to riding again
+export function crash(b, knock) {                             // a hard enough hit throws the rider off, away from what was hit
+  if (knock < 8.5 || b.fall > 0) return false;
+  const right = b.nx * Math.cos(b.heading) - b.ny * Math.sin(b.heading); b.side = Math.abs(right) > .15 ? Math.sign(right) : b.lean < 0 ? -1 : 1;
+  b.fall = FALL; b.speed *= .4; b.heaveV -= .8; return true;
+}
 
 export function step(b, input, walls, onRoad, dt) {
-  const top = input.sprint ? 27 : 16;                      // about 75 and 45 km/h once drag is counted, like a 97 cc Splendor
-  let a = input.throttle * (input.sprint ? 4.4 : 3.4) * Math.max(0, 1 - b.speed / top) - input.brake * 6.5 - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
+  const before = b.speed, down = b.fall > 0; if (down) { b.fall = Math.max(0, b.fall - dt); input = { throttle: 0, brake: 1, steer: 0 }; }
+  const skid = !!input.skid && b.speed > 1.5 && b.height === 0;
+  const top = input.sprint ? 33.7 : 20.4;                  // 100 and 60 km/h once drag is counted
+  let a = input.throttle * (input.sprint ? 5.5 : 3.6) * Math.max(0, 1 - b.speed / top) * (skid ? .3 : 1) - Math.max(input.brake * 6.5, skid ? 3.6 : 0) - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
   b.speed = Math.max(0, b.speed + a * dt);
   const want = input.steer * Math.min(0.6, 4.2 / (b.speed * b.speed + 5));
   b.steer += (want - b.steer) * Math.min(1, dt * 7);
   const turn = b.speed * Math.tan(b.steer) / 1.05;
-  b.heading += turn * dt;
-  b.lean += (Math.atan(b.speed * turn / 9.81) - b.lean) * Math.min(1, dt * 8);
+  // rear wheel locked: the back steps out and the bike comes round faster than it could by leaning
+  b.slide += ((skid ? input.steer * .7 * Math.min(1, b.speed / 7) : 0) - b.slide) * Math.min(1, dt * (skid ? 4 : 6)); if (Math.abs(b.slide) < .002) b.slide = 0;
+  b.skidding = b.height === 0 && b.speed > 1.5 && (skid || down || input.brake > .9 && b.speed > 7);
+  b.heading += (turn + b.slide * 1.7 * Math.min(1, b.speed / 5)) * dt;
+  b.lean += (down && b.fall > .9 ? b.side * 1.32 - b.lean : Math.atan(b.speed * turn / 9.81) + b.slide * .3 - b.lean) * Math.min(1, dt * (down ? 6 : 8));
   if (input.hop && b.height === 0) b.rise = 3.2;
   b.rise -= 9.81 * dt;
   b.height = Math.max(0, b.height + b.rise * dt);
-  if (b.height === 0) b.rise = 0;
+  if (b.height === 0) { if (b.rise < -1) b.heaveV += b.rise * .35; b.rise = 0; }
   b.roll += b.speed * dt / 0.3;
 
   let knock = 0;
@@ -53,8 +65,15 @@ export function step(b, input, walls, onRoad, dt) {
       const nx = (b.x - hit.x) / hit.d, ny = (b.y - hit.y) / hit.d;
       const into = -(Math.sin(b.heading) * nx + Math.cos(b.heading) * ny) * b.speed;
       b.x = hit.x + nx * RADIUS; b.y = hit.y + ny * RADIUS;
-      if (into > 0) { knock = Math.max(knock, into); b.speed = Math.max(0, b.speed - into * 0.9); }
+      if (into > knock) { b.nx = nx; b.ny = ny; } if (into > 0) { knock = Math.max(knock, into); b.speed = Math.max(0, b.speed - into * 0.9); }
     }
+  }
+  // springs: the nose dives under braking, the back squats under power, bad ground shakes both
+  const push = Math.max(-9, Math.min(5, (b.speed - before) / Math.max(dt, .001))), rough = (onRoad ? .10 : .75) * Math.min(1, b.speed / 9), n2 = Math.max(1, Math.ceil(dt * 120)), h = dt / n2;
+  for (let i = 0; i < n2; i++) {
+    const d = b.roll * .3, bump = (Math.sin(d * 5.1) + Math.sin(d * 8.7 + 1) + Math.sin(d * 13.3 + 2)) * rough;
+    b.pitchV += ((push * .0085 - b.pitch) * 190 - b.pitchV * 13 + bump * 1.5) * h; b.pitch = Math.max(-.1, Math.min(.07, b.pitch + b.pitchV * h));
+    b.heaveV += ((-Math.abs(push) * .0016 - b.heave) * 260 - b.heaveV * 14 + bump * 3) * h; b.heave = Math.max(-.09, Math.min(.05, b.heave + b.heaveV * h));
   }
   return knock;
 }
