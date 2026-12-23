@@ -27,7 +27,7 @@ console.log('ok');
 // ---------- traffic, on the real map ----------
 import { readFileSync } from 'node:fs';
 import { Traffic, KINDS } from './site/drive.js';
-import { plan } from './site/plots.js';
+import { plan, deck, BRIDGE } from './site/plots.js';
 const city = JSON.parse(readFileSync(new URL('./site/city.json', import.meta.url)));
 {                                                             // the bazaar: shops line the street, leave side roads open, and replace no mapped building
   const mapped = JSON.stringify(city.buildings.slice(0, city.real)), all = city.buildings.length, { plots, length } = plan(city), roads = new Lines(40);
@@ -62,6 +62,12 @@ for (const [x, y] of [[1352, -160], [300, 1100], [1889, 450]]) {
     for (let i = 0; i < 900 && t.list[0] === v; i++) { t.update(1 / 60, me); const rx = x - v.x, ry = y - v.y, f = Math.abs(rx * v.hx + ry * v.hy), s = Math.abs(rx * v.hy - ry * v.hx); if (f < 12) met = Math.max(met, 1); assert(!(f < KINDS[v.kind].L / 2 + .1 && s < KINDS[v.kind].W / 2 + .1 && v.speed > .5), `${v.kind} drove into the player`); }
   }
   assert(met);
+}
+{                                                             // the bridge to the temple: level at both ends, never steeper than a bike climbs, flat ground beside it
+  const { from: [ax, ay], to: [bx, by], rise } = BRIDGE, at = t => deck(ax + (bx - ax) * t, ay + (by - ay) * t), l = Math.hypot(bx - ax, by - ay); let steep = 0;
+  for (let t = 0; t < 1; t += .01) steep = Math.max(steep, Math.abs(at(t + .01) - at(t)) / l * 100);
+  assert(at(0) === 0 && at(1) < 1e-9 && Math.abs(at(.5) - rise) < .01 && steep < .2 && deck(ax + 8, ay + 10) === 0 && deck(0, 0) === 0);
+  console.log('bridge ok');
 }
 console.log('traffic ok');
 

@@ -2,6 +2,13 @@
 export const FRONT = 6.7, DEPTH = 9, STEP = .9;                // metres from the middle of the road to the shopfront, how deep a shop is, how far its raised floor sticks out
 const KINDS = ['kirana', 'cloth', 'sweets', 'cloth', 'steel', 'medical', 'kirana', 'pooja', 'books', 'shoes', 'tea', 'cloth', 'bangles', 'mobile', 'kirana', 'sweets', 'tools'];
 
+// The arched bridge from the north ghat to the Sarveshwar temple: the only ground in the game that is not flat.
+export const BRIDGE = { from: [37.95, 221.2], to: [41.6, 244.3], half: 3.3, rise: 1.3 };
+export const deck = (x, y) => {                                 // how high the ground is here
+  const { from: [ax, ay], to: [bx, by], half, rise } = BRIDGE, dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), t = ((x - ax) * dx + (y - ay) * dy) / l / l;
+  return t <= 0 || t >= 1 || Math.abs((x - ax) * dy - (y - ay) * dx) / l > half + .5 ? 0 : rise * Math.sin(Math.PI * t) ** 2;
+};
+
 const pairs = (f, from) => { const p = []; for (let i = from; i < f.length; i += 2) p.push([f[i] / 10, f[i + 1] / 10]); return p; };
 const gap = (x, y, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - dx * t, y - ay - dy * t); };
 

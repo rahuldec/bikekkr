@@ -8,7 +8,8 @@ import { Crowd } from './walk.js';
 import { peopleLook } from './people.js';
 import { effects } from './effects.js';
 import { rath, temple, banks } from './sarovar.js';
-import { plan } from './plots.js';
+import { ghatLife, AARTI } from './ghat.js';
+import { plan, deck } from './plots.js';
 import { bazaar } from './bazaar.js';
 
 const $ = id => document.getElementById(id);
@@ -25,7 +26,7 @@ const edges = p => p.map((a, i) => [...a, ...p[(i + 1) % p.length]]);
 const middle = p => [p.reduce((s, a) => s + a[0], 0) / p.length, p.reduce((s, a) => s + a[1], 0) / p.length];
 const progress = f => { $('bar').style.transform = `scaleX(${f})`; $('track').setAttribute('aria-valuenow', Math.round(f * 100)); };
 
-const FLOOR = 3.2, WATER = -0.8, FAR = 850, NEAR = lite ? 40 : 75;
+const FLOOR = 3.2, WATER = -0.74, FAR = 850, NEAR = lite ? 40 : 75;
 const HOUSE = 0, TEMPLE = 1, GURDWARA = 2, TOMB = 3, BIG = 4;
 const SARVAR = [[-490, 343], [-570, -159], [490, -326], [570, 176]];   // the mapped outer edge of Brahma Sarovar
 const RATH = [-5, 58];
@@ -152,7 +153,7 @@ async function build(city, market) {
   progress(.4); await pause();
 
   // sarovars: stone steps going down into still water
-  const steps = new Mesher(), quay = new Mesher(), chhatris = [], island = (x, y) => Math.hypot(x - 36, y - 199) < 42, TREAD = .75;
+  const steps = new Mesher(), wet = new Mesher(), quay = new Mesher(), chhatris = [], island = (x, y) => Math.hypot(x - 36, y - 199) < 42, TREAD = .75;
   for (const p of ponds) {
     block(p);
     const big = Math.abs(area(p)) > 60000;
@@ -165,15 +166,18 @@ async function build(city, market) {
       const l = Math.hypot(bx - ax, by - ay); if (l < .1) continue;
       const nx = -(by - ay) / l, ny = (bx - ax) / l, [px, py] = mitre[i], [qx, qy] = mitre[(i + 1) % p.length];
       if (big && island((ax + bx) / 2, (ay + by) / 2)) { quay.wall(bx, by, ax, ay, -1.4, .02, rgb('#a5412f'), [0, 0, 1, 0, 1, 1, 0, 1]); quay.wall(bx, by, ax, ay, -1.4, -.62, rgb('#3d4430'), [0, 0, 1, 0, 1, 1, 0, 1]); continue; }
-      for (let k = 0; k < 5; k++) {
-        const o = k * TREAD, z = -k * .2, c = rgb(['#c79c84', '#bb8a72', '#b07f68', '#8a6a55', '#59563f'][k]), A = [ax + px * o, ay + py * o], B = [bx + qx * o, by + qy * o];
-        steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0], z, -B[1]], [A[0], z, -A[1]], [nx, 0, -ny], [0, 0, 1, 0, 1, 1, 0, 1], c);
-        steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0] + qx * TREAD, z - .2, -(B[1] + qy * TREAD)], [A[0] + px * TREAD, z - .2, -(A[1] + py * TREAD)], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], c);
+      const cuts = big ? Math.max(1, Math.round(l / 2.6)) : 1;    // slab by slab, each worn differently
+      for (let k = 0; k < 5; k++) for (let q = 0; q < cuts; q++) {
+        const o = k * TREAD, z = -k * .2, worn = .8 + rnd() * .34, c = rgb(['#c79c84', '#bb8a72', '#8d6650', '#5d5138', '#454a2c'][k]).map((v, i) => v * worn * (i === 1 && k > 1 ? 1 + rnd() * .16 : 1)), mix = (a, b, f) => a + (b - a) * f, P0 = [ax + px * o, ay + py * o], P1 = [bx + qx * o, by + qy * o], O0 = [ax + px * (o + TREAD), ay + py * (o + TREAD)], O1 = [bx + qx * (o + TREAD), by + qy * (o + TREAD)];
+        const [A, B, C, D] = [[P0, P1, q], [P0, P1, q + 1], [O0, O1, q + 1], [O0, O1, q]].map(([u, v, n]) => [mix(u[0], v[0], n / cuts), mix(u[1], v[1], n / cuts)]), into = k > 1 ? wet : steps;
+        into.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0], z, -B[1]], [A[0], z, -A[1]], [nx, 0, -ny], [0, 0, 1, 0, 1, 1, 0, 1], c);
+        into.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [C[0], z - .2, -C[1]], [D[0], z - .2, -D[1]], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], c);
       }
       if (big && l > 19 && l < 32) chhatris.push([(ax + bx) / 2 - nx * 3.6, (ay + by) / 2 - ny * 3.6, 0, Math.atan2(ny, nx), 1]);
     }
   }
   const stairs = steps.mesh(photo('paving', 1.9, { side: THREE.DoubleSide })); stairs.receiveShadow = true; scene.add(stairs);
+  const damp = wet.mesh(photo('paving', 1.9, { side: THREE.DoubleSide, roughness: .38 })); damp.receiveShadow = true; scene.add(damp);   // the steps the water keeps wet
   const front = quay.mesh(photo('plaster', 2, { side: THREE.DoubleSide })); front.receiveShadow = true; scene.add(front);
   const water = waterSurface(ponds, WATER); scene.add(water.root);
 
@@ -229,7 +233,7 @@ async function build(city, market) {
   scatter(join([[box(5, .3, 5), '#cfa88c', 0, .15], ...[[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => [rod(.22, 3.2, 8, .18), '#e2c3a0', x, 1.9, z]),
     [box(5.4, .3, 5.4), '#c98f78', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#e6c8a4', 0, 3.7]]), chhatris, 1500, 1500, stone);
   for (const [x, y] of chhatris) for (const [a, b] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) walls.add(x + a, y + b, x + a + .05, y + b);
-  banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island);
+  ghatLife({ ...kit(), Mesher }, banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island), WATER);
   const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0')); lay(yard, 3, 'paving', 2.4);
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
@@ -330,12 +334,12 @@ function makeRider() {
   const stop = new THREE.Mesh(box(.155, .074, .036), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .79, .901); body.add(stop);
   let gone = 0, was = null, count = 0;
   return { root, rider, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
-    const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); back2.position.copy(V(b.x - s * .6, 1.45, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15, b.y - c * 12));
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
     hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
   }, pose(b, braking, inside) {
     if (was && Math.hypot(b.x - was[0], b.y - was[1]) < 8) gone += Math.hypot(b.x - was[0], b.y - was[1]); was = [b.x, b.y]; if (count++ % (inside ? 2 : 20) === 0) drawClocks(b.speed * 3.6, gone, braking);
     for (const m of trunk) m.visible = !inside;
-    root.position.copy(V(b.x, b.height, b.y)); root.rotation.y = -b.heading - b.slide; stop.visible = braking;
+    const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy)) / 1.2), -b.heading - b.slide, 0, 'YXZ'); stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
     front.position.y = -.58 - b.heave - .66 * b.pitch; back.position.y = .3 - b.heave + .6 * b.pitch;             // the wheels stay on the ground while the springs move
     bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll;
@@ -420,7 +424,7 @@ async function main() {
 
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
-    ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
+    ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Aarti ghat', AARTI[0] + 10, AARTI[1] + 8, AARTI[0] - 3, AARTI[1]], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
@@ -507,8 +511,8 @@ async function main() {
     const dusty = !onRoad && !ghats(b.x, b.y); if (crash(b, knock)) { smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.pose(b, brake > 0 || skid, !behind);
-    const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
-    const wantEye = behind ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height + deck(b.x, b.y);
+    const wantEye = behind ? V(b.x - s * 4.4, 2.1 + Math.max(up * .6, deck(b.x - s * 4.4, b.y - c * 4.4)), b.y - c * 4.4) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
     const wantLook = behind ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * (7 + b.speed * .15)); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);

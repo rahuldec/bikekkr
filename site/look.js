@@ -7,7 +7,7 @@ export const lite = matchMedia('(pointer: coarse)').matches;     // phones: no r
 let seed = 5;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const clock = { value: 0 }, sunDir = { value: V3(0, 1, 0) };
+export const clock = { value: 0 }, sunDir = { value: V3(0, 1, 0) };
 const art = {};
 
 function level(img) {                                            // below the horizon the photo is smeared: fade it into the haze colour
@@ -237,9 +237,11 @@ export function waterSurface(polys, level) {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let a = 0, b = 0; for (const [u, v, p, k] of waves) { const s = Math.cos((u * x + v * y) / S * 6.2832 + p) * k; a += s * u; b += s * v; } d.data.set([128 + a * 1.5, 128 + b * 1.5, 255, 255], (y * S + x) * 4); }
   g.putImageData(d, 0, 0); const n = new THREE.CanvasTexture(c); n.wrapS = n.wrapT = THREE.RepeatWrapping;
   const geo = new THREE.ShapeGeometry(polys.map(p => new THREE.Shape(p.map(a => new THREE.Vector2(...a)))));
-  const w = new Water(geo, { textureWidth: 768, textureHeight: 768, waterNormals: n, sunDirection: sunDir.value, sunColor: '#fff0d8', waterColor: '#24463c', distortionScale: 2.2 });
+  const w = new Water(geo, { textureWidth: 768, textureHeight: 768, waterNormals: n, sunDirection: sunDir.value, sunColor: '#fff0d8', waterColor: '#32553f', distortionScale: 2.2 });
+  // wind: smooth lanes and rippled patches drift across; looking down you see green, not black
+  w.material.fragmentShader = w.material.fragmentShader.replace('vec3( 1.5, 1.0, 1.5 )', 'vec3( vec2( mix( .55, 1.7, smoothstep( .35, .65, texture2D( normalSampler, worldPosition.xz / 210. + time * .012 ).r ) ) ), 1. ).xzy').replace('vec3 scatter = theta * waterColor;', 'vec3 scatter = ( .25 + .75 * theta ) * waterColor;');
   w.material.uniforms.size.value = 38; w.material.uniforms.time = clock;
-  const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#38584e', roughness: .08, metalness: .2, normalMap: n, normalScale: new THREE.Vector2(.25, .25) })); n.repeat.set(1 / 60, 1 / 60);
+  const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f5a3c', roughness: .08, metalness: .2, normalMap: n, normalScale: new THREE.Vector2(.25, .25) })); n.repeat.set(1 / 60, 1 / 60);
   const root = new THREE.Group(); root.add(w, plain); root.rotation.x = -Math.PI / 2; root.position.y = level; w.receiveShadow = true;
   // reflections show only the light far-away trees: ripples hide the difference and it saves a lot of drawing
   const hidden = [], lighten = list => { const draw = w.onBeforeRender, close = hidden, away = list.filter(m => m.userData.from > 0); hidden.push(...list.filter(m => m.userData.from < 0)); w.onBeforeRender = (...a) => { const was = close.map(m => m.visible), had = away.map(m => m.visible); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); }; };

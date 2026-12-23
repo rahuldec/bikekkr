@@ -1,6 +1,7 @@
 // Brahma Sarovar: the Krishna-Arjuna rath, the Sarveshwar temple, the arcade and the ghats, modelled by eye from the photos listed in credits.txt.
 import * as THREE from 'three';
 import { sculpt, man, woman, tinted } from './street.js';
+import { deck } from './plots.js';
 
 const PI = Math.PI, B = '#97806c', D = '#655345', G = '#b79c82';     // bronze: body, shade, polished edges
 const CREAM = '#e8cba6', PINK = '#d9aa90', MAROON = '#c48877', WHITE = '#f3efe6', OXIDE = '#8e3a30';
@@ -157,30 +158,36 @@ export function temple({ join, box, rod, ball, lathe, scatter, place, scene, pho
 
 export function banks({ join, box, rod, ball, scatter, walls, roads, stone, photo, lite }, ponds, outer, island, home) {
   // the arcade: white arches on dark red pillars, with a red back wall that is open now and then
-  const bays = [], open = []; let n = 0;
+  const bays = [], open = [], hall = [], HALL = [190, -278.7]; let n = 0;   // the two-storey building stands between two bathing platforms, as in the photo; which side of the tank is a guess
   for (const [ax, ay, bx, by] of outer) {
     const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
     for (let d = 2; d < l - 2; d += 4) {
       const x = ax + dx * d, y = ay + dy * d, r = roads.nearest(x, y, 9); if (r && r.d < r.line[4] / 2 + 3.2) continue;
-      const gap = n++ % 7 === 3, it = [x, y, 0, Math.atan2(dy, dx), 1]; (gap ? open : bays).push(it); walls.add(x - dx * 2, y - dy * 2, x - dx * 2 + .05, y - dy * 2);
+      const gap = n++ % 7 === 3, it = [x, y, 0, Math.atan2(dy, dx), 1]; (Math.hypot(x - HALL[0], y - HALL[1]) < 48 ? hall : gap ? open : bays).push(it); walls.add(x - dx * 2, y - dy * 2, x - dx * 2 + .05, y - dy * 2);
       if (!gap) walls.add(x - dx * 2 + dy * 1.4, y - dy * 2 - dx * 1.4, x + dx * 2 + dy * 1.4, y + dy * 2 - dx * 1.4);
     }
   }
   const curve = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.72, 2.05 + Math.sin(a) * .82]; });
-  const frame = [[box(.46, 2.1, .46), OXIDE, -2, 1.05, -1.3], [box(.4, 3, .4), OXIDE, -2, 1.5, 1.3], [box(.54, .14, .54), '#c9bfb0', -2, .07, -1.3], [panel(4, 3.3, curve, .3), WHITE, 0, 0, -1.3], [box(4.02, .16, 3.2), '#e4ddd0', 0, 3.32], [box(4.02, .55, .16), WHITE, 0, 3.62, -1.6], [box(4.02, .1, .28), '#d8d0c2', 0, 3.92, -1.6], [box(4.02, .5, .14), WHITE, 0, 3.6, 1.55]];
+  const pillar = z => [...range(4).map(i => [box(.62, .5, .62), ['#a4695a', '#9a6152', '#ab7060', '#a06656'][i], -2, .26 + i * .51, z]), [box(.6, 2, .6), '#5f3a31', -2, 1.03, z], [box(.7, .07, .7), '#8a564a', -2, 2.07, z]];   // sandstone blocks with dark joints
+  const frame = [...pillar(-1.3), ...pillar(1.25), [panel(4, 3.3, curve, 3.1), WHITE, 0, 0, -.02], [rod(.17, .05, 14), '#e9dfc8', 0, 2.85], [box(4.02, .16, 3.2), '#e4ddd0', 0, 3.32], [box(4.02, .55, .16), WHITE, 0, 3.62, -1.6], [box(4.02, .1, .28), '#d8d0c2', 0, 3.92, -1.6], [box(4.02, .5, .14), WHITE, 0, 3.6, 1.55]];
   scatter(join(frame), open, 400, 900, stone); scatter(join([...frame, [box(4, 3.2, .14), '#6e2f2c', 0, 1.6, 1.42], [box(3.2, .42, .5), '#b9afa2', 0, .22, 1.1]]), bays, 400, 900, stone);
 
+  // the building: the same walk below, an open red and white gallery above, and a small spire at each end
+  const upper = range(17).map(i => { const a = PI * (1 - i / 16); return [Math.cos(a) * 1.6, 5.75 + Math.sin(a) * .7]; }), R = '#a83a30';
+  scatter(join([...frame, ...[-1.3, 1.25].flatMap(z => [[box(.42, 2.4, .42), R, -2, 4.7, z], [panel(4, 6.75, upper, .24), WHITE, 0, 0, z], [box(4.02, .12, .3), R, 0, 6.6, z]]), [box(4.02, .16, 3.3), '#e4ddd0', 0, 6.82], [box(4.02, .4, .16), R, 0, 7.05, -1.6], [box(4.02, .08, .24), WHITE, 0, 7.28, -1.6], [box(4.02, .07, .08), R, 0, 4.5, -1.3], ...range(6).map(i => [box(.06, .85, .06), R, -1.67 + i * .67, 4.05, -1.3])]), hall, 400, 900, stone);
+  scatter(join([[box(4.6, 8, 3.9), R, 0, 4], ...[-2.31, 2.31].map(x => [box(.1, 7.2, 3.2), WHITE, x, 3.8]), ...[1.7, 5.6].flatMap(y => [[box(3, 2.7, .12), WHITE, 0, y, -1.95], [box(1.7, 2.1, .14), '#4a2d27', 0, y - .1, -1.98]]), [box(5, .22, 4.3), WHITE, 0, 8.05], [box(3.4, .7, 3), WHITE, 0, 8.5], [new THREE.ConeGeometry(1.9, 3.6, 4), '#c98f78', 0, 10.6, 0, [1, 1, 1], [0, PI / 4, 0]], [ball(.22), '#d9a62e', 0, 12.4], [rod(.05, .8, 6, 0), '#d9a62e', 0, 12.9]]), [hall[0], hall.at(-1)], 400, 900, stone);
+
   // along the water: white rails on the middle island, posts and a chain off the bathing steps, tall lights, pilgrims
-  const rails = [], chain = [], masts = [], men = [], women = []; let k = 0, seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const rails = [], shores = [], masts = [], men = [], women = []; let k = 0, seed = 77; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const near = (x, y) => Math.min(...outer.map(([ax, ay, bx, by]) => Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)));
   for (const pond of ponds) pond.forEach(([ax, ay], i) => {
     const [bx, by] = pond[(i + 1) % pond.length], l = Math.hypot(bx - ax, by - ay); if (l < 1.5) return; const dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx, mx = (ax + bx) / 2, my = (ay + by) / 2, a = Math.atan2(dy, dx), bathing = near(mx, my) < 40 && !island(mx, my);
-    if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
-    if (l > 30) for (let d = 9; d < l - 9; d += 3) chain.push([ax + dx * d + nx * 8, ay + dy * d + ny * 8, -.95, a, 1]);
+    if (deck(mx + nx * -.6, my + ny * -.6) > 0) return; if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
+    shores.push([ax, ay, bx, by]);
     for (let d = 6; d < l; d += 1) { if (k++ % 64 === 20) masts.push([ax + dx * d - nx * 5, ay + dy * d - ny * 5, 0, a, 1]); if (rnd() < (lite ? .03 : .075)) { const s = Math.floor(rnd() * 5), o = s * .75 - .35, u = ax + dx * d + nx * o, v = ay + dy * d + ny * o, it = [u, v, s * -.2, rnd() * 6.28, .95 + rnd() * .12]; rnd() < .55 ? men.push([...it, ['#f4f0e6', '#e8e2d2', '#e9862a', '#f0c22e', '#b9c7d6'][Math.floor(rnd() * 5)]]) : women.push([...it, ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'][Math.floor(rnd() * 6)]]); } }
   });
   scatter(join([[box(.16, 1.1, .16), WHITE, -1, .55], [rod(.075, .12, 8, .02), '#b8322a', -1, 1.16], ...[.28, .6, .92].map(y => [box(2.02, .13, .09), WHITE, 0, y])]), rails, 120, 260, stone);
-  scatter(join([[box(.2, .75, .2), '#9b8f7e', -1.5, .32], [box(3.02, .07, .07), '#7d7568', 0, .5]]), chain, 200, 260);
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
   for (const [make, list] of [[man, men], [woman, women]]) scatter(make(lite ? .07 : .05), list, 80, 130, tinted(.85, 0));
+  return shores;
 }
