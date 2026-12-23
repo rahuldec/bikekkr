@@ -56,24 +56,29 @@ export function shape(pts, width, bevel = .03, detail = 1) {                    
   const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y))), g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: detail, curveSegments: 6 });
   g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(PI / 2); return g;
 }
-export function streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite }) {
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, PI / 2];
-  const tinted = (roughness, metalness) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) < .97) vColor.rgb = color.rgb;\n#endif'); }; m.customProgramCacheKey = () => 'tinted'; return m; };
-  const gloss = tinted(.32, .1), cloth = tinted(.85, 0), rubber = '#19191a', steel = '#a9adb0';
+export const tinted = (roughness, metalness) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) < .97) vColor.rgb = color.rgb;\n#endif'); }; m.customProgramCacheKey = () => 'tinted'; return m; };
+export function rides({ join, box, rod, ball, tube }, wheels) {   // wheels are left off when they have to turn
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, PI / 2], rubber = '#19191a', steel = '#a9adb0';
   const wheel = (x, y, z, r, w, spokes) => [[new THREE.TorusGeometry(r - w / 2, w / 2, 6, 16), rubber, x, y, z, one, [0, PI / 2, 0]], ...(spokes ? [[rod(.04, .1), steel, x, y, z, one, AX], ...[...Array(6).keys()].map(i => [rod(.006, r * 1.85, 4), steel, x, y, z, one, [i * PI / 6, 0, 0]])] : [[rod(r * .62, w * .7, 14), steel, x, y, z, one, AX], [rod(r * .2, w * .95, 10), '#55585b', x, y, z, one, AX]])];
 
-  const scooter = join([...wheel(0, .24, -.62, .24, .1), ...wheel(0, .24, .52, .24, .1),
+  const on = (...a) => wheels ? wheel(...a) : [];
+  const scooter = join([...on(0, .24, -.62, .24, .1), ...on(0, .24, .52, .24, .1),
     [shape([[-.36, .3], [-.44, .62], [-.52, .98], [-.46, 1], [-.36, .66], [-.27, .3]], .4, .04), T], [shape([[-.3, .24], [.12, .24], [.14, .32], [-.3, .32]], .3), '#2b2c2e'],
     [shape([[.02, .3], [.06, .62], [.16, .74], [.72, .8], [.86, .7], [.62, .5], [.36, .42], [.2, .28]], .34, .07), T], [shape([[.02, .74], [.06, .84], [.4, .82], [.8, .9], [.84, .82], [.4, .75]], .28, .04), '#1d1d1f'],
     [shape([[-.86, .42], [-.7, .54], [-.5, .54], [-.38, .4], [-.5, .46], [-.7, .46]], .16, .03), T], tube(V(0, .3, -.6), V(0, 1, -.46), .025)(steel), tube(V(-.32, 1.06, -.36), V(.32, 1.06, -.36), .018)('#2b2c2e'),
     [ball(.13), T, 0, 1.02, -.46, [1.25, .8, .8]], [ball(.075), '#eef3f5', 0, 1.02, -.55, [1.2, .9, .5]], [box(.12, .05, .03), '#b3201a', 0, .72, .87], [box(.2, .12, .01), '#f2f2ee', 0, .55, .84], [rod(.035, .42), '#54575a', .2, .3, .5, one, [1.45, 0, 0]],
     ...[-1, 1].flatMap(s => [tube(V(s * .24, 1.06, -.38), V(s * .32, 1.26, -.42), .008)('#2b2c2e'), [ball(.06), '#7f9099', s * .33, 1.28, -.42, [1, .75, .25]]]), tube(V(-.1, .28, .1), V(-.26, .02, .16), .014)('#2b2c2e')]);
-  const rick = join([...wheel(0, .25, -1.08, .25, .1), ...[-.44, .44].flatMap(x => wheel(x, .25, .86, .25, .1)),
+  const rick = join([...on(0, .25, -1.08, .25, .1), ...[-.44, .44].flatMap(x => on(x, .25, .86, .25, .1)),
     [shape([[-1.2, .42], [-1.26, .8], [-1.06, 1.1], [-.98, 1.1], [-.92, .42]], .92, .06), T], [shape([[-1.38, .4], [-1.3, .52], [-.86, .52], [-.84, .42]], .2, .03), T], [box(.98, .1, 2.1), '#2c2e31', 0, .4, .12], [box(1.02, .3, .06), T, 0, .52, 1.18],
     ...[-.5, .5].map(x => [box(.04, .22, .95), T, x, .55, .72]), [box(.9, .32, .4), '#3a3033', 0, .6, .1], [box(.9, .1, .44), '#8e2f2b', 0, .8, .1], [box(.9, .44, .09), '#8e2f2b', 0, 1.02, .32], [box(.92, .3, .42), '#3a3033', 0, .6, .9], [box(.92, .1, .44), '#8e2f2b', 0, .8, .9], [box(.92, .46, .09), '#8e2f2b', 0, 1.02, 1.12],
     [box(.42, .1, .3), '#2a2a2c', 0, .78, -.42], ...[[-.46, -.98], [.46, -.98], [-.48, .3], [.48, .3], [-.48, 1.16], [.48, 1.16]].map(([x, z]) => tube(V(x, .55, z), V(x, 1.78, z + (z < -.5 ? .16 : 0)), .018)('#d8dadb')),
     [shape([[-1.02, 1.76], [-.9, 1.84], [.4, 1.88], [1.3, 1.82], [1.3, 1.76], [.4, 1.8], [-.9, 1.76]], 1.1, .03), T], [box(.86, .56, .02), '#8fa6b0', 0, 1.42, -.92, one, [-.24, 0, 0]], tube(V(-.3, 1.12, -.72), V(.3, 1.12, -.72), .018)('#222'), tube(V(0, .5, -1), V(0, 1.12, -.72), .02)('#333'),
     [ball(.09), '#eef3f5', 0, .86, -1.25, [1.2, 1.2, .4]], ...[-.4, .4].flatMap(x => [[box(.1, .07, .02), '#c3261d', x, .56, 1.22], [box(.08, .06, .03), '#ef8a1a', x, .72, -1.18]]), [box(1.06, .16, .02), '#f0c419', 0, 1.7, 1.24]]);
+  return { scooter, rick, wheel, steel };
+}
+export function streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite }) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, PI / 2];
+  const gloss = tinted(.32, .1), cloth = tinted(.85, 0), kit = { join, box, rod, ball, tube }, { scooter, rick, wheel, steel } = rides(kit, true);
   const fruit = ['#e08a1e', '#c22f25', '#7fa23a', '#e3c23c', '#7a3b63'], heaps = [];
   for (let k = 0; k < 5; k++) for (let i = 0; i < 26; i++) { const t = Math.sqrt(rnd()), a = rnd() * 2 * PI, r = t * .24; heaps.push([new THREE.IcosahedronGeometry(.052, 1), fruit[k], -.4 + (k % 2) * .8 * .55 + (k === 4 ? .2 : 0), 1 + (1 - t) * .17 + .03, -.72 + Math.floor(k / 2) * .68 + (k === 4 ? .05 : 0), one]); const h = heaps.at(-1); h[2] += Math.cos(a) * r; h[4] += Math.sin(a) * r; }
   const cart = join([...[[-.58, -.62], [.58, -.62], [-.58, .62], [.58, .62]].flatMap(([x, z]) => wheel(x, .32, z, .32, .05, true)), [box(1.06, .06, 2), '#7d5a38', 0, .9, 0], ...[-1, 1].flatMap(s => [[box(.05, .16, 2.04), '#2f6f8f', s * .54, .96, 0], [box(1.06, .16, .05), '#2f6f8f', 0, .96, s * 1.01], [box(.06, .5, .06), '#5a3f27', s * .45, .62, -.62], [box(.06, .5, .06), '#5a3f27', s * .45, .62, .62], tube(V(s * .4, .92, 1), V(s * .4, 1.02, 1.42), .022)('#5a3f27')]), tube(V(-.58, .32, -.62), V(.58, .32, -.62), .02)(steel), tube(V(-.58, .32, .62), V(.58, .32, .62), .02)(steel),

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { Lines, newBike, step } from './bike.js';
 import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
+import { Traffic } from './drive.js';
+import { fleet } from './fleet.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,7 +91,7 @@ function scatter(geometry, items, size, reach, material = paint, from = 0) {   /
       mesh.setMatrixAt(i, m.compose(V(x, h, y), q.setFromAxisAngle(up, turn), new THREE.Vector3().setScalar(s)));
       if (hex) mesh.setColorAt(i, col.set(hex));
     });
-    mesh.castShadow = from <= 0; mesh.receiveShadow = true; mesh.computeBoundingSphere();
+    mesh.castShadow = from <= 0; mesh.receiveShadow = true; mesh.userData.from = from; mesh.computeBoundingSphere();
     scene.add(mesh); far.push([mesh, ...middle(list), reach + size * (from ? 0 : 1), from]);
   }
 }
@@ -235,6 +237,7 @@ async function build(city) {
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   const isLawn = (x, y) => lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
   const turf = grass(isLawn); scene.add(turf.mesh);
+  water.lighten(far.map(f => f[0]).filter(m => m.userData.from)); 
   return { walls, roads, water, turf, shores: ponds.flatMap(edges) };
 }
 
@@ -339,12 +342,12 @@ function makeRider() {
 
 // ---------- sound ----------
 let audio;
-function tone(type, from, to, loud, time, delay = 0) {
+function tone(type, from, to, loud, time, delay = 0, pan = 0) {
   audio ??= new AudioContext();
-  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + delay;
+  const o = audio.createOscillator(), g = audio.createGain(), side = audio.createStereoPanner(), t = audio.currentTime + delay;
   o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time);
   g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.0001, t + time);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + time);
+  side.pan.value = pan; o.connect(g).connect(side).connect(audio.destination); o.start(t); o.stop(t + time);
 }
 const horn = () => { for (const f of [415, 830, 1250]) for (let i = 0; i < 4; i++) tone('square', f, f * .995, .035, .16, i * .07); };
 // one exhaust thump per firing, looped; playing it faster raises the revs
@@ -354,8 +357,17 @@ function startEngine() {
   if (engine) return;
   const rate = audio.sampleRate, beat = Math.round(rate / 14), buf = audio.createBuffer(1, beat * 8, rate), d = buf.getChannelData(0); let n = 0;
   for (let i = 0; i < d.length; i++) { const t = i % beat / rate, k = Math.floor(i / beat); n += (Math.random() * 2 - 1 - n) * .25; d[i] = (Math.sin(t * 2 * Math.PI * 92) * .9 + Math.sin(t * 2 * Math.PI * 187) * .4 + n * .9) * Math.exp(-t * 48) * Math.min(1, t * 900) * (.85 + .15 * Math.sin(k * 2.4)); }
-  const src = audio.createBufferSource(), low = audio.createBiquadFilter(), gain = audio.createGain(); src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 900; gain.gain.value = 0;
-  src.connect(low).connect(gain).connect(audio.destination); src.start(); engine = { src, low, gain };
+  const voice = () => { const src = audio.createBufferSource(), low = audio.createBiquadFilter(), gain = audio.createGain(), side = audio.createStereoPanner(); src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 900; gain.gain.value = 0; src.connect(low).connect(gain).connect(side).connect(audio.destination); src.start(0, Math.random()); return { src, low, gain, side }; };
+  engine = voice(); engine.others = [voice(), voice(), voice()];
+}
+// the three nearest vehicles are heard passing, and every honk comes from where the vehicle is
+const PITCH = { bike: 30, scooter: 38, rick: 70, car: 44, jeep: 34, bus: 19, tractor: 15 }, HORN = { bike: [440, 0], scooter: [510, 0], rick: [620, 0], car: [410, 515], jeep: [370, 465], bus: [290, 345], tractor: [330, 0] };
+function hear(traffic, b) {
+  if (!engine) return;
+  const place = v => { const x = v.x - b.x, y = v.y - b.y, d = Math.hypot(x, y); return { v, d, pan: d < 1 ? 0 : (x * Math.cos(b.heading) - y * Math.sin(b.heading)) / d * .8 }; }, t = audio.currentTime;
+  const near = traffic.list.map(place).sort((p, q) => p.d - q.d);
+  engine.others.forEach((o, i) => { const n = near[i], loud = muted || !n || n.d > 60 ? 0 : (n.v.kind === 'rick' ? .05 : n.v.kind === 'bus' || n.v.kind === 'tractor' ? .32 : .15) / (1 + n.d * n.d / 60); o.gain.gain.setTargetAtTime(loud, t, .12); if (n) { o.src.playbackRate.setTargetAtTime(PITCH[n.v.kind] * (.55 + n.v.speed / 14) / 14, t, .15); o.side.pan.setTargetAtTime(n.pan, t, .1); } });
+  if (!muted && audio.state === 'running') for (const v of traffic.honks) { const { d, pan } = place(v); if (d < 120) for (const f of HORN[v.kind]) if (f) for (const at of Math.random() < .5 ? [0] : [0, .24]) tone('square', f, f * .99, .07 / (1 + d / 12), .2, at, pan); }
 }
 function rev(speed, throttle) {
   if (!engine) return;
@@ -381,6 +393,10 @@ async function main() {
   const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
   const city = await res.json(); progress(.2);
   const { walls, roads, water, turf, shores } = await build(city), rider = makeRider(); scene.add(rider.root);
+  const traffic = new Traffic(city.roads, lite ? 24 : 64), cars = fleet({ join, box, rod, ball, tube }, scene, traffic, text => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#15161a'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#ffc93c'; g.font = '700 104px Mukta, "Kohinoor Devanagari", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 88);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return { geometry: new THREE.PlaneGeometry(1.7, .27).rotateY(Math.PI), material: new THREE.MeshStandardMaterial({ map, roughness: .5 }) };
+  });
 
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
@@ -441,8 +457,9 @@ async function main() {
   function frame(now) {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
     const road = roads.nearest(b.x, b.y, 8);
-    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), knock = step(b, { throttle, brake: Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop }, walls, !!road && road.d < road.line[4] / 2 + .3, dt);
-    hop = false; rev(b.speed, throttle);
+    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake: Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop }, walls, !!road && road.d < road.line[4] / 2 + .3, dt);
+    if (snap) traffic.fill(b); else traffic.update(dt, b);
+    const knock = Math.max(hit, traffic.bump(b)); cars.draw(); hop = false; rev(b.speed, throttle); hear(traffic, b);
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     rider.rider.visible = third; rider.pose(b);
     const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
@@ -465,7 +482,7 @@ async function main() {
       if (slow > 45 && sharp > .55) { sharp -= .15; slow = quick = 0; fit(); } else if (quick > 900 && sharp < 1) { sharp = Math.min(1, sharp + .15); quick = 0; fit(); }
     }
     if (tick++ % 15 === 0) {
-      for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)); }
+      for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)); }
       water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
       $('kmh').textContent = Math.round(b.speed * 3.6);
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
@@ -475,6 +492,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls };
+  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, scene, camera };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });
