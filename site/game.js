@@ -4,6 +4,8 @@ import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeli
 import { streetLife, sculpt, shape } from './street.js';
 import { Traffic } from './drive.js';
 import { fleet } from './fleet.js';
+import { Crowd } from './walk.js';
+import { peopleLook } from './people.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -402,6 +404,7 @@ async function main() {
   const VIEWS = [                                              // label, where you stand, what you face
     ['Krishna-Arjuna Rath', -31, 28, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Birla temple', -25, 475, -8, 508]];
+  const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
   const visit = ([, x, y, tx, ty]) => newBike(x, y, facing(x, y, tx, ty));
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
@@ -438,7 +441,7 @@ async function main() {
   const reset = () => { for (const r of [40, 200, 3000]) { const n = roads.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by] = n.line; b = newBike(n.x, n.y, facing(ax, ay, bx, by)); snap = true; return; } } };
 
   const held = new Set(); let touch = null, flight = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city
-  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: horn, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), Space: () => { hop = true; } };
+  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), Space: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -458,8 +461,9 @@ async function main() {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
     const road = roads.nearest(b.x, b.y, 8);
     const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake: Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop }, walls, !!road && road.d < road.line[4] / 2 + .3, dt);
-    if (snap) traffic.fill(b); else traffic.update(dt, b);
-    const knock = Math.max(hit, traffic.bump(b)); cars.draw(); hop = false; rev(b.speed, throttle); hear(traffic, b);
+    if (snap) { traffic.fill(b); crowd.fill(b); } else traffic.update(dt, b, crowd.onRoad);
+    crowd.update(dt, b);
+    const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(b.speed, throttle); hear(traffic, b);
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     rider.rider.visible = third; rider.pose(b);
     const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
@@ -488,10 +492,11 @@ async function main() {
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
+    people.draw(camera); cars.draw(camera);
     film.render(now / 1000, FAR * (1 + (1 - flight) * 5));
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, scene, camera };
+  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });

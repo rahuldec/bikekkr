@@ -46,3 +46,40 @@ for (const [x, y] of [[1352, -160], [300, 1100], [1889, 450]]) {
   assert(met);
 }
 console.log('traffic ok');
+
+// ---------- people and cows among the traffic ----------
+import { Crowd } from './site/walk.js';
+const walls = new Lines(20), poly = v => { for (let i = 0; i < v.length; i += 2) { const j = (i + 2) % v.length; walls.add(v[i] / 10, v[i + 1] / 10, v[j] / 10, v[j + 1] / 10); } }, houses = new Lines(20);
+for (const [, , ...v] of city.buildings) { poly(v); houses.add(v[0] / 10, v[1] / 10, v[4] / 10, v[5] / 10, v); } for (const v of city.water) poly(v);
+for (const [x, y, a] of city.life.scooter) { const t = a * Math.PI / 180, f = [-Math.sin(t), Math.cos(t)], c = [[-1, -1], [-1, 1], [1, 1], [1, -1]].flatMap(([p, q]) => [x + f[0] * p * 9 + f[1] * q * 3.5, y + f[1] * p * 9 - f[0] * q * 3.5]); poly(c); }
+for (const r of city.poles) for (let i = 0; i < r.length; i += 2) walls.add(r[i] / 10 - .1, r[i + 1] / 10, r[i] / 10 + .1, r[i + 1] / 10);
+const within = (x, y, v) => { let r = false; for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2) if (v[i + 1] > y !== v[j + 1] > y && x < (v[j] - v[i]) * (y - v[i + 1]) / (v[j + 1] - v[i + 1]) + v[i]) r = !r; return r; };
+for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450]]) {
+  const t = new Traffic(city.roads, 64, rnd), c = new Crowd(city.life, walls, t, 60, 1, rnd), me = { x, y, heading: 0, speed: 0 }; t.fill(me); c.fill(me);
+  let looks = 0, going = 0, indoors = 0, onRoad = 0, crossed = new Set(), struck = 0, cars = 0, moving = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    c.update(1 / 60, me); t.update(1 / 60, me, c.onRoad); if (i < 300 || i % 6) continue;
+    for (const v of t.list) { cars++; if (v.speed > 1) moving++; const K = KINDS[v.kind]; for (const a of c.onRoad) { const rx = a.x - v.x, ry = a.y - v.y; if (Math.abs(rx * v.hx + ry * v.hy) < K.L / 2 && Math.abs(rx * v.hy - ry * v.hx) < K.W / 2 && v.speed > .5) struck++; } }
+    for (const a of c.onRoad) if (!a.home) crossed.add(a);
+    if (i % 60 === 0) for (const a of c.walkers) { looks++; if (a.speed > .4) going++; if (a.road) onRoad++; const n = houses.nearest(a.x, a.y, 15); if (n && within(a.x * 10, a.y * 10, n.line[4])) indoors++; }
+  }
+  const pc = (n, of) => +(n / of * 100).toFixed(1); console.log(`people at ${x},${y}:`, { near: c.list.length, cows: c.list.filter(a => a.kind === 'cow').length, 'walking %': pc(going, looks), 'on road %': pc(onRoad, looks), 'indoors %': pc(indoors, looks), crossed: crossed.size, 'struck %': +(struck / cars * 100).toFixed(3), 'traffic moving %': pc(moving, cars) });
+  assert(pc(going, looks) > 60 && pc(indoors, looks) < 1 && crossed.size > 5 && struck / cars < .001 && pc(moving, cars) > 60);
+}
+{                                                             // ride straight at someone: they jump clear
+  let hit = 0, n = 0; const none = new Traffic(city.roads, 0, rnd);
+  for (let k = 0; k < 40; k++) for (const v of [6, 13, 21]) { const c = new Crowd({ man: [[13520, -1600, k * 9]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352 + (k % 5 - 2) * .2, y: -190, heading: 0, speed: v }; n++; for (let i = 0; i < 60 * 60 / v; i++) { me.y += v / 60; me.speed = v; c.update(1 / 60, me); if (c.bump(me)) { hit++; break; } } }
+  console.log('ridden at', n, 'people, touched', hit); assert(hit === 0);
+}
+{                                                             // a cow planted in the lane: traffic stops or goes round, and she moves on in the end
+  let struck = 0, waited = 0, longest = 0;
+  for (let n = 0; n < 25; n++) {
+    const t = new Traffic(city.roads, 1, rnd), at = { x: 1352, y: -160, heading: 0, speed: 0 }; t.fill(at); const v = t.list[0]; if (!v) continue;
+    const [x, y] = t.at(v, v.s + 30), c = new Crowd({ man: [], woman: [], cow: [[x * 10, y * 10, rnd() * 360]] }, new Lines(20), t, 0, 1, rnd), me = { ...at, x: x + 60 }; c.update(1 / 60, me); const cow = c.list[0]; if (!cow) continue;
+    cow.timer = 1e9; cow.home = [x + v.hy * 6, y - v.hx * 6, 1, 0]; let still = 0;
+    for (let i = 0; i < 3600 && t.list[0] === v; i++) { c.update(1 / 60, me); cow.road = c.lane(cow.x, cow.y); c.onRoad = cow.road ? [cow] : []; t.update(1 / 60, me, c.onRoad); const rx = cow.x - v.x, ry = cow.y - v.y, K = KINDS[v.kind]; if (v.speed < .3) { still += 1 / 60; longest = Math.max(longest, still); } else still = 0; if (Math.abs(rx * v.hx + ry * v.hy) < K.L / 2 + .2 && Math.abs(rx * v.hy - ry * v.hx) < K.W / 2 + .2 && v.speed > .6) struck++; }
+    if (longest > 0) waited++;
+  }
+  console.log('cow in the lane:', { waited, 'longest wait s': +longest.toFixed(1), struck }); assert(waited > 0 && struck === 0 && longest < 40);
+}
+console.log('people ok');

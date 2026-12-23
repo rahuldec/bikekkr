@@ -53,21 +53,21 @@ export class Traffic {
   }
   drop(v) { this.list.splice(this.list.indexOf(v), 1); for (const [k, l] of this.locks) { l.delete(v); if (!l.size) this.locks.delete(k); } }
   fill(me) { this.list.length = 0; this.locks.clear(); for (let i = 0; i < this.count; i++) this.spawn(me, 14, 240); }
-  update(dt, me) {
+  update(dt, me, walking = []) {
     this.honks.length = 0;
     for (const v of [...this.list]) if (Math.hypot(v.x - me.x, v.y - me.y) > 285) this.drop(v);
     if (this.list.length < this.count) this.spawn(me, 190, 270);
-    const mine = { x: me.x, y: me.y, hx: Math.sin(me.heading), hy: Math.cos(me.heading), speed: me.speed, L: 2, W: .8, me: true }, all = [...this.list, mine];
+    const mine = { x: me.x, y: me.y, hx: Math.sin(me.heading), hy: Math.cos(me.heading), speed: me.speed, L: 2, W: .8, me: true, solid: true }, all = [...this.list, mine, ...walking];
     for (const v of this.list) {
       const K = KINDS[v.kind], reach = 7 + v.speed * 2.4; let gap = 1e9, block = null, lead = 0;
       v.ghost -= dt; v.stun -= dt; v.quiet -= dt;
       for (const o of all) {
         if (o === v) continue;
         const rx = o.x - v.x, ry = o.y - v.y; if (Math.abs(rx) > 45 || Math.abs(ry) > 45) continue;
-        const k = o.me ? o : KINDS[o.kind], f = rx * v.hx + ry * v.hy, side = rx * v.hy - ry * v.hx, along = o.hx * v.hx + o.hy * v.hy, turned = Math.sqrt(Math.max(0, 1 - along * along));
+        const k = KINDS[o.kind] ?? o, f = rx * v.hx + ry * v.hy, side = rx * v.hy - ry * v.hx, along = o.hx * v.hx + o.hy * v.hy, turned = Math.sqrt(Math.max(0, 1 - along * along));
         const long = Math.abs(along) * k.L / 2 + turned * k.W / 2, wide = Math.abs(along) * k.W / 2 + turned * k.L / 2, g = f - K.L / 2 - long;
-        if (f <= 0 || g > reach || Math.abs(side) > K.W / 2 + wide + (along < -.5 && !o.me ? -.05 : .28)) continue;
-        if (!o.me && (v.ghost > 0 || along < -.5 && g < -.5)) continue;
+        if (f <= 0 || g > reach || Math.abs(side) > K.W / 2 + wide + (along < -.5 && !o.solid ? -.05 : .28)) continue;
+        if (!o.solid && (v.ghost > 0 || along < -.5 && g < -.5)) continue;
         if (g < gap) { gap = g; block = o; lead = Math.max(0, o.speed * along); }
       }
       // junctions: whoever claims it first goes, unless both are passing straight along the same road
@@ -85,8 +85,8 @@ export class Traffic {
       // go round something slow when the other side is clear
       if (block && gap < 9 && lead < want * .5) v.held = (v.held ?? 0) + dt; else v.held = Math.max(0, (v.held ?? 0) - dt);
       if (!v.pass && block && v.held > (block.me ? 1.6 : 2.2) && v.kind !== 'bus' && v.kind !== 'tractor' && bend < .3) {
-        const k = block.me ? block : KINDS[block.kind], side = (block.x - v.x) * v.hy - (block.y - v.y) * v.hx, goal = v.lat + side + (K.W + k.W) / 2 + .5, room = LANE(v.w0 ?? v.w) + (v.w0 ?? v.w) / 2 - K.W / 2 + .1;
-        const clear = goal <= room && all.every(o => { if (o === v || o === block) return true; const rx = o.x - v.x, ry = o.y - v.y, f = rx * v.hx + ry * v.hy, s = rx * v.hy - ry * v.hx; return f < -5 || f > 34 || Math.abs(s - (goal - v.lat)) > (K.W + (o.me ? .8 : KINDS[o.kind].W)) / 2 + .3; });
+        const k = KINDS[block.kind] ?? block, side = (block.x - v.x) * v.hy - (block.y - v.y) * v.hx, goal = v.lat + side + (K.W + k.W) / 2 + .5, room = LANE(v.w0 ?? v.w) + (v.w0 ?? v.w) / 2 - K.W / 2 + .1;
+        const clear = goal <= room && all.every(o => { if (o === v || o === block) return true; const rx = o.x - v.x, ry = o.y - v.y, f = rx * v.hx + ry * v.hy, s = rx * v.hy - ry * v.hx; return f < -5 || f > 34 || Math.abs(s - (goal - v.lat)) > (K.W + (KINDS[o.kind] ?? o).W) / 2 + .3; });
         if (clear) { v.pass = block; v.goal = goal; v.passing = 0; }
       }
       if (v.pass) {
@@ -98,9 +98,9 @@ export class Traffic {
       const space = Math.max(.05, gap), close = 1.1 + v.speed * .9 + Math.max(0, v.speed * (v.speed - lead) / (2 * Math.sqrt(K.a * 3)));
       let acc = K.a * (1 - (v.speed / want) ** 4 - (gap < 1e8 ? (close / space) ** 2 : 0)); if (v.stun > 0) acc = -7;
       v.speed = Math.max(0, v.speed + Math.max(-8, acc) * dt); if (gap < .3) v.speed = 0;
-      v.queue = !!(block?.me || block?.queue); v.wait = v.speed < .3 && !v.queue ? v.wait + dt : 0;   // a queue behind the player is not a jam
+      if (block?.solid && gap < 6) block.nag = (block.nag ?? 0) + dt; v.queue = !!(block?.solid || block?.queue); v.wait = v.speed < .3 && !v.queue ? v.wait + dt : 0;   // a queue behind the player is not a jam
        if (v.wait > 6) { v.ghost = 2.5; v.wait = 0; }   // untangle a jam
-      if (v.quiet < 0 && (block?.me && gap < 7 && v.speed < 3 || v.wait > 2.5 && this.rnd() < dt * .3 || this.rnd() < dt * .012)) { this.honks.push(v); v.quiet = 2 + this.rnd() * 3.5; }
+      if (v.quiet < 0 && (block?.solid && gap < 7 && v.speed < 3 || v.wait > 2.5 && this.rnd() < dt * .3 || this.rnd() < dt * .012)) { this.honks.push(v); v.quiet = 2 + this.rnd() * 3.5; }
       v.s += v.speed * dt; v.roll += v.speed * dt;
       while (v.path.at(-1).s < v.s + 45) this.extend(v);
       while (v.path.length > 3 && v.path[1].s < v.s - 14) { const p = v.path.shift(); if (p.node >= 0) { const l = this.locks.get(p.node); if (l?.delete(v) && !l.size) this.locks.delete(p.node); } }

@@ -50,10 +50,12 @@ export function fleet(kit, scene, traffic, badge) {
   const wheels = [make(wire, gloss, traffic.count * 2), make(disc, gloss, traffic.count * 6)];
   const board = badge('कुरुक्षेत्र - पिहोवा'); board.material.side = THREE.DoubleSide; const boards = make(board.geometry, board.material, traffic.count); boards.castShadow = false;
 
-  const base = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), hue = new THREE.Color(), from = (l, t) => l[Math.floor(t * l.length)];
-  return { tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), draw() {
+  const base = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), ahead = new THREE.Vector3(), hue = new THREE.Color(), from = (l, t) => l[Math.floor(t * l.length)];
+  return { tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards], draw(camera) {
+    camera.getWorldDirection(ahead);
     for (const l of Object.values(LOOK)) for (const p of l) p.mesh.count = 0; for (const w of [...wheels, boards]) w.count = 0;
     for (const v of traffic.list) for (const p of LOOK[v.kind]) {
+      const ax = v.x - camera.position.x, az = -v.y - camera.position.z, d = Math.hypot(ax, az); if (d > 30 && ax * ahead.x + az * ahead.z < d * .35) continue;   // behind the camera
       const o = p.off ? traffic.pose(v, p.off, p.base) : v, two = v.kind === 'bike' || v.kind === 'scooter';
       base.compose(pos.set(o.x, 0, -o.y), q.setFromEuler(e.set(0, -Math.atan2(o.hx, o.hy), two ? -v.lean : 0)), size.set(1, 1, 1));
       const n = p.mesh.count++; p.mesh.setMatrixAt(n, base); p.mesh.setColorAt(n, hue.set(from(p.hues, p.shirt ? v.shirt : v.look)));

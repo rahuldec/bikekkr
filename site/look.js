@@ -241,8 +241,8 @@ export function waterSurface(polys, level) {
   const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#38584e', roughness: .08, metalness: .2, normalMap: n, normalScale: new THREE.Vector2(.25, .25) })); n.repeat.set(1 / 60, 1 / 60);
   const root = new THREE.Group(); root.add(w, plain); root.rotation.x = -Math.PI / 2; root.position.y = level; w.receiveShadow = true;
   // reflections show only the light far-away trees: ripples hide the difference and it saves a lot of drawing
-  const lighten = list => { const draw = w.onBeforeRender, close = list.filter(m => m.userData.from < 0), away = list.filter(m => m.userData.from > 0); w.onBeforeRender = (...a) => { const was = close.map(m => m.visible), had = away.map(m => m.visible); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); }; };
-  return { root, lighten, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
+  const hidden = [], lighten = list => { const draw = w.onBeforeRender, close = hidden, away = list.filter(m => m.userData.from > 0); hidden.push(...list.filter(m => m.userData.from < 0)); w.onBeforeRender = (...a) => { const was = close.map(m => m.visible), had = away.map(m => m.visible); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); }; };
+  return { root, lighten, hidden, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
 }
 
 // ---------- the final image: corner shading, haze that matches the sky, film colour ----------

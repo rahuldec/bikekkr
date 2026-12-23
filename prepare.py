@@ -205,7 +205,7 @@ for w, p, cls in roads:
         elif r < .23 and w >= 5.5 or r < .205: stand('rickshaw', *spot(.55), dx * -side, dy * -side, any_ground)
         elif w >= 5.5 and r < .23 + .04 * busy:
             if stand('cart', *spot(.6), dx, dy, any_ground): stand('man', *spot(1.75), dy * side, -dx * side)
-        elif .5 < r < .507: a = random.uniform(0, 6.28); stand('cow', *spot(random.uniform(.8, 1.7)), math.cos(a), math.sin(a), any_ground)
+        elif .5 < r < .516: a = random.uniform(0, 6.28); stand('cow', *spot(random.uniform(.8, 1.7)), math.cos(a), math.sin(a), any_ground)
         elif .6 < r < .604 + .02 * (busy - 1): stand(random.choice(('man', 'woman')), *spot(.9), dx * side, dy * side)
 for (ax, ay), (bx, by) in zip(SARVAR, SARVAR[1:] + SARVAR[:1]):   # visitors on the ghats
     l = math.hypot(bx - ax, by - ay); dx, dy = (bx - ax) / l, (by - ay) / l
