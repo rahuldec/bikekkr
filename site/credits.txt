@@ -9,3 +9,5 @@ Invented: about 20,000 houses that fill streets where the map has no buildings, 
 Simplified: the Krishna-Arjuna rath, Sheikh Chilli's tomb, temples, gurdwaras and the colonnade are plain models, not copies. The ground is flat.
 
 Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vendor/three-LICENSE.txt)
+
+Surfaces and sky: Poly Haven, https://polyhaven.com, CC0 (asphalt_02, grass_path_2, leafy_grass, red_sandstone_pavement, painted_plaster_wall, kloofendal_48d_partly_cloudy_puresky)

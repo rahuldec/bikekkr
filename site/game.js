@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Lines, newBike, step } from './bike.js';
+import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline } from './look.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,80 +16,10 @@ const edges = p => p.map((a, i) => [...a, ...p[(i + 1) % p.length]]);
 const middle = p => [p.reduce((s, a) => s + a[0], 0) / p.length, p.reduce((s, a) => s + a[1], 0) / p.length];
 const progress = f => { $('bar').style.transform = `scaleX(${f})`; $('track').setAttribute('aria-valuenow', Math.round(f * 100)); };
 
-const FLOOR = 3.2, WATER = -0.8, FAR = 850;
+const FLOOR = 3.2, WATER = -0.8, FAR = 850, NEAR = lite ? 40 : 75;
 const HOUSE = 0, TEMPLE = 1, GURDWARA = 2, TOMB = 3, BIG = 4;
 const SARVAR = [[-490, 343], [-570, -159], [490, -326], [570, 176]];   // the mapped outer edge of Brahma Sarovar
 const RATH = [-5, 58];
-
-// ---------- textures drawn in code ----------
-function canvasTexture(w, h, draw, repeat = true) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-const speckle = (g, w, h, n, colours, size = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = pick(colours); g.fillRect(rnd() * w, rnd() * h, rnd() * size + 1, rnd() * size + 1); } };
-const plaster = (g, w, h) => { g.fillStyle = '#f2efe9'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2500, ['#0000000a', '#ffffff18', '#5a40200c'], 6); };
-const upper = canvasTexture(1024, 256, (g, w, h) => {         // four bays, one storey
-  plaster(g, w, h);
-  g.fillStyle = '#00000026'; g.fillRect(0, h - 8, w, 8);
-  for (let i = 0; i < 4; i++) {
-    const x = i * 256;
-    if (i === 2) {                                            // balcony door and rail
-      g.fillStyle = '#3b2c22'; g.fillRect(x + 80, 50, 96, 200);
-      g.strokeStyle = '#4a4a4a'; g.lineWidth = 5; g.strokeRect(x + 24, 150, 208, 96);
-      for (let k = 1; k < 13; k++) { g.beginPath(); g.moveTo(x + 24 + k * 16, 150); g.lineTo(x + 24 + k * 16, 246); g.stroke(); }
-    } else {
-      g.fillStyle = '#fff'; g.fillRect(x + 66, 66, 124, 124);
-      g.fillStyle = i === 1 ? '#3f5660' : '#2d3b42'; g.fillRect(x + 76, 76, 104, 104);
-      g.fillStyle = '#ffffff22'; g.fillRect(x + 80, 80, 46, 96);
-      g.strokeStyle = '#6a5a48'; g.lineWidth = 6; g.beginPath(); g.moveTo(x + 128, 76); g.lineTo(x + 128, 180); g.stroke();
-      g.fillStyle = '#b9b2a6'; g.fillRect(x + 50, 46, 156, 14); g.fillStyle = '#0003'; g.fillRect(x + 50, 60, 156, 10);
-    }
-  }
-});
-const street = canvasTexture(1024, 256, (g, w, h) => {        // gate, window, shop shutter, door
-  plaster(g, w, h);
-  g.fillStyle = '#8a7a6a55'; g.fillRect(0, h - 44, w, 44);
-  g.fillStyle = '#33424a'; g.fillRect(24, 60, 208, 196); g.strokeStyle = '#9fb0b8'; g.lineWidth = 5;
-  for (let k = 0; k < 9; k++) { g.beginPath(); g.moveTo(32 + k * 24, 64); g.lineTo(32 + k * 24, 256); g.stroke(); }
-  g.fillStyle = '#2d3b42'; g.fillRect(330, 80, 108, 100); g.strokeStyle = '#ddd'; g.strokeRect(330, 80, 108, 100);
-  g.fillStyle = '#7d8a90'; g.fillRect(530, 62, 220, 194); g.fillStyle = '#0003'; for (let y = 66; y < 256; y += 10) g.fillRect(530, y, 220, 3);
-  g.fillStyle = '#b5472c'; g.fillRect(522, 22, 236, 38);
-  g.fillStyle = '#5b3a24'; g.fillRect(846, 70, 100, 186); g.fillStyle = '#0004'; g.fillRect(894, 70, 4, 186); g.fillStyle = '#b9b2a6'; g.fillRect(826, 50, 140, 14);
-});
-const carved = canvasTexture(256, 256, (g, w, h) => {         // one bay: pilasters, cusped arch, cornice
-  plaster(g, w, h);
-  g.fillStyle = '#0002'; g.fillRect(0, 34, w, 7); g.fillRect(0, h - 22, w, 22); g.fillStyle = '#fff8'; g.fillRect(0, 24, w, 10);
-  g.fillStyle = '#0000001c'; g.fillRect(24, 41, 6, 193); g.fillRect(226, 41, 6, 193);
-  for (const [k, c] of [[1, '#8a6a5277'], [.8, '#3b2a22']]) { g.fillStyle = c; g.beginPath(); g.moveTo(128 - 62 * k, 234); g.lineTo(128 - 62 * k, 130); g.quadraticCurveTo(128 - 56 * k, 78 + 20 * (1 - k), 128, 60 + 60 * (1 - k)); g.quadraticCurveTo(128 + 56 * k, 78 + 20 * (1 - k), 128 + 62 * k, 130); g.lineTo(128 + 62 * k, 234); g.fill(); }
-});
-const dust = canvasTexture(512, 512, (g, w, h) => { g.fillStyle = '#a59468'; g.fillRect(0, 0, w, h); speckle(g, w, h, 26000, ['#8d8a50', '#b8a67a', '#97834f', '#7f8a48', '#ab9a70'], 1.5); });
-const grass = canvasTexture(512, 512, (g, w, h) => { g.fillStyle = '#6d8a3c'; g.fillRect(0, 0, w, h); speckle(g, w, h, 26000, ['#5c7a30', '#7d9a48', '#64833a', '#8a9a50'], 1.5); });
-const tar = canvasTexture(512, 512, (g, w, h) => { g.fillStyle = '#5d5a57'; g.fillRect(0, 0, w, h); speckle(g, w, h, 14000, ['#67635f', '#53504d', '#6f6a62', '#4c4a48'], 3); });
-const ripple = canvasTexture(256, 256, (g, w, h) => {         // tiling normal map built from a few sine waves
-  const d = g.createImageData(w, h), T = Math.PI * 2 / w;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const a = Math.cos((x * 3 + y * 5) * T) + Math.cos((x * 9 - y * 4) * T) * .6 + Math.cos((x * 14 + y * 17) * T) * .4;
-    const b = Math.cos((x * 2 - y * 7) * T) + Math.cos((x * 11 + y * 8) * T) * .6 + Math.cos((y * 19 - x * 6) * T) * .4;
-    d.data.set([128 + a * 26, 128 + b * 26, 255, 255], (y * w + x) * 4);
-  }
-  g.putImageData(d, 0, 0);
-});
-ripple.colorSpace = THREE.NoColorSpace;
-const sky = canvasTexture(2048, 1024, (g, w, h) => {
-  const a = g.createLinearGradient(0, 0, 0, h / 2);
-  a.addColorStop(0, '#2f6fb8'); a.addColorStop(.6, '#7db2dc'); a.addColorStop(.92, '#cfe0e6'); a.addColorStop(1, '#dfe3dc');
-  g.fillStyle = a; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#d5dcd8'; g.fillRect(0, h / 2, w, h / 2);
-  const puff = (x, y, r, c) => { const p = g.createRadialGradient(x, y, 0, x, y, r); p.addColorStop(0, c + 'ee'); p.addColorStop(.55, c + '99'); p.addColorStop(1, c + '00'); g.fillStyle = p; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
-  for (let i = 0; i < 26; i++) {                              // heaped clouds, smaller towards the horizon
-    const y = h * (.2 + rnd() * .25), k = (h * .53 - y) / (h * .33), x = 160 * k + rnd() * (w - 320 * k), n = 14;
-    for (const [dy, c] of [[7, '#b9c4cf'], [0, '#ffffff']]) for (let j = 0; j < n; j++) { const t = j / (n - 1) * 2 - 1; puff(x + t * 110 * k, y + dy * k - (1 - t * t) * (12 + rnd() * 34) * k, (16 + (1 - t * t) * 24) * k, c); }
-  }
-}, false);
-sky.mapping = THREE.EquirectangularReflectionMapping;
 
 // ---------- geometry helpers ----------
 class Mesher {
@@ -117,7 +48,6 @@ class Mesher {
 }
 const convex = p => edges(p).every(([ax, ay, bx, by], i) => { const [cx, cy] = p[(i + 2) % 4]; return (bx - ax) * (cy - by) - (by - ay) * (cx - bx) >= 0; });
 const rgb = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const WHITE = [1, 1, 1];
 
 // join simple shapes into one coloured geometry: [geometry, colour, x, up, z, scale?, rotation?]
 function join(parts) {
@@ -146,9 +76,10 @@ function tube(a, b, r) {                                      // a rod between t
 const scene = new THREE.Scene();
 const far = [];                                               // [object, x, y, reach], hidden when out of range
 const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
-const layer = (map, order) => new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order * 4 });
+const layer = (name, metres, order, look) => photo(name, metres, { flat: true, roughness: .95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order * 4, ...look });
+let stone;                                                    // smooth carved stone, made once the photos are in
 
-function scatter(geometry, items, size, reach, material = paint) {   // items: [x, y, up, turn, scale, colour?]
+function scatter(geometry, items, size, reach, material = paint, from = 0) {   // items: [x, y, up, turn, scale, colour?]
   const cells = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   for (const it of items) { const k = Math.floor(it[0] / size) + ',' + Math.floor(it[1] / size); cells.has(k) ? cells.get(k).push(it) : cells.set(k, [it]); }
   for (const list of cells.values()) {
@@ -157,8 +88,8 @@ function scatter(geometry, items, size, reach, material = paint) {   // items: [
       mesh.setMatrixAt(i, m.compose(V(x, h, y), q.setFromAxisAngle(up, turn), new THREE.Vector3().setScalar(s)));
       if (hex) mesh.setColorAt(i, col.set(hex));
     });
-    mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere();
-    scene.add(mesh); far.push([mesh, ...middle(list), reach + size]);
+    mesh.castShadow = from <= 0; mesh.receiveShadow = true; mesh.computeBoundingSphere();
+    scene.add(mesh); far.push([mesh, ...middle(list), reach + size * (from ? 0 : 1), from]);
   }
 }
 
@@ -170,15 +101,17 @@ async function build(city) {
   const ponds = city.water.map(w => ccw(pairs(w)));
   const E = 6000, rim = [[-E, -E], [E, -E], [E, E], [-E, E]].map(a => new THREE.Vector2(...a));
   const holes = ponds.map(p => [...p].reverse().map(a => new THREE.Vector2(...a)));
-  const land = new Mesher(), all = [...rim, ...holes.flat()];
-  for (const v of all) { land.p.push(v.x, 0, -v.y); land.n.push(0, 1, 0); land.c.push(1, 1, 1); land.u.push(v.x / 14, v.y / 14); }
-  for (const t of THREE.ShapeUtils.triangulateShape(rim, holes)) land.i.push(...t);
-  const ground = land.mesh(new THREE.MeshStandardMaterial({ map: dust, vertexColors: true, roughness: 1 }));
+  const sheet = (outer, inner, h, col) => {
+    const m = new Mesher(); for (const v of [...outer, ...inner.flat()]) { m.p.push(v.x, h, -v.y); m.n.push(0, 1, 0); m.c.push(...col); m.u.push(0, 0); }
+    for (const t of THREE.ShapeUtils.triangulateShape(outer, inner)) m.i.push(...t); return m;
+  };
+  const ground = sheet(rim, holes, 0, rgb('#b3a37f')).mesh(photo('earth', 3.4, { flat: true, roughness: 1 }));
   ground.receiveShadow = true; ground.renderOrder = -10; scene.add(ground);
 
-  const lay = (mesher, map, order) => { const m = mesher.mesh(layer(map, order)); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
-  const lawn = new Mesher(); for (const g of city.green) lawn.flat(ccw(pairs(g)), .01, WHITE, 1 / 9);
-  lay(lawn, grass, 1);
+  const lay = (mesher, order, name, metres, look) => { const m = mesher.mesh(layer(name, metres, order, look)); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
+  const lawn = new Mesher(); for (const g of city.green) lawn.flat(ccw(pairs(g)), .012, rgb('#7f8f4c'));
+  lay(lawn, 2, 'grass', 2.2);
+  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#b98f74')), 1, 'paving', 2.4);   // the stone walk around Brahma Sarovar
 
   // streets: a dusty shoulder, then the carriageway, then paint
   const shoulder = new Mesher(), tarmac = new Mesher(), lines = new Mesher();
@@ -195,23 +128,23 @@ async function build(city) {
   for (const r of city.roads) {
     const w = r[0] / 10, pts = pairs(r, 1).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .05);
     if (pts.length < 2) continue;
-    ribbon(shoulder, pts, w + 2.2, .015, [.92, .84, .7]);
-    ribbon(tarmac, pts, w, .03, w >= 7 ? [.8, .8, .82] : [1.15, 1.1, 1.02]);
+    ribbon(shoulder, pts, w + 2.2, .015, rgb('#a8977a'));
+    ribbon(tarmac, pts, w, .03, rgb(w >= 7 ? '#66676a' : '#77736d'));
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l;
       roads.add(ax, ay, bx, by, w);
-      if (w >= 7) for (let d = 1.5; d + 3 < l; d += 8) ribbon(lines, [[ax + dx * d, ay + dy * d], [ax + dx * (d + 3), ay + dy * (d + 3)]], .14, .04, [2.2, 2.2, 2.1]);
+      if (w >= 7) for (let d = 1.5; d + 3 < l; d += 8) ribbon(lines, [[ax + dx * d, ay + dy * d], [ax + dx * (d + 3), ay + dy * (d + 3)]], .14, .04, rgb('#d9d6c8'));
     }
   }
   const rails = new Mesher();
-  for (const r of city.rails) { const p = pairs(r); ribbon(shoulder, p, 4.6, .02, [.62, .56, .52]); ribbon(rails, p, 1.75, .05, [.5, .42, .4]); ribbon(rails, p, 1.55, .055, [1, .92, .86]); }
-  lay(shoulder, dust, 2); lay(rails, tar, 3); lay(tarmac, tar, 4); lay(lines, tar, 5);
+  for (const r of city.rails) { const p = pairs(r); ribbon(shoulder, p, 4.6, .02, rgb('#7d726a')); ribbon(rails, p, 1.75, .05, rgb('#4a3f3a')); ribbon(rails, p, 1.55, .055, rgb('#8a7d74')); }
+  lay(shoulder, 3, 'earth', 2.6); lay(rails, 4, 'earth', 1.2); lay(tarmac, 5, 'road', 3.2, { roughness: .82, patchy: .15, strength: .8 }); lay(lines, 6, 'road', 3.2);
   progress(.4); await pause();
 
   // sarovars: stone steps going down into still water
-  const steps = new Mesher(), wet = new Mesher(), chhatris = [];
+  const steps = new Mesher(), chhatris = [];
   for (const p of ponds) {
-    wet.flat(p, WATER, WHITE, 1 / 19); block(p);
+    block(p);
     const big = Math.abs(area(p)) > 60000;
     const mitre = p.map(([x, y], i) => {                        // where each corner moves for one metre of inset
       const [ax, ay] = p.at(i - 1), [bx, by] = p[(i + 1) % p.length], l = Math.hypot(x - ax, y - ay) || 1, m = Math.hypot(bx - x, by - y) || 1;
@@ -222,22 +155,21 @@ async function build(city) {
       const l = Math.hypot(bx - ax, by - ay); if (l < .1) continue;
       const nx = -(by - ay) / l, ny = (bx - ax) / l, [px, py] = mitre[i], [qx, qy] = mitre[(i + 1) % p.length];
       for (let k = 0; k < 5; k++) {
-        const o = k * .5, z = -k * .2, c = rgb(k % 2 ? '#c98a6a' : '#d9a184'), A = [ax + px * o, ay + py * o], B = [bx + qx * o, by + qy * o];
+        const o = k * .5, z = -k * .2, c = rgb(k % 2 ? '#b98468' : '#cfa388'), A = [ax + px * o, ay + py * o], B = [bx + qx * o, by + qy * o];
         steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0], z, -B[1]], [A[0], z, -A[1]], [nx, 0, -ny], [0, 0, 1, 0, 1, 1, 0, 1], c);
         steps.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0] + qx * .5, z - .2, -(B[1] + qy * .5)], [A[0] + px * .5, z - .2, -(A[1] + py * .5)], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], c);
       }
       if (big && l > 19 && l < 32) chhatris.push([(ax + bx) / 2 - nx * 3.6, (ay + by) / 2 - ny * 3.6, 0, Math.atan2(ny, nx), 1]);
     }
   }
-  const stairs = steps.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide })); stairs.receiveShadow = true; scene.add(stairs);
-  const water = wet.mesh(new THREE.MeshStandardMaterial({ color: '#3f6a66', roughness: .12, metalness: .35, normalMap: ripple, normalScale: new THREE.Vector2(.22, .22) })); scene.add(water);
+  const stairs = steps.mesh(photo('paving', 1.9, { side: THREE.DoubleSide })); stairs.receiveShadow = true; scene.add(stairs);
+  const water = waterSurface(ponds, WATER); scene.add(water.root);
 
   // buildings, in blocks so that distant ones can be skipped
-  const carvedMat = new THREE.MeshStandardMaterial({ map: carved, vertexColors: true, roughness: .85 }), upperMat = new THREE.MeshStandardMaterial({ map: upper, vertexColors: true, roughness: .9 }), streetMat = new THREE.MeshStandardMaterial({ map: street, vertexColors: true, roughness: .9 });
-  const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const { upper: upperMat, street: streetMat, carved: carvedMat } = wallMaterials(), roofMat = photo('plaster', 3);
   const cells = new Map(), tanks = [], towers = [], domes = [], S = 220;
   const tints = ['#f0dcb4', '#f5efe2', '#e8b98c', '#dcc3a0', '#cfe0d8', '#f0c9b4', '#e6d27e', '#c98f70', '#d8d4ca', '#b9cfe0', '#efe3c6'].map(rgb);
-  const brick = rgb('#c07a58'), stone = rgb('#d6a582'), marble = rgb('#fbf7ef'), slab = rgb('#a79f92');
+  const brick = rgb('#c07a58'), sand = rgb('#d6a582'), marble = rgb('#fbf7ef'), slab = rgb('#a79f92');
   for (const [n, b] of city.buildings.entries()) {
     if (n % 4000 === 0) { progress(.4 + .45 * n / city.buildings.length); await pause(); }
     const [kind, floors] = b, p = ccw(pairs(b, 2)), [mx, my] = middle(p), size = Math.sqrt(area(p));
@@ -245,7 +177,7 @@ async function build(city) {
     const key = Math.floor(mx / S) + ',' + Math.floor(my / S);
     if (!cells.has(key)) cells.set(key, { holy: new Mesher(), up: new Mesher(), low: new Mesher(), roof: new Mesher(), x: mx, y: my });
     const cell = cells.get(key), h = kind === TOMB ? 4 : kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE || kind === TOMB || kind === GURDWARA;
-    const tint = kind === GURDWARA ? marble : plain ? stone : kind === BIG ? (rnd() < .5 ? brick : tints[1]) : pick(tints), shift = Math.floor(rnd() * 4) / 4;
+    const tint = kind === GURDWARA ? marble : plain ? sand : kind === BIG ? (rnd() < .5 ? brick : tints[1]) : pick(tints), shift = Math.floor(rnd() * 4) / 4;
     for (const [ax, ay, bx, by] of edges(p)) {
       const l = Math.hypot(bx - ax, by - ay); if (l < .05) continue;
       if (plain) { const n = Math.max(1, Math.round(l / 3.4)), t = kind === GURDWARA ? floors : 1; cell.holy.wall(ax, ay, bx, by, 0, h + .3, tint, [0, 0, n, 0, n, t, 0, t]); continue; }
@@ -261,27 +193,27 @@ async function build(city) {
     if (kind === TOMB) tomb(mx, my, h);
   }
   for (const c of cells.values()) for (const [m, mat] of [[c.holy, carvedMat], [c.up, upperMat], [c.low, streetMat], [c.roof, roofMat]]) if (m.i.length) {
-    const mesh = m.mesh(mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, c.x, c.y, FAR + S]);
+    const mesh = m.mesh(mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, c.x, c.y, FAR + S, 0]);
   }
   progress(.88); await pause();
 
   // things that repeat
   const curve = [[3.2, 0], [3.2, 1], [3, 3], [2.6, 5.2], [2, 7.2], [1.3, 8.8], [.8, 9.6]];
   scatter(join([[lathe(curve, 16).toNonIndexed(), '#e3b48f'], ...[...Array(8).keys()].flatMap(i => { const a = i * Math.PI / 4, k = i % 2 ? .3 : .44, x = Math.sin(a) * 2.9, z = Math.cos(a) * 2.9; return [[lathe(curve, 10), '#d59a72', x, 0, z, [k, k * 1.25, k]], [ball(.25), '#e8b23c', x, k * 12.2, z]]; }),
-    [ball(1.15), '#c98960', 0, 9.9, 0, [1, .4, 1]], [ball(.4), '#e8b23c', 0, 10.6], [rod(.05, 3.4), '#6b5030', 0, 12], [box(1.5, .8, .04), '#f07818', .8, 13.1]]), towers, 1000, 2500);
+    [ball(1.15), '#c98960', 0, 9.9, 0, [1, .4, 1]], [ball(.4), '#e8b23c', 0, 10.6], [rod(.05, 3.4), '#6b5030', 0, 12], [box(1.5, .8, .04), '#f07818', .8, 13.1]]), towers, 1000, 2500, stone);
   scatter(join([[rod(2.4, 1.4, 16), '#fbf7ef', 0, .7], [lathe([[2.3, 1.4], [2.8, 2.4], [2.7, 3.4], [1.9, 4.6], [.7, 5.5], [.15, 6.2], [0, 7]], 24), '#e9b63f']]), domes, 1000, 2500);
   scatter(join([[rod(.55, 1.1, 10), '#1c1c1e', 0, 1.25], [rod(.3, .15, 10), '#1c1c1e', 0, 1.85], [box(1.2, .7, 1.2), '#a79f92', 0, .35]]), tanks, 300, 260);
-  const leaf = new THREE.IcosahedronGeometry(1, 1);
-  const neem = join([[rod(.2, 3, 6, .13), '#6b5138', 0, 1.5], [leaf, '#58752f', 0, 4.3, 0, [2.1, 1.6, 2]], [leaf, '#6a8a38', 1.1, 3.7, .6, [1.3, 1, 1.3]], [leaf, '#4d6a2a', -1, 3.9, -.7, [1.4, 1.1, 1.4]]]);
-  const tall = join([[rod(.18, 7, 6, .08), '#b8ab98', 0, 3.5], [leaf, '#6b8450', 0, 7, 0, [1.1, 2.4, 1.1]], [leaf, '#5d7746', .5, 5.4, .3, [.9, 1.2, .9]]]);
-  const kinds = [[], []];
-  for (const [x, y] of pairs(city.trees)) kinds[rnd() < .75 ? 0 : 1].push([x, y, 0, rnd() * 6, .8 + rnd() * .7]);
-  scatter(neem, kinds[0], 260, 600); scatter(tall, kinds[1], 260, 700);
+  const species = trees(), stands = species.map(() => []);
+  for (const [x, y] of pairs(city.trees)) { const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
+  species.forEach(({ leaf, bark, forms: [near, away] }, i) => {
+    scatter(near.wood, stands[i], 60, NEAR, bark, -1); scatter(near.leaf, stands[i], 60, NEAR, leaf, -1);
+    scatter(away.wood, stands[i], 60, 400, bark, NEAR); scatter(away.leaf, stands[i], 60, 400, leaf, NEAR);
+  });
   scatter(join([[rod(.08, 7, 6, .05), '#6d7276', 0, 3.5], [box(1.8, .06, .06), '#6d7276', .85, 7], [box(.6, .1, .22), '#fff3d0', 1.7, 6.95]]), city.lamps.map(([x, y, a]) => [x / 10, y / 10, 0, (a - 90) * Math.PI / 180, 1]), 300, 450);
 
   // Brahma Sarovar: pavilions on the ghats and the colonnade around the tank
   scatter(join([[box(5, .3, 5), '#c98a6a', 0, .15], ...[[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => [rod(.22, 3.2, 8, .18), '#d39270', x, 1.9, z]),
-    [box(5.4, .3, 5.4), '#c07a58', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#d99a78', 0, 3.7]]), chhatris, 1500, 1500);
+    [box(5.4, .3, 5.4), '#c07a58', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#d99a78', 0, 3.7]]), chhatris, 1500, 1500, stone);
   for (const [x, y] of chhatris) for (const [a, b] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) walls.add(x + a, y + b, x + a + .05, y + b);
   const bays = [];
   for (const [ax, ay, bx, by] of edges(SARVAR)) {
@@ -294,10 +226,13 @@ async function build(city) {
     }
   }
   const arch = new THREE.TorusGeometry(1.55, .16, 5, 10, Math.PI);
-  scatter(join([[rod(.2, 3), '#cf8d6a', -2, 1.5, -1.2], [rod(.2, 3), '#cf8d6a', -2, 1.5, 1.2], [arch, '#c07a58', 0, 2.1, -1.2, [1.15, .6, 1]], [arch, '#c07a58', 0, 2.1, 1.2, [1.15, .6, 1]], [box(4.02, .5, 3), '#d9a184', 0, 3.3], [box(4.02, .12, 3.6), '#b56f4e', 0, 3.6]]), bays, 400, 900);
+  scatter(join([[rod(.2, 3), '#cf8d6a', -2, 1.5, -1.2], [rod(.2, 3), '#cf8d6a', -2, 1.5, 1.2], [arch, '#c07a58', 0, 2.1, -1.2, [1.15, .6, 1]], [arch, '#c07a58', 0, 2.1, 1.2, [1.15, .6, 1]], [box(4.02, .5, 3), '#d9a184', 0, 3.3], [box(4.02, .12, 3.6), '#b56f4e', 0, 3.6]]), bays, 400, 900, stone);
   rath(block);
   progress(.95); await pause();
-  return { walls, roads, water };
+  const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
+  const isLawn = (x, y) => lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
+  const turf = grass(isLawn); scene.add(turf.mesh);
+  return { walls, roads, water, turf, shores: ponds.flatMap(edges) };
 }
 
 function place(geometry, x, y, h = 0, turn = 0, material = paint) {
@@ -307,7 +242,7 @@ function tomb(x, y, h) {                                      // Sheikh Chilli: 
   const niche = i => { const a = i * Math.PI / 4 + Math.PI / 8; return [box(3.4, 5, .3), '#8a5f48', Math.sin(a) * 8.35, 3, Math.cos(a) * 8.35, [1, 1, 1], [0, a, 0]]; };
   const kiosk = i => { const a = i * Math.PI / 4; return [lathe([[.8, 0], [.8, 1.4], [.95, 1.9], [.6, 2.6], [0, 3.1]], 8), '#efe6d6', Math.sin(a) * 8.2, 8, Math.cos(a) * 8.2]; };
   place(join([[rod(9, 8, 8), '#dcb08c', 0, 4], [rod(9.4, .5, 8), '#f3ebdc', 0, 8], [rod(5, 3, 16), '#efe6d6', 0, 9.5], [lathe([[5, 11], [5.7, 12.4], [5.5, 14.4], [4, 16.6], [1.6, 18.2], [.3, 19], [0, 20.6]], 32), '#fbf7ef'],
-    ...[...Array(8).keys()].flatMap(i => [niche(i), kiosk(i)])]), x, y, h);
+    ...[...Array(8).keys()].flatMap(i => [niche(i), kiosk(i)])]), x, y, h, 0, stone);
 }
 function rath(block) {                                        // Krishna driving Arjuna's chariot, in bronze on a stone plinth; faces -z in its own frame
   const B = '#7d5a34', D = '#644626', G = '#a57a3e', parts = [[box(9, 2.4, 22), '#b9805f', 0, 1.2], [box(9.8, .4, 22.8), '#d9a184', 0, 2.4]];
@@ -384,20 +319,21 @@ const bell = () => { for (const d of [0, .16]) { tone('sine', 2100, 2090, .14, .
 
 // ---------- run ----------
 async function main() {
-  const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const camera = new THREE.PerspectiveCamera(62, 1, .08, 3500);
-  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
-  addEventListener('resize', fit); fit();
-  scene.background = sky; scene.environment = sky; scene.environmentIntensity = .55; scene.fog = new THREE.Fog('#d5dcd8', 160, FAR);
-  const sun = new THREE.DirectionalLight('#fff0d6', 3.3), toSun = new THREE.Vector3(-.6, .75, .45).normalize();
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06;
+  let sharp = 1, slow = 0, quick = 0;                          // image resolution, lowered when the computer cannot keep up
+  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); };
+  let film; addEventListener('resize', fit); fit();
+  const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = photo('plaster', 1.3, { bump: 1.2 }); progress(.12);
+  scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.75;
+  const sun = new THREE.DirectionalLight('#ffeed6', 4), toSun = light.sun;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
   const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
   const city = await res.json(); progress(.2);
-  const { walls, roads, water } = await build(city), rider = makeRider(); scene.add(rider.root);
+  const { walls, roads, water, turf, shores } = await build(city), rider = makeRider(); scene.add(rider.root);
 
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
@@ -465,7 +401,7 @@ async function main() {
     const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
     const wantEye = third ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .6 + c * Math.sin(b.lean) * 1.5, 1.55 + up, b.y - c * .6 - s * Math.sin(b.lean) * 1.5);
     const wantLook = third ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .7 + up, b.y + c * 10);
-    const k = snap || !third ? 1 : 1 - Math.exp(-dt * 7); snap = false;
+    const k = snap || !third ? 1 : 1 - Math.exp(-dt * 7); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);
     camera.position.copy(eye);
     if (flight < 1) {
@@ -473,18 +409,22 @@ async function main() {
       const f = flight * flight * (3 - 2 * flight);
       camera.position.lerpVectors(high, eye, f); camera.position.y = eye.y + (high.y - eye.y) * (1 - f) ** 1.6; look.lerpVectors(centre, wantLook, f);
     }
-    scene.fog.near = 160 + (1 - flight) * 1200; scene.fog.far = FAR + (1 - flight) * 3200;
     camera.lookAt(look); if (!calm) camera.rotateZ(-b.lean * (third ? .15 : .5));
-    const cell = 75 / 1024, tx = Math.round(b.x / cell) * cell, ty = Math.round(b.y / cell) * cell;
+    const cell = 150 / sun.shadow.mapSize.x, tx = Math.round(b.x / cell) * cell, ty = Math.round(b.y / cell) * cell;
     sun.target.position.copy(V(tx + s * 30, 0, ty + c * 30)); sun.position.copy(sun.target.position).addScaledVector(toSun, 200);
-    ripple.offset.set(now * .00002, now * .000013);
+    turf.follow(b.x, b.y);
+    if (dt > .001 && dt < .1 && flight === 1) {                 // longer gaps mean a hidden tab, not a slow computer
+      slow = dt > .023 ? slow + 1 : Math.max(0, slow - 2); quick = dt < .0175 ? quick + 1 : 0;
+      if (slow > 45 && sharp > .55) { sharp -= .15; slow = quick = 0; fit(); } else if (quick > 900 && sharp < 1) { sharp = Math.min(1, sharp + .15); quick = 0; fit(); }
+    }
     if (tick++ % 15 === 0) {
-      for (const [m, x, y, r] of far) m.visible = Math.hypot(x - camera.position.x, y + camera.position.z) < r * (flight < .97 ? 4 : 1);
+      for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)); }
+      water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
       $('kmh').textContent = Math.round(b.speed * 3.6);
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    renderer.render(scene, camera);
+    film.render(now / 1000, FAR * (1 + (1 - flight) * 5));
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
