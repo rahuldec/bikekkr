@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Lines, newBike, step } from './bike.js';
 import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline } from './look.js';
+import { streetLife, sculpt, shape } from './street.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -228,6 +229,8 @@ async function build(city) {
   const arch = new THREE.TorusGeometry(1.55, .16, 5, 10, Math.PI);
   scatter(join([[rod(.2, 3), '#cf8d6a', -2, 1.5, -1.2], [rod(.2, 3), '#cf8d6a', -2, 1.5, 1.2], [arch, '#c07a58', 0, 2.1, -1.2, [1.15, .6, 1]], [arch, '#c07a58', 0, 2.1, 1.2, [1.15, .6, 1]], [box(4.02, .5, 3), '#d9a184', 0, 3.3], [box(4.02, .12, 3.6), '#b56f4e', 0, 3.6]]), bays, 400, 900, stone);
   rath(block);
+  await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
+  streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
   progress(.95); await pause();
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   const isLawn = (x, y) => lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
@@ -266,42 +269,70 @@ function rath(block) {                                        // Krishna driving
   block([[-4.9, -11.4], [4.9, -11.4], [4.9, 11.4], [-4.9, 11.4]].map(([a, b]) => [RATH[0] + a * c - b * s, RATH[1] + a * s + b * c]));
 }
 
-// ---------- bicycle and rider, facing -z ----------
+// ---------- Hero Honda Splendor and rider, facing -z ----------
 function makeRider() {
-  const P = (x, y, z) => new THREE.Vector3(x, y, z), root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group();
-  root.add(body); body.add(bars, rider);
-  const add = (to, geo) => { const m = new THREE.Mesh(geo, paint); m.castShadow = true; to.add(m); return m; };
-  const wheelGeo = join([[new THREE.TorusGeometry(.33, .022, 8, 32), '#1b1b1c', 0, 0, 0, [1, 1, 1], [0, Math.PI / 2, 0]], [rod(.03, .1), '#999', 0, 0, 0, [1, 1, 1], [0, 0, Math.PI / 2]], ...[...Array(8).keys()].map(i => [rod(.003, .64, 4), '#c8c8c8', 0, 0, 0, [1, 1, 1], [i * Math.PI / 8, 0, 0]])]);
-  const F = '#1d5c44', seat = P(0, .86, .28), hub = P(0, .3, .1), neck = P(0, .88, -.36), axle = P(0, .34, .52);
-  add(body, join([tube(seat, hub, .02)(F), tube(P(0, .82, .27), neck, .02)(F), tube(hub, P(0, .76, -.4), .022)(F), tube(hub, axle, .014)(F), tube(P(0, .8, .26), axle, .012)(F), [box(.15, .06, .27), '#3a2418', 0, .92, .3], [box(.16, .02, .36), '#777', 0, .74, .56]]));
-  const back = add(body, wheelGeo); back.position.copy(axle);
-  bars.position.set(0, .88, -.38);
-  add(bars, join([tube(P(0, .12, .03), P(0, -.2, -.05), .02)(F), tube(P(-.05, -.18, -.05), P(-.05, -.54, -.15), .012)('#bbb'), tube(P(.05, -.18, -.05), P(.05, -.54, -.15), .012)('#bbb'), tube(P(-.28, .16, .1), P(0, .13, 0), .012)('#ccc'), tube(P(.28, .16, .1), P(0, .13, 0), .012)('#ccc'),
-    [rod(.018, .12), '#222', -.29, .16, .15, [1, 1, 1], [Math.PI / 2, 0, 0]], [rod(.018, .12), '#222', .29, .16, .15, [1, 1, 1], [Math.PI / 2, 0, 0]], [ball(.03), '#d8b24a', .12, .17, .03], [box(.34, .2, .24), '#8a6a42', 0, .02, -.22]]));
-  const front = add(bars, wheelGeo); front.position.set(0, -.54, -.15);
-  const crank = new THREE.Group(); crank.position.copy(hub); body.add(crank);
-  add(crank, join([[rod(.09, .01, 20), '#888', .05, 0, 0, [1, 1, 1], [0, 0, Math.PI / 2]], [box(.02, .17, .025), '#999', .09, .085], [box(.02, .17, .025), '#999', -.09, -.085], [box(.09, .02, .07), '#222', .14, .17], [box(.09, .02, .07), '#222', -.14, -.17]]));
-  add(rider, join([tube(P(0, .98, .26), P(0, 1.44, .02), .15)('#f08a24'), [ball(.17), '#f08a24', 0, 1.42, .03, [1.15, .7, .8]], [ball(.16), '#3b4658', 0, .98, .27, [1.1, .7, 1]], [rod(.05, .12), '#9a6a48', 0, 1.55, -.01], [ball(.11), '#9a6a48', 0, 1.67, -.03, [.9, 1.1, 1]], [ball(.118), '#1f1712', 0, 1.7, -.01, [.95, 1, 1]]]));
-  const limb = (r, hex) => add(rider, join([[rod(r, 1, 8, r * 1.15), hex, 0, .5]]));     // one metre long, stretched between joints
-  const legs = [-1, 1].map(s => ({ s, thigh: limb(.07, '#3b4658'), shin: limb(.05, '#3b4658'), foot: add(rider, join([[box(.08, .06, .22), '#2a2a2a', 0, 0, -.04]])) }));
-  const arms = [-1, 1].map(s => ({ s, top: limb(.045, '#f08a24'), low: limb(.035, '#9a6a48') }));
+  const P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2], sides = f => [-1, 1].flatMap(f);
+  const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body); body.add(bars, rider);
+  const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
+  const add = (to, geo, mat = gloss) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m; };
+  const arc = (z, y, r, from, to) => { const p = [], n = 14; for (const [R, up] of [[r, 1], [r + .012, 0]]) for (let i = 0; i <= n; i++) { const a = (from + (to - from) * (up ? i : n - i) / n) * Math.PI / 180; p.push([z + R * Math.cos(a), y + R * Math.sin(a)]); } return p; };
+  const badge = (to, w, h, x, y, z, turn, draw) => {           // lettering and stripes on a flat panel
+    const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, 512, c.height);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .3 })); m.position.set(x, y, z); m.rotation.y = turn; to.add(m);
+  };
+  const INK = '#121215', RED = '#c3202b', CHROME = '#dfe2e4', ALLOY = '#a3a7a9';
+  const tyre = join([[new THREE.TorusGeometry(.262, .038, 10, 40), '#17171a', 0, 0, 0, one, [0, Math.PI / 2, 0]]]);
+  const rim = join([[new THREE.TorusGeometry(.226, .013, 8, 40), CHROME, 0, 0, 0, [1, 1, 2], [0, Math.PI / 2, 0]], [rod(.055, .11, 18), ALLOY, 0, 0, 0, one, AX], ...[...Array(18).keys()].map(i => [rod(.0022, .45, 4), CHROME, (i % 2 - .5) * .03, 0, 0, one, [i * Math.PI / 18, 0, 0]])]);
+  const wheel = (to, x, y, z) => { const w = new THREE.Group(); add(w, tyre, cloth); add(w, rim, metal); w.position.set(x, y, z); to.add(w); return w; };
+
+  add(body, join([
+    [shape([[-.31, .76], [-.3, .87], [-.18, .93], [-.02, .9], [.04, .82], [.0, .76]], .28, .05), INK], [shape([[.06, .54], [.07, .73], [.4, .75], [.35, .59], [.2, .51]], .26, .02), INK],
+    [shape([[.42, .72], [.44, .79], [.76, .83], [.87, .81], [.85, .75], [.62, .71]], .2, .02), INK], [shape(arc(.6, .3, .335, 8, 125), .14, .008), INK],
+    [box(.15, .07, .03), RED, 0, .79, .9], [box(.17, .1, .012), '#f2f2ec', 0, .6, .955], [box(.1, .14, .012), INK, 0, .68, .94],
+    tube(P(0, .8, -.36), P(0, .3, -.18), .02)(INK), tube(P(0, .78, -.34), P(0, .72, .5), .02)(INK), ...sides(s => [tube(P(s * .08, .72, .1), P(s * .08, .3, .12), .014)(INK), tube(P(s * .08, .31, .12), P(s * .08, .3, .62), .018)(INK), tube(P(s * .09, .5, .2), P(s * .1, .74, .72), .012)(INK), [ball(.026), '#e88a1c', s * .17, .74, .84], tube(P(s * .09, .74, .84), P(s * .17, .74, .84), .008)(INK), [rod(.02, .1), '#222', s * .2, .27, .02, one, AX]]),
+    [box(.03, .07, .46), INK, -.1, .3, .38], [rod(.012, .1), '#222', .19, .4, .12, one, AX]]));
+  add(body, join([[shape([[.03, .82], [.06, .845], [.3, .825], [.5, .85], [.74, .875], [.75, .84], [.42, .795], [.08, .795]], .27, .03), '#1c1b1c']]), cloth);
+  add(body, join([
+    [box(.17, .18, .26), ALLOY, 0, .35, .0], ...sides(s => [[rod(.1, .04, 24), ALLOY, s * .105, .34, .05, one, AX], [rod(.075, .035, 24), ALLOY, s * .11, .35, -.09, one, AX]]), ...[...Array(7).keys()].map(i => [box(.16, .16, .008), '#85898b', 0, .39 + i * .004, -.15 - i * .024]), [box(.12, .13, .06), ALLOY, 0, .42, -.33],
+    tube(P(.05, .37, -.3), P(.1, .21, -.24), .017)(CHROME), tube(P(.1, .21, -.24), P(.15, .2, .06), .017)(CHROME), tube(P(.15, .2, .06), P(.17, .28, .84), .038)(CHROME),
+    ...sides(s => [tube(P(s * .03, .64, -.33), P(s * .27, .58, -.35), .011)(CHROME), tube(P(s * .27, .58, -.35), P(s * .27, .36, -.33), .011)(CHROME), tube(P(s * .27, .36, -.33), P(s * .04, .29, -.2), .011)(CHROME), tube(P(s * .12, .31, .6), P(s * .12, .68, .47), .024)(CHROME), tube(P(s * .13, .8, .52), P(s * .13, .9, .82), .009)(CHROME)]),
+    tube(P(-.13, .9, .82), P(.13, .9, .82), .009)(CHROME), tube(P(.21, .42, .12), P(.22, .54, .02), .009)(CHROME), tube(P(-.17, .66, .44), P(-.17, .66, .8), .007)(CHROME), tube(P(-.17, .4, .44), P(-.17, .4, .8), .007)(CHROME), ...[.44, .53, .62, .71, .8].map(z => tube(P(-.17, .66, z), P(-.17, .4, z), .005)(CHROME))]), metal);
+  const back = wheel(body, 0, .3, .6);
+  for (const s of [-1, 1]) {
+    badge(body, .27, .1, s * .1415, .835, -.14, s * Math.PI / 2, (g, w, h) => { [[RED, .72], ['#e8b23a', .82], ['#6d3fa0', .9]].forEach(([c, y]) => { g.fillStyle = c; g.fillRect(0, h * y, w, h * .07); }); g.fillStyle = '#f4f4f4'; g.font = 'italic 800 62px Mukta, sans-serif'; g.fillText('HERO HONDA', w / 2, h * .4); });
+    badge(body, .23, .1, s * .1315, .655, .21, s * Math.PI / 2, (g, w, h) => { g.fillStyle = RED; g.fillRect(0, h * .8, w, h * .08); g.fillStyle = '#f4f4f4'; g.font = 'italic 800 92px Mukta, sans-serif'; g.fillText('Splendor', w / 2, h * .45); });
+  }
+  const plate = (g, w, h) => { g.fillStyle = '#f2f2ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = `700 ${h * .42}px Mukta, sans-serif`; g.fillText('HR 07', w / 2, h * .29); g.fillText('KKR', w / 2, h * .73); };   // Kurukshetra's code, but not a real number
+  badge(body, .16, .1, 0, .6, .9625, 0, plate);
+
+  bars.position.set(0, .88, -.42);                             // everything that turns with the handlebar
+  add(bars, join([
+    [shape([[-.27, -.05], [-.29, .07], [-.2, .17], [-.1, .19], [-.05, .02], [-.14, -.07]], .22, .03), INK], [box(.2, .1, .015), '#26333a', 0, .2, -.17, one, [-.75, 0, 0]], [box(.18, .04, .09), '#19191b', 0, .2, -.06, one, [.5, 0, 0]],
+    [shape(arc(-.24, -.58, .32, 20, 150), .11, .006), INK], ...sides(s => [[rod(.018, .12), '#1a1a1a', s * .32, .18, .1, one, [0, s * -.5, Math.PI / 2]], [ball(.026), '#e88a1c', s * .19, .0, -.16], tube(P(s * .1, 0, -.14), P(s * .19, 0, -.16), .008)(INK), tube(P(s * .24, .2, .05), P(s * .31, .37, .0), .006)(INK), [ball(.062), INK, s * .33, .4, .0, [1.1, .75, .25]], tube(P(s * .075, -.1, -.07), P(s * .075, -.4, -.18), .024)(INK)])]));
+  add(bars, join([tube(P(0, .13, -.02), P(-.2, .2, .02), .012)(CHROME), tube(P(0, .13, -.02), P(.2, .2, .02), .012)(CHROME), ...sides(s => [tube(P(s * .2, .2, .02), P(s * .37, .17, .12), .012)(CHROME), tube(P(s * .075, .1, .0), P(s * .075, -.58, -.24), .015)(CHROME), tube(P(s * .24, .19, .0), P(s * .38, .17, .04), .005)(CHROME), [ball(.054), '#c6d2d8', s * .33, .4, .013, [1.1, .72, .12]]]), [box(.2, .13, .02), CHROME, 0, .015, -.312]]), metal);
+  add(bars, join([[box(.18, .11, .02), '#f5f8f6', 0, .015, -.318]]));
+  const front = wheel(bars, 0, -.58, -.24);
+
+  const SHIRT = '#f08a24', JEANS = '#33415a', SKIN = '#9a6a48';
+  add(rider, sculpt([[JEANS, 0, .93, .24, .145, 0, .98, .22, .14], [SHIRT, 0, 1.02, .22, .14, 0, 1.3, .06, .155], [SHIRT, -.13, 1.35, .04, .085, .13, 1.35, .04, .085], [SKIN, 0, 1.42, .02, .055, 0, 1.5, -.01, .055],
+    ...[-1, 1].flatMap(s => [[JEANS, s * .1, .91, .2, .1, s * .19, .72, -.2, .07], [JEANS, s * .19, .72, -.2, .067, s * .19, .36, .06, .05], ['#22201f', s * .19, .32, .08, .045, s * .2, .305, -.1, .04]])], .024, .05), cloth);
+  add(rider, join([[ball(.14), '#e9e9e6', 0, 1.6, -.03, [.93, 1.06, 1.08]], [ball(.13), '#15181c', 0, 1.6, -.055, [.94, .5, 1.06]], [box(.2, .015, .02), RED, 0, 1.7, .06]]));
+  const limb = (r, hex) => add(rider, join([[rod(r, 1, 10, r * 1.15), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
+  const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.036, SKIN), hand: add(rider, join([[ball(.045), SKIN, 0, 0, 0, [1.1, .9, 1]]]), cloth) }));
   const Y = P(0, 1, 0), d = P(0, 0, 0);
   const stretch = (m, a, b) => { d.subVectors(b, a); m.position.copy(a); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(Y, d.normalize()); };
-  const bend = (a, b, l1, l2, out) => {                       // where the knee or elbow goes, in the side plane
+  const bend = (a, b, l1, l2, out) => {                       // where the elbow goes, in the side plane
     const D = Math.min(a.distanceTo(b), l1 + l2 - .001), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), v = b.clone().sub(a).normalize();
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
   return { root, rider, pose(b) {
     root.position.copy(V(b.x, b.height, b.y)); root.rotation.y = -b.heading; body.rotation.z = -b.lean;
-    bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll; crank.rotation.x = -b.crank;
+    bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll;
     if (!rider.visible) return;
-    for (const l of legs) {
-      const a = b.crank + (l.s < 0 ? Math.PI : 0), hip = P(l.s * .09, .97, .26), ankle = P(l.s * .13, .3 + Math.cos(a) * .17 + .08, .1 - Math.sin(a) * .17 + .04), knee = bend(hip, ankle, .41, .41, 1);
-      stretch(l.thigh, hip, knee); stretch(l.shin, knee, ankle); l.foot.position.copy(ankle).y -= .04;
-    }
     for (const m of arms) {
-      const hand = P(m.s * .29, .16, .15).applyAxisAngle(Y, -b.steer).add(bars.position), sh = P(m.s * .19, 1.43, .02), elbow = bend(sh, hand, .3, .3, -1);
-      stretch(m.top, sh, elbow); stretch(m.low, elbow, hand);
+      const hand = P(m.s * .32, .19, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = P(m.s * .2, 1.35, .04), elbow = bend(sh, hand, .3, .3, -1);
+      stretch(m.top, sh, elbow); stretch(m.low, elbow, hand); m.hand.position.copy(hand);
     }
   } };
 }
@@ -315,7 +346,23 @@ function tone(type, from, to, loud, time, delay = 0) {
   g.gain.setValueAtTime(loud, t); g.gain.exponentialRampToValueAtTime(.0001, t + time);
   o.connect(g).connect(audio.destination); o.start(t); o.stop(t + time);
 }
-const bell = () => { for (const d of [0, .16]) { tone('sine', 2100, 2090, .14, .8, d); tone('sine', 5300, 5290, .04, .4, d); } };
+const horn = () => { for (const f of [415, 830, 1250]) for (let i = 0; i < 4; i++) tone('square', f, f * .995, .035, .16, i * .07); };
+// one exhaust thump per firing, looped; playing it faster raises the revs
+let engine, muted = false;
+function startEngine() {
+  audio ??= new AudioContext(); if (audio.state === 'suspended' && !document.hidden) audio.resume();
+  if (engine) return;
+  const rate = audio.sampleRate, beat = Math.round(rate / 14), buf = audio.createBuffer(1, beat * 8, rate), d = buf.getChannelData(0); let n = 0;
+  for (let i = 0; i < d.length; i++) { const t = i % beat / rate, k = Math.floor(i / beat); n += (Math.random() * 2 - 1 - n) * .25; d[i] = (Math.sin(t * 2 * Math.PI * 92) * .9 + Math.sin(t * 2 * Math.PI * 187) * .4 + n * .9) * Math.exp(-t * 48) * Math.min(1, t * 900) * (.85 + .15 * Math.sin(k * 2.4)); }
+  const src = audio.createBufferSource(), low = audio.createBiquadFilter(), gain = audio.createGain(); src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 900; gain.gain.value = 0;
+  src.connect(low).connect(gain).connect(audio.destination); src.start(); engine = { src, low, gain };
+}
+function rev(speed, throttle) {
+  if (!engine) return;
+  const gears = [0, 5, 10, 15.5, 40], g = gears.findIndex((v, i) => speed < gears[i + 1]), hz = Math.max(12 + throttle * 5, speed / [5, 10, 15.5, 22][g] * 46), t = audio.currentTime;
+  engine.src.playbackRate.setTargetAtTime(hz / 14, t, .09); engine.low.frequency.setTargetAtTime(700 + throttle * 1500, t, .1); engine.gain.gain.setTargetAtTime(muted ? 0 : .16 + throttle * .16, t, .08);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else if (engine) audio.resume(); });
 
 // ---------- run ----------
 async function main() {
@@ -375,16 +422,16 @@ async function main() {
   const reset = () => { for (const r of [40, 200, 3000]) { const n = roads.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by] = n.line; b = newBike(n.x, n.y, facing(ax, ay, bx, by)); snap = true; return; } } };
 
   const held = new Set(); let touch = null, flight = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city
-  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: bell, KeyH: () => document.body.classList.toggle('bare'), Space: () => { hop = true; } };
+  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: horn, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), Space: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if ($('map').open && e.code !== 'KeyM') return;
-    flight = 1; if (!e.repeat) taps[e.code]?.(); held.add(e.code);
+    flight = 1; startEngine(); if (!e.repeat) taps[e.code]?.(); held.add(e.code);
   });
   addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); touch = null; });
   const view = $('view');
-  view.addEventListener('pointerdown', e => { flight = 1; if (e.pointerType !== 'mouse') touch = { id: e.pointerId, x: e.clientX, steer: 0, brake: e.clientY > innerHeight * .82 }; });
+  view.addEventListener('pointerdown', e => { flight = 1; startEngine(); if (e.pointerType !== 'mouse') touch = { id: e.pointerId, x: e.clientX, steer: 0, brake: e.clientY > innerHeight * .82 }; });
   view.addEventListener('pointermove', e => { if (touch?.id === e.pointerId) touch.steer = Math.max(-1, Math.min(1, (e.clientX - touch.x) / 90)); });
   for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { if (touch?.id === e.pointerId) touch = null; });
   const on = (...k) => +k.some(c => held.has(c));
@@ -394,12 +441,12 @@ async function main() {
   function frame(now) {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
     const road = roads.nearest(b.x, b.y, 8);
-    const knock = step(b, { pedal: Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), brake: Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop }, walls, !!road && road.d < road.line[4] / 2 + .3, dt);
-    hop = false;
-    if (knock > 1.5 && audio?.state !== 'suspended') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
+    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), knock = step(b, { throttle, brake: Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop }, walls, !!road && road.d < road.line[4] / 2 + .3, dt);
+    hop = false; rev(b.speed, throttle);
+    if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     rider.rider.visible = third; rider.pose(b);
     const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
-    const wantEye = third ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .6 + c * Math.sin(b.lean) * 1.5, 1.55 + up, b.y - c * .6 - s * Math.sin(b.lean) * 1.5);
+    const wantEye = third ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .2 + c * Math.sin(b.lean) * 1.5, 1.55 + up, b.y - c * .2 - s * Math.sin(b.lean) * 1.5);
     const wantLook = third ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .7 + up, b.y + c * 10);
     const k = snap || !third ? 1 : 1 - Math.exp(-dt * 7); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);

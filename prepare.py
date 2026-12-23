@@ -7,7 +7,7 @@ LA, LO = 29.9612, 76.8274
 KX, KY = 111320 * math.cos(math.radians(LA)), 110860
 X0, Y0, W, H = -2300, -1900, 5600, 4700
 WIDTH = dict(primary=10, secondary=8, tertiary=7, unclassified=5.5, residential=4.5, service=4, pedestrian=4, track=3, footway=2, steps=2)
-FREE, ROAD, VERGE, WATER, GREEN, BUILT = range(6)
+FREE, ROAD, VERGE, WATER, GREEN, BUILT, THING = range(7)
 grid = bytearray(W * H)
 proj = lambda g: [((p['lon'] - LO) * KX, (p['lat'] - LA) * KY) for p in g if p]
 
@@ -135,6 +135,75 @@ for w, p, cls in roads:
                 add(poly, HOUSE, random.choice((1, 1, 2, 2, 2, 3)))
                 for c in cells_in(poly): put(*c, BUILT)
 
+# ---------- street life: [x, y, turn] with x10 metres and whole degrees ----------
+SIZE = dict(scooter=(1.9, .8), rickshaw=(2.9, 1.2), cart=(2.2, 1.3), cow=(2.6, .9), man=(.6, .6), woman=(.6, .6))   # length, width
+life = {k: [] for k in SIZE}
+lane = {cell(x - dy * k, y + dx * k) for w, p, _ in roads for x, y, dx, dy in along(p, .5) for k in (-1.2, -.4, .4, 1.2)}   # always left clear to ride
+turn = lambda dx, dy: round(-math.degrees(math.atan2(dx, dy)))
+def stand(kind, x, y, dx, dy, ok=(FREE, VERGE)):
+    L, B = SIZE[kind]
+    if at(x, y) not in (FREE, VERGE): return False
+    cells = [(x + dx * a * L / 4 - dy * b * B / 2, y + dy * a * L / 4 + dx * b * B / 2) for a in range(-2, 3) for b in (-1, 0, 1)]
+    if any(at(*c) not in ok or cell(*c) in lane for c in cells): return False
+    for c in cells: put(*c, THING)
+    life[kind].append([round(x * 10), round(y * 10), turn(dx, dy)])
+    return True
+signs, major = [], bytearray(W * H)
+for w, p, _ in roads:
+    if w < 5.5: continue
+    for x, y, dx, dy in along(p, .8):
+        k = -w / 2
+        while k <= w / 2:
+            c = cell(x - dy * k, y + dx * k); k += .8
+            if c >= 0: major[c] = 1
+for b in buildings:                           # shop boards on walls that face a street
+    if b[0] not in (HOUSE, BIG): continue
+    v = b[2:]; p = [(v[i] / 10, v[i + 1] / 10) for i in range(0, len(v), 2)]
+    if sum(a[0] * c[1] - c[0] * a[1] for a, c in zip(p, p[1:] + p[:1])) < 0: p.reverse()
+    for (ax, ay), (bx, by) in zip(p, p[1:] + p[:1]):
+        l = math.hypot(bx - ax, by - ay)
+        if l < 3.6: continue
+        nx, ny, mx, my = (by - ay) / l, (ax - bx) / l, (ax + bx) / 2, (ay + by) / 2
+        front = next((t for t in range(2, 9) if at(mx + nx * t, my + ny * t) == ROAD), 0)
+        if not front or any(at(mx + nx * t, my + ny * t) == BUILT for t in (1, 1.6)): continue
+        if random.random() < (.75 if major[cell(mx + nx * front, my + ny * front)] else .07):
+            signs.append([round(mx * 10), round(my * 10), turn(nx, ny), round(min(l - .5, 7) * 10), random.randrange(16), random.randrange(5)])
+            if random.random() < .4:
+                e, o = random.uniform(-1.4, 1.4), random.choice((1, 1, -1))
+                stand(random.choice(('man', 'man', 'woman')), mx + nx * 1.5 - ny * e, my + ny * 1.5 + nx * e, nx * o, ny * o)
+            for e in (-2.2, 0, 2.2):          # customers' scooters along the shopfront
+                if random.random() < .4: stand('scooter', mx + nx * 1.4 - ny * e, my + ny * 1.4 + nx * e, -ny, nx, (FREE, VERGE, ROAD))
+            if random.random() < .07: stand('cart', mx + nx * front, my + ny * front, -ny, nx, (FREE, VERGE, ROAD))
+poles = []
+for w, p, cls in roads:
+    if cls in ('track', 'footway', 'steps', 'pedestrian'): continue
+    length = sum(math.dist(a, b) for a, b in zip(p, p[1:]))
+    side = random.choice((1, -1))
+    run = []
+    if length > 40:
+        for x, y, dx, dy in along(p, 31, 5):
+            s = side * (w / 2 + 1)
+            x, y = x - dy * s, y + dx * s
+            if at(x, y) in (FREE, VERGE) and cell(x, y) not in lane and not inside(x, y, SARVAR):
+                put(x, y, THING); run += [round(x * 10), round(y * 10)]
+        if len(run) > 2: poles.append(run)
+    for x, y, dx, dy in along(p, 9, random.uniform(2, 9)):
+        busy = 3 if abs(x) < 680 and abs(y) < 420 else 1
+        side, r = random.choice((1, -1)), random.random()
+        spot = lambda s: (x - dy * side * (w / 2 + s), y + dx * side * (w / 2 + s))
+        any_ground = (FREE, VERGE, ROAD)
+        if r < .2: stand('scooter', *spot(.6), dx * side, dy * side, any_ground)
+        elif r < .23 and w >= 5.5 or r < .205: stand('rickshaw', *spot(.55), dx * -side, dy * -side, any_ground)
+        elif w >= 5.5 and r < .23 + .04 * busy:
+            if stand('cart', *spot(.6), dx, dy, any_ground): stand('man', *spot(1.75), dy * side, -dx * side)
+        elif .5 < r < .507: a = random.uniform(0, 6.28); stand('cow', *spot(random.uniform(.1, 1)), math.cos(a), math.sin(a), any_ground)
+        elif .6 < r < .604 + .02 * (busy - 1): stand(random.choice(('man', 'woman')), *spot(.9), dx * side, dy * side)
+for (ax, ay), (bx, by) in zip(SARVAR, SARVAR[1:] + SARVAR[:1]):   # visitors on the ghats
+    l = math.hypot(bx - ax, by - ay); dx, dy = (bx - ax) / l, (by - ay) / l
+    for x, y, *_ in along([(ax, ay), (bx, by)], 13, 6):
+        s = random.uniform(3, 9) * (1 if inside(x - dy * 4, y + dx * 4, SARVAR) else -1)
+        a = random.uniform(0, 6.28); stand(random.choice(('man', 'woman')), x - dy * s, y + dx * s, math.cos(a), math.sin(a))
+
 trees, lamps = [], []
 for x, y, r in ((-5, 58, 34), (68, 1713, 48), (-20, 40, 24), (*hall, 34), (hall[0] - 14, hall[1] - 36, 14), (20, 1680, 30), (-29, 186, 14)):   # keep the landmarks in view
     for i in range(-r, r + 1):
@@ -160,9 +229,10 @@ for _ in range(9000):                         # scattered field and yard trees
     if at(x, y) == FREE: trees.append((x, y))
 
 out = dict(roads=[[round(w * 10), *q(p)] for w, p, _ in roads], rails=[q(p) for p in rails], hall=hall, water=[q(p) for p in water], green=[q(p) for p in green],
-           buildings=buildings, real=real, trees=q(trees), lamps=lamps, places=[p[:3] for p in places])
+           buildings=buildings, real=real, life=life, signs=signs, poles=poles, trees=q(trees), lamps=lamps, places=[p[:3] for p in places])
 f = here / 'site/city.json'
 f.write_text(json.dumps(out, separators=(',', ':'), ensure_ascii=False))
 wet = sum(at(x, y) == WATER for w, p, c in roads for x, y, *_ in along(p, 2))
-print(dict(roads=len(roads), real=real, shrines=shrines, invented=len(buildings) - real, trees=len(trees), lamps=len(lamps), kb=f.stat().st_size // 1024, wet_road_samples=wet))
+print(dict(roads=len(roads), real=real, shrines=shrines, invented=len(buildings) - real, trees=len(trees), lamps=len(lamps), signs=len(signs), poles=sum(len(r) // 2 for r in poles), **{k: len(v) for k, v in life.items()}, kb=f.stat().st_size // 1024, wet_road_samples=wet))
+assert all(at(x / 10, y / 10) not in (BUILT, WATER, ROAD) for v in life.values() for x, y, _ in v), 'something stands in a wall, the water or the middle of a road'
 assert real > 5000 and len(water) >= 5 and wet < 30, 'map data looks wrong'

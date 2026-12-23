@@ -6,8 +6,10 @@ city.json is a database derived from OpenStreetMap and is available under the sa
 What is real and what is not
 Real: streets, sarovars, parks, railway, and about 5,100 building outlines.
 Invented: about 20,000 houses that fill streets where the map has no buildings, almost all building heights, trees and lamps.
+Also invented: every shop name, and where all vehicles, carts, cows, people, poles and wires stand.
 Simplified: the Krishna-Arjuna rath, Sheikh Chilli's tomb, temples, gurdwaras and the colonnade are plain models, not copies. The ground is flat.
 
 Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vendor/three-LICENSE.txt)
 
 Surfaces and sky: Poly Haven, https://polyhaven.com, CC0 (asphalt_02, grass_path_2, leafy_grass, red_sandstone_pavement, painted_plaster_wall, kloofendal_48d_partly_cloudy_puresky)
+The motorbike is a home-made model of a Hero Honda Splendor. This is a fan project, not connected with Hero MotoCorp or Honda.

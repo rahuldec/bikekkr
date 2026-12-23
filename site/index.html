@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Kurukshetra by cycle</title>
-<meta name="claude:search" content="A 3D cycling game set in Kurukshetra, Haryana. Ride a bicycle around Brahma Sarovar, Sannihit Sarovar, Sheikh Chilli's tomb and the streets of Thanesar, on real OpenStreetMap streets under a real cloudy sky, with leafy trees, reflecting water, a fly-in over the city and a clickable map. An open world bike ride with keyboard and touch controls.">
+<title>Kurukshetra by bike</title>
+<meta name="claude:search" content="A 3D motorbike game set in Kurukshetra, Haryana. Ride a Hero Honda Splendor around Brahma Sarovar, Sannihit Sarovar, Sheikh Chilli's tomb and the streets of Thanesar, on real OpenStreetMap streets under a real cloudy sky, with leafy trees, reflecting water, markets with Hindi shop signs, scooters, e-rickshaws and cows, a fly-in over the city and a clickable map. An open world bike ride with keyboard and touch controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@500;700&display=swap">
 <style>
@@ -34,14 +34,14 @@ h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1.05}
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="A bicycle ride through Kurukshetra"></canvas>
+<canvas id="view" tabindex="0" aria-label="A motorbike ride through Kurukshetra"></canvas>
 <div id="sign" class="hud">Kurukshetra</div>
 <nav id="go" class="hud" aria-label="Jump to a place"><button id="mapkey" style="background:#f07818;color:#2b1a14;font-weight:700">City map</button></nav>
 <div id="speed" class="hud"><span id="kmh">0</span> <small>km/h</small></div>
-<div id="keys" class="hud"><div class="k"><b>W</b> pedal<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake<br><b>Shift</b> sprint<b>Space</b> hop<b>V</b> view<b>M</b> map<br><b>B</b> bell<b>R</b> back to street<b>H</b> hide</div><div class="t">Hold to pedal, drag to steer<br>Hold near the bottom to brake</div></div>
+<div id="keys" class="hud"><div class="k"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake<br><b>Shift</b> faster<b>Space</b> hop<b>V</b> view<b>M</b> map<br><b>B</b> horn<b>N</b> sound<b>R</b> back to street<b>H</b> hide</div><div class="t">Hold to ride, drag to steer<br>Hold near the bottom to brake</div></div>
 <dialog id="map" aria-label="City map"><p>Click anywhere to land on the nearest street <button id="shut">Close</button></p><canvas id="chart"></canvas></dialog>
 <div id="credit" class="hud">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Streets are real; most houses outside the mapped area are invented. <a href="credits.txt">Credits</a></div>
-<div id="cover"><h1>Kurukshetra by cycle</h1><p id="status">Laying out the streets around Brahma Sarovar</p><div id="track" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div></div>
+<div id="cover"><h1>Kurukshetra by bike</h1><p id="status">Laying out the streets around Brahma Sarovar</p><div id="track" role="progressbar" aria-label="Loading the city" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="game.js"></script>
 </body>

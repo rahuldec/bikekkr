@@ -25,11 +25,11 @@ export class Lines {
 }
 
 export const RADIUS = 0.5;
-export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, crank: 0, roll: 0 });
+export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0 });
 
 export function step(b, input, walls, onRoad, dt) {
-  const top = input.sprint ? 13 : 8.5;
-  let a = input.pedal * (input.sprint ? 3.4 : 2.4) * Math.max(0, 1 - b.speed / top) - input.brake * 6.5 - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
+  const top = input.sprint ? 27 : 16;                      // about 75 and 45 km/h once drag is counted, like a 97 cc Splendor
+  let a = input.throttle * (input.sprint ? 4.4 : 3.4) * Math.max(0, 1 - b.speed / top) - input.brake * 6.5 - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
   b.speed = Math.max(0, b.speed + a * dt);
   const want = input.steer * Math.min(0.6, 4.2 / (b.speed * b.speed + 5));
   b.steer += (want - b.steer) * Math.min(1, dt * 7);
@@ -40,8 +40,7 @@ export function step(b, input, walls, onRoad, dt) {
   b.rise -= 9.81 * dt;
   b.height = Math.max(0, b.height + b.rise * dt);
   if (b.height === 0) b.rise = 0;
-  b.crank += input.pedal * (2 + b.speed * 0.9) * dt;
-  b.roll += b.speed * dt / 0.34;
+  b.roll += b.speed * dt / 0.3;
 
   let knock = 0;
   const n = Math.max(1, Math.ceil(b.speed * dt / 0.2));   // short moves, so a wall is never jumped over
