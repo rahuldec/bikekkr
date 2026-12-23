@@ -132,3 +132,11 @@ import { Upper, ROOF } from './site/upper.js';
   for (const [name, p] of Object.entries(info.people)) { assert(p.frames === frames && p.joints.length === 21 && p.anim + frames * 21 * 24 <= bin.length, name); for (const l of p.lods) { const ix = new Uint16Array(bin.buffer.slice(bin.byteOffset + l.ix, bin.byteOffset + l.ix + l.t * 6)); assert(ix.length === l.t * 3 && ix.every(i => i < l.n), name); } }
 }
 console.log('upper walk and people file ok');
+
+{                                                             // how the ride feels: a tap is a nudge, both ways of holding settle, and a rail guides the bike
+  const b = newBike(0, 0, 0), open = new Lines(20); b.speed = 10; const go = (n, steer) => { for (let i = 0; i < n; i++) step(b, { throttle: .3, brake: 0, steer }, open, true, 1 / 60); };
+  go(6, 1); go(60, 0); const tap = b.heading; assert(tap > .01 && tap < .1 && Math.abs(b.steer) < .001, 'a tap turns a little'); go(60, 1); assert(b.heading - tap > .2);
+  const rail = new Lines(20); rail.add(2, -50, 2, 500); const r = newBike(0, 0, .2); r.speed = 8; for (let i = 0; i < 180; i++) step(r, { throttle: .5, brake: 0, steer: 0 }, rail, true, 1 / 60); assert(r.speed > 6 && Math.abs(r.heading) < .06, 'a rail is followed, not ground against');
+  const h = newBike(0, 0, 0); let top = 0; for (let i = 0; i < 90; i++) { step(h, { throttle: 0, brake: 0, steer: 0, hop: i === 0 }, open, true, 1 / 60); top = Math.max(top, h.height); } assert(top > .4 && h.height === 0, 'a hop leaves the ground and lands');
+}
+console.log('ride ok');

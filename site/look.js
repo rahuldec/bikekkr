@@ -251,7 +251,7 @@ export function waterSurface(polys, level) {
   const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f5a3c', roughness: .08, metalness: .2, normalMap: n, normalScale: new THREE.Vector2(.25, .25) })); n.repeat.set(1 / 60, 1 / 60);
   const root = new THREE.Group(); root.add(w, plain); root.rotation.x = -Math.PI / 2; root.position.y = level; w.receiveShadow = true;
   // reflections show only the light far-away trees: ripples hide the difference and it saves a lot of drawing
-  const hidden = [], lighten = list => { const draw = w.onBeforeRender, close = hidden, away = list.filter(m => m.userData.from > 0); hidden.push(...list.filter(m => m.userData.from < 0)); w.onBeforeRender = (...a) => { const was = close.map(m => m.visible), had = away.map(m => m.visible); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); }; };
+  const hidden = [], lighten = (list, fine, all) => { const draw = w.onBeforeRender, close = hidden, away = list.filter(m => m.userData.from > 0); hidden.push(...list.filter(m => m.userData.from < 0)); w.onBeforeRender = (...a) => { const was = close.map(m => m.visible), had = away.map(m => m.visible); const tiny = all.filter(m => m.visible && m.userData.seems < .014); tiny.forEach(m => { m.visible = false; }); const had2 = fine.map(m => m.count > 0 && m.visible); fine.forEach((m, i) => { if (had2[i]) { m.userData.full = m.geometry; m.geometry = m.geometry.userData.coarse(); } }); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); fine.forEach((m, i) => { if (had2[i]) m.geometry = m.userData.full; }); tiny.forEach(m => { m.visible = true; }); }; };
   return { root, lighten, hidden, sea: w.material.uniforms, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
 }
 
@@ -266,7 +266,7 @@ export function mirrored(m, base, { metal = false, helpers = '' } = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform samplerCube mTex; uniform vec3 mAt;').replace('#include <opaque_fragment>', `{
       ${helpers} vec3 mV = (vec4(-vViewPosition, 0.) * viewMatrix).xyz, mN = normalize((vec4(mix(nonPerturbedNormal, normal, .06), 0.) * viewMatrix).xyz), mR = reflect(normalize(mV), mN), mO = cameraPosition + mV - mAt;
       float mB = dot(mO, mR), mL = max(14., length(mO) * 1.3), mF = clamp(${base}, 0., 1.); vec3 mD = mO + mR * (sqrt(mB * mB - dot(mO, mO) + mL * mL) - mB);
-      mF += (1. - mF) * pow(1. - max(0., dot(-normalize(mV), mN)), 5.) * step(.001, mF); outgoingLight = mix(outgoingLight, textureCube(mTex, mD${metal ? ', 1.' : ''}).rgb${metal ? ' * diffuseColor.rgb * 1.1' : ''}, mF); }
+      mF += (1. - mF) * pow(1. - clamp(dot(-normalize(mV), mN), 0., 1.), 5.) * step(.001, mF); outgoingLight = mix(outgoingLight, textureCube(mTex, mD${metal ? ', 1.' : ''}).rgb${metal ? ' * diffuseColor.rgb * 1.1' : ''}, mF); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => (key?.() ?? '') + base + metal + helpers; return m;

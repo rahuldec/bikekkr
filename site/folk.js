@@ -37,7 +37,8 @@ const moved = (m, p, tint) => {
     s.uniforms.bones = { value: p.bones }; s.uniforms.rows = { value: p.rows };
     s.vertexShader = s.vertexShader.replace('#include <common>', HEAD).replace('#include <begin_vertex>', (tint ? '' : BEND) + 'vec3 transformed = (vec4(rest, 1.) * bend).xyz;');
     if (!tint) return;
-    s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', BEND + 'vec3 objectNormal = normalize((vec4(normal, 0.) * bend).xyz);');
+    // the 1e-4: some corners of the far models have no normal, and normalize(0) is NaN, which reflections then spread over everything shiny
+    s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', BEND + 'vec3 objectNormal = normalize((vec4(normal, 0.) * bend).xyz + vec3(0., 1e-4, 0.));');
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vec3(1.), vColor.rgb, clamp((diffuseColor.a - .84) * 7., 0., 1.));');      // only cloth takes the dye
   };
   m.customProgramCacheKey = () => 'folk' + tint; return m;
