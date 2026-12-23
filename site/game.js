@@ -338,7 +338,7 @@ function makeRider() {
     const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
     hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
   }, pose(b, braking, inside) {
-    if (was && Math.hypot(b.x - was[0], b.y - was[1]) < 8) gone += Math.hypot(b.x - was[0], b.y - was[1]); was = [b.x, b.y]; if (count++ % (inside ? 2 : 20) === 0) drawClocks(b.speed * 3.6, gone, braking);
+    if (was && Math.hypot(b.x - was[0], b.y - was[1]) < 8) gone += Math.hypot(b.x - was[0], b.y - was[1]); was = [b.x, b.y]; if (count++ % (inside ? 2 : 20) === 0) drawClocks(Math.abs(b.speed) * 3.6, gone, braking);
     for (const m of trunk) m.visible = !inside;
     const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy)) / 1.2), -b.heading - b.slide, 0, 'YXZ'); stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
@@ -395,7 +395,7 @@ function rev(speed, throttle) {
 function ground(b, dusty, onRoad) {                          // tyres, wind and loose earth
   if (!engine) return; const t = audio.currentTime, on = muted ? 0 : 1, set = (v, loud) => v.gain.gain.setTargetAtTime(loud * on, t, .06);
   set(engine.skid, b.skidding && !dusty ? .1 + Math.min(.16, b.speed * .012) : 0); engine.skid.low.frequency.setTargetAtTime(b.fall > 0 ? 2600 : 1150 + b.speed * 45, t, .08);
-  set(engine.wind, Math.min(.12, b.speed * b.speed * .0003)); set(engine.gravel, b.height > 0 ? 0 : (onRoad ? .012 : .055) * Math.min(3, b.speed * .3) + (b.skidding && dusty ? .2 : 0));
+  set(engine.wind, Math.min(.12, b.speed * b.speed * .0003)); set(engine.gravel, b.height > 0 ? 0 : (onRoad ? .012 : .055) * Math.min(3, Math.abs(b.speed) * .3) + (b.skidding && dusty ? .2 : 0));
 }
 function smash() { if (!engine || muted || audio.state !== 'running') return; const t = audio.currentTime, g = engine.thud.gain.gain; g.cancelScheduledValues(t); g.setValueAtTime(.7, t); g.exponentialRampToValueAtTime(.0001, t + .5); for (const [f, at] of [[310, 0], [523, .05], [870, .11], [640, .3]]) tone('square', f, f * .8, .05, .22, at); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else if (engine) audio.resume(); });
@@ -505,10 +505,10 @@ async function main() {
     const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now;
     const road = roads.nearest(b.x, b.y, 8);
     const onRoad = !!road && road.d < road.line[4] / 2 + .3, brake = Math.max(on('KeyS', 'ArrowDown'), +!!touch?.brake), skid = !!on('Space');
-    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake, skid, steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!touch || !!on('ShiftLeft', 'ShiftRight'), hop }, walls, onRoad, dt);
+    const throttle = Math.max(on('KeyW', 'ArrowUp'), +(!!touch && !touch.brake)), hit = step(b, { throttle, brake, back: brake > 0, skid, steer: touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!touch || !!on('ShiftLeft', 'ShiftRight'), hop }, walls, onRoad, dt);
     if (snap) { traffic.fill(b); crowd.fill(b); } else traffic.update(dt, b, crowd.onRoad);
     crowd.update(dt, b);
-    const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(b.speed, b.fall > 0 ? 0 : throttle); hear(traffic, b);
+    const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(Math.max(0, b.speed), b.fall > 0 ? 0 : throttle); hear(traffic, b);
     const dusty = !onRoad && !ghats(b.x, b.y); if (crash(b, knock)) { smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.pose(b, brake > 0 || skid, !behind);
@@ -540,7 +540,7 @@ async function main() {
     if (tick++ % 15 === 0) {
       for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)); }
       water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
-      $('kmh').textContent = Math.round(b.speed * 3.6);
+      $('kmh').textContent = Math.round(Math.abs(b.speed) * 3.6);
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }

@@ -25,7 +25,7 @@ export class Lines {
 }
 
 export const RADIUS = 0.5;
-export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, slide: 0, skidding: false, fall: 0, side: 1, nx: 0, ny: 0 });
+export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, slide: 0, skidding: false, fall: 0, side: 1, nx: 0, ny: 0, still: 0 });
 
 export const FALL = 3.4;                                      // seconds from hitting the ground to riding again
 export function crash(b, knock) {                             // a hard enough hit throws the rider off, away from what was hit
@@ -39,7 +39,9 @@ export function step(b, input, walls, onRoad, dt) {
   const skid = !!input.skid && b.speed > 1.5 && b.height === 0;
   const top = input.sprint ? 33.7 : 20.4;                  // 100 and 60 km/h once drag is counted
   let a = input.throttle * (input.sprint ? 5.5 : 3.6) * Math.max(0, 1 - b.speed / top) * (skid ? .3 : 1) - Math.max(input.brake * 6.5, skid ? 3.6 : 0) - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
-  b.speed = Math.max(0, b.speed + a * dt);
+  // brake still held after stopping: the rider walks the bike backwards, slowly
+  const back = !!input.back && !down && !input.throttle && !skid && b.speed <= 0 && b.height === 0; b.still = back ? b.still + dt : 0;
+  if (b.speed < 0 || b.still > .3) b.speed = back ? Math.max(-1.9, b.speed - 2.4 * dt) : Math.min(0, b.speed + 6 * dt); else b.speed = Math.max(0, b.speed + a * dt);
   const want = input.steer * Math.min(0.6, 4.2 / (b.speed * b.speed + 5));
   b.steer += (want - b.steer) * Math.min(1, dt * 7);
   const turn = b.speed * Math.tan(b.steer) / 1.05;
@@ -55,7 +57,7 @@ export function step(b, input, walls, onRoad, dt) {
   b.roll += b.speed * dt / 0.3;
 
   let knock = 0;
-  const n = Math.max(1, Math.ceil(b.speed * dt / 0.2));   // short moves, so a wall is never jumped over
+  const n = Math.max(1, Math.ceil(Math.abs(b.speed) * dt / 0.2));   // short moves, so a wall is never jumped over
   for (let i = 0; i < n; i++) {
     b.x += Math.sin(b.heading) * b.speed * dt / n;
     b.y += Math.cos(b.heading) * b.speed * dt / n;
@@ -65,11 +67,11 @@ export function step(b, input, walls, onRoad, dt) {
       const nx = (b.x - hit.x) / hit.d, ny = (b.y - hit.y) / hit.d;
       const into = -(Math.sin(b.heading) * nx + Math.cos(b.heading) * ny) * b.speed;
       b.x = hit.x + nx * RADIUS; b.y = hit.y + ny * RADIUS;
-      if (into > knock) { b.nx = nx; b.ny = ny; } if (into > 0) { knock = Math.max(knock, into); b.speed = Math.max(0, b.speed - into * 0.9); }
+      if (into > knock) { b.nx = nx; b.ny = ny; } if (into > 0) { knock = Math.max(knock, into); b.speed = b.speed < 0 ? 0 : Math.max(0, b.speed - into * 0.9); }
     }
   }
   // springs: the nose dives under braking, the back squats under power, bad ground shakes both
-  const push = Math.max(-9, Math.min(5, (b.speed - before) / Math.max(dt, .001))), rough = (onRoad ? .10 : .75) * Math.min(1, b.speed / 9), n2 = Math.max(1, Math.ceil(dt * 120)), h = dt / n2;
+  const push = Math.max(-9, Math.min(5, (b.speed - before) / Math.max(dt, .001))), rough = (onRoad ? .10 : .75) * Math.min(1, Math.abs(b.speed) / 9), n2 = Math.max(1, Math.ceil(dt * 120)), h = dt / n2;
   for (let i = 0; i < n2; i++) {
     const d = b.roll * .3, bump = (Math.sin(d * 5.1) + Math.sin(d * 8.7 + 1) + Math.sin(d * 13.3 + 2)) * rough;
     b.pitchV += ((push * .0085 - b.pitch) * 190 - b.pitchV * 13 + bump * 1.5) * h; b.pitch = Math.max(-.1, Math.min(.07, b.pitch + b.pitchV * h));

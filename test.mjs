@@ -22,6 +22,13 @@ assert.equal(b.speed, 0);
   const fast = newBike(0, 0, 0); let fell = 0; for (let i = 0; i < 1400; i++) { const k = step(fast, { throttle: fell ? 0 : 1, brake: 0, steer: 0, sprint: true }, wall, true, 1 / 60); if (crash(fast, k)) fell++; } assert(fell === 1 && fast.fall === 0 && Math.abs(fast.lean) < .05 && fast.y < 60, 'falls once, then gets up');
   const slow = newBike(0, 50, 0); slow.speed = 5; let k = 0; for (let i = 0; i < 200; i++) k = Math.max(k, step(slow, { throttle: 0, brake: 0, steer: 0 }, wall, true, 1 / 60)); assert(k > 0 && !crash(slow, k), 'a gentle bump is not a fall');
 }
+{                                                             // reverse: brake to a stop, keep holding, and the bike backs up at walking pace
+  const s = { throttle: 0, brake: 1, back: true, steer: 0 }, r = newBike(0, 0, 0); r.speed = 5; let least = 9; for (let i = 0; i < 55; i++) { step(r, s, open, true, 1 / 60); least = Math.min(least, r.speed); } const top = r.y; assert(least === 0, 'stops first');
+  for (let i = 0; i < 240; i++) step(r, s, open, true, 1 / 60); assert(r.speed < -1.5 && r.speed >= -1.9 && r.y < top - 4, 'then backs up');
+  for (let i = 0; i < 60; i++) step(r, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert.equal(r.speed, 0); for (let i = 0; i < 60; i++) step(r, { throttle: 1, brake: 0, steer: 0 }, open, true, 1 / 60); assert(r.speed > 1.5, 'and rides on');
+  const c = newBike(0, 0, 0); for (let i = 0; i < 180; i++) step(c, { ...s, steer: 1 }, open, true, 1 / 60); assert(c.heading < -.1, 'steers the right way round');
+  const w = new Lines(20); w.add(-50, -4, 50, -4); const h = newBike(0, 0, 0); for (let i = 0; i < 900; i++) step(h, s, w, true, 1 / 60); assert(h.y > -3.6, 'never backs through a wall');
+}
 console.log('ok');
 
 // ---------- traffic, on the real map ----------
