@@ -8,6 +8,8 @@ import { Crowd } from './walk.js';
 import { peopleLook } from './people.js';
 import { effects } from './effects.js';
 import { rath, temple, banks } from './sarovar.js';
+import { plan } from './plots.js';
+import { bazaar } from './bazaar.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -100,7 +102,7 @@ function scatter(geometry, items, size, reach, material = paint, from = 0) {   /
   }
 }
 
-async function build(city) {
+async function build(city, market) {
   const walls = new Lines(20), roads = new Lines(40);
   const block = p => { for (const e of edges(p)) walls.add(...e); };
 
@@ -231,6 +233,7 @@ async function build(city) {
   const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0')); lay(yard, 3, 'paving', 2.4);
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
+  const strip = new Mesher(); for (const p of bazaar({ ...kit(), Mesher, far }, market)) strip.flat(ccw(p), .035, rgb('#a29a8c')); lay(strip, 5, 'paving', 1.6);
   progress(.95); await pause();
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   const isLawn = (x, y) => !court.inside(x, y) && lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
@@ -382,8 +385,9 @@ async function main() {
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
   const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
-  const city = await res.json(); progress(.2);
-  const { walls, roads, water, turf, shores } = await build(city), rider = makeRider(); scene.add(rider.root);
+  const city = await res.json(), market = plan(city); progress(.2);
+  const { walls, roads, water, turf, shores } = await build(city, market), rider = makeRider(); scene.add(rider.root);
+  for (const p of market.plots) city.buildings.push([HOUSE, p.floors, ...p.outline.flat().map(v => v * 10)]);     // so that the maps show the shops
   const traffic = new Traffic(city.roads, lite ? 24 : 64), cars = fleet({ join, box, rod, ball, tube }, scene, traffic, text => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#15161a'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#ffc93c'; g.font = '700 104px Mukta, "Kohinoor Devanagari", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 88);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return { geometry: new THREE.PlaneGeometry(1.7, .27).rotateY(Math.PI), material: new THREE.MeshStandardMaterial({ map, roughness: .5 }) };
@@ -392,7 +396,7 @@ async function main() {
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
     ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
-    ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Birla temple', -25, 475, -8, 508]];
+    ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes); fit(); let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
   const visit = ([, x, y, tx, ty]) => newBike(x, y, facing(x, y, tx, ty));

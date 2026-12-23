@@ -8,6 +8,7 @@ Real: streets, sarovars, parks, railway, and about 5,100 building outlines.
 Invented: about 20,000 houses that fill streets where the map has no buildings, almost all building heights, trees and lamps.
 Also invented: every shop name, and where all vehicles, carts, cows, people, poles and wires stand.
 Modelled by eye from photos: the Krishna-Arjuna rath, Sarveshwar temple, the white arcade and the ghats at Brahma Sarovar. Sizes are estimates, and the temple's inside and the arched bridge are not built.
+The old bazaar beside Sheikh Chilli's tomb is an invented street, typical of bazaars in this region, on a real road: its shops, names, posters and goods copy no real place.
 Simplified: Sheikh Chilli's tomb, other temples, gurdwaras and the colonnade are plain models, not copies. The ground is flat.
 
 Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vendor/three-LICENSE.txt)
@@ -30,3 +31,15 @@ Reference photos for Brahma Sarovar, from Wikimedia Commons. They were used to l
 - Brahma Sarovar.JPG, by Ratnadeep Chaskar, Public domain
 - Temple in Brahma Sarovar.jpg, by Dr GSB, CC BY-SA 4.0
 - Bheem Ghat, Kurukshetra, Haryana.jpg, by Wikirapra, CC BY-SA 3.0
+
+Reference photos for the old bazaar, from Wikimedia Commons. They were used to look at; no photo is included in the game.
+- An old haveli in Main Bazar, Paharganj.jpg, by Christopher John SSF from Stroud, NSW, Australia, CC BY 2.0
+- Badapur Main Market.jpeg, by Wikicurator, Public domain
+- Batala city.jpg, by Atulnayyar, CC BY-SA 4.0
+- Cooler Wala Chowk, Moti Bazaar, Malerkotla.jpg, by Khalid G A, CC BY-SA 4.0
+- Loha Bazaar, Malerkotla 02.jpg, by Khalid G A, CC BY-SA 4.0
+- Loha Bazaar, Malerkotla 03.jpg, by Khalid G A, CC BY-SA 4.0
+- NP oldbazaar.JPG, by Tjpannu, CC BY-SA 4.0
+- Naushehra Pannuan Bazaar.JPG, by Tjpannu, CC BY-SA 4.0
+- Street Scene - Amritsar - Punjab - India - 01 (12675309103).jpg, by Adam Jones from Kelowna, BC, Canada, CC BY-SA 2.0
+- Tarn Taran Market.jpg, by Gjjhshjj, CC BY-SA 4.0

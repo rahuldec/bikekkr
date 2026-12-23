@@ -27,7 +27,16 @@ console.log('ok');
 // ---------- traffic, on the real map ----------
 import { readFileSync } from 'node:fs';
 import { Traffic, KINDS } from './site/drive.js';
+import { plan } from './site/plots.js';
 const city = JSON.parse(readFileSync(new URL('./site/city.json', import.meta.url)));
+{                                                             // the bazaar: shops line the street, leave side roads open, and replace no mapped building
+  const mapped = JSON.stringify(city.buildings.slice(0, city.real)), all = city.buildings.length, { plots, length } = plan(city), roads = new Lines(40);
+  for (const r of city.roads) for (let i = 1; i + 3 < r.length; i += 2) roads.add(r[i] / 10, r[i + 1] / 10, r[i + 2] / 10, r[i + 3] / 10, r[0] / 20);
+  assert(plots.length > 80 && plots.reduce((s, p) => s + p.w, 0) > length * 1.4, 'shops fill both sides'); assert(JSON.stringify(city.buildings.slice(0, city.real)) === mapped && all - city.buildings.length < 80);
+  for (const p of plots) for (const [x, y] of [...p.outline, [p.x, p.y]]) { const n = roads.nearest(x, y, 12); assert(!n || n.d > n.line[4] + .5, 'a shop stands in a road'); }
+  city.buildings.push(...plots.map(p => [0, p.floors, ...p.outline.flat().map(v => v * 10)]));       // solid for the people tests below
+  console.log('bazaar ok:', plots.length, 'shops on', Math.round(length), 'm');
+}
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (const [x, y] of [[1352, -160], [300, 1100], [1889, 450]]) {
   const t = new Traffic(city.roads, 64, rnd), me = { x: x + 9000, y, heading: 0, speed: 0 }, eye = { ...me, x }; t.fill(eye);
@@ -63,7 +72,7 @@ for (const [, , ...v] of city.buildings) { poly(v); houses.add(v[0] / 10, v[1] /
 for (const [x, y, a] of city.life.scooter) { const t = a * Math.PI / 180, f = [-Math.sin(t), Math.cos(t)], c = [[-1, -1], [-1, 1], [1, 1], [1, -1]].flatMap(([p, q]) => [x + f[0] * p * 9 + f[1] * q * 3.5, y + f[1] * p * 9 - f[0] * q * 3.5]); poly(c); }
 for (const r of city.poles) for (let i = 0; i < r.length; i += 2) walls.add(r[i] / 10 - .1, r[i + 1] / 10, r[i] / 10 + .1, r[i + 1] / 10);
 const within = (x, y, v) => { let r = false; for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2) if (v[i + 1] > y !== v[j + 1] > y && x < (v[j] - v[i]) * (y - v[i + 1]) / (v[j + 1] - v[i + 1]) + v[i]) r = !r; return r; };
-for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450]]) {
+for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450], [27, 1385]]) {
   const t = new Traffic(city.roads, 64, rnd), c = new Crowd(city.life, walls, t, 60, 1, rnd), me = { x, y, heading: 0, speed: 0 }; t.fill(me); c.fill(me);
   let looks = 0, going = 0, indoors = 0, onRoad = 0, crossed = new Set(), struck = 0, cars = 0, moving = 0;
   for (let i = 0; i < 60 * 60; i++) {
