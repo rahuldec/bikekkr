@@ -7,7 +7,7 @@ const INK = '#0c0c0e', PLASTIC = '#1b1c1e', CHROME = '#e2e5e7', ALLOY = '#b4b8ba
 export const PIVOT = [.88, -.42];                             // where the handlebar turns: up, z
 
 // a skin over cross-sections [z, bottom, top, half width], each a rounded box; `lean` narrows the top
-function loft(secs, { round = 2.6, lean = 0, around = 36, steps = 6, hex = '#ffffff', ends = true } = {}) {
+export function loft(secs, { round = 2.6, lean = 0, around = 36, steps = 6, hex = '#ffffff', ends = true } = {}) {
   if (lite) { around = 20; steps = 3; }
   const n = secs.length, cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
   const sec = u => { const i = Math.min(n - 2, Math.floor(u)), t = u - i, g = k => secs[Math.max(0, Math.min(n - 1, k))]; return range(4).map(j => cr(g(i - 1)[j], g(i)[j], g(i + 1)[j], g(i + 2)[j], t)); };

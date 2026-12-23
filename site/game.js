@@ -1,3 +1,4 @@
+import { worn, litter } from './wear.js';
 import * as THREE from 'three';
 import { Lines, newBike, step, crash, FALL } from './bike.js';
 import { shine, shineOn, evening } from './night.js';
@@ -135,10 +136,10 @@ async function build(city, market) {
   const ground = sheet(rim, holes, 0, rgb('#b3a37f')).mesh(photo('earth', 3.4, { flat: true, roughness: 1 }));
   ground.receiveShadow = true; ground.renderOrder = -10; scene.add(ground);
 
-  const lay = (mesher, order, name, metres, look) => { const m = mesher.mesh(layer(name, metres, order, look)); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
+  const lay = (mesher, order, name, metres, look, wear = m => m) => { const m = mesher.mesh(wear(layer(name, metres, order, look))); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
   const lawn = new Mesher(); for (const g of city.green) lawn.flat(ccw(pairs(g)), .012, rgb('#7f8f4c'));
   lay(lawn, 2, 'grass', 2.2);
-  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#ac9684')), 1, 'paving', 3);   // the stone walk around Brahma Sarovar
+  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#ac9684')), 1, 'paving', 3, {}, worn);   // the stone walk around Brahma Sarovar
 
   // streets: a dusty shoulder, then the carriageway, then paint
   const shoulder = new Mesher(), tarmac = new Mesher(), lines = new Mesher();
@@ -194,7 +195,7 @@ async function build(city, market) {
       if (big && l > 19 && l < 32) chhatris.push([(ax + bx) / 2 - nx * 3.6, (ay + by) / 2 - ny * 3.6, 0, Math.atan2(ny, nx), 1]);
     }
   }
-  const stairs = steps.mesh(photo('paving', 1.9, { side: THREE.DoubleSide })); stairs.receiveShadow = true; scene.add(stairs);
+  const stairs = steps.mesh(worn(photo('paving', 1.9, { side: THREE.DoubleSide }))); stairs.receiveShadow = true; scene.add(stairs);
   const damp = wet.mesh(photo('paving', 1.9, { side: THREE.DoubleSide, roughness: .38 })); damp.receiveShadow = true; scene.add(damp);   // the steps the water keeps wet
   const front = quay.mesh(photo('plaster', 2, { side: THREE.DoubleSide })); front.receiveShadow = true; scene.add(front);
   const water = waterSurface(ponds, WATER); scene.add(water.root);
@@ -265,6 +266,7 @@ async function build(city, market) {
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
   const strip = new Mesher(); for (const p of bazaar({ ...kit(), Mesher, far }, market)) strip.flat(ccw(p), .035, rgb('#a29a8c')); lay(strip, 5, 'paving', 1.6);
   progress(.95); await pause();
+  litter(kit(), ghatLine, upper.runs, clear);
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   const isLawn = (x, y) => !court.inside(x, y) && lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !covered(x, y) && !climbs(x, y) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
   const turf = grass(isLawn); scene.add(turf.mesh);
@@ -419,7 +421,7 @@ async function main() {
   const VIEWS = [                                              // label, where you stand, what you face
     ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Aarti ghat', AARTI[0] + 10, AARTI[1] + 8, AARTI[0] - 3, AARTI[1]], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
-  const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite); water.hidden.push(...cars.meshes, ...people.meshes);
+  const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite, cars.riders); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes, rider.root); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
   const start = upper.runs.filter(r => r.ramp !== null).sort((p, q) => Math.hypot(...upper.spot(p, p.ramp, 0).map((v, i) => v - [40, 250][i])) - Math.hypot(...upper.spot(q, q.ramp, 0).map((v, i) => v - [40, 250][i])))[0]; if (start) VIEWS.splice(1, 0, ['Upper walkway', ...upper.spot(start, start.ramp - 3, 8), ...upper.spot(start, start.ramp + 20, 8)]);      // at the foot of its ramp
   const visit = ([, x, y, tx, ty]) => newBike(x, y, facing(x, y, tx, ty));
@@ -554,9 +556,10 @@ async function main() {
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    people.draw(camera); cars.draw(camera); night.draw(camera, { x: b.x, y: b.y, heading: b.heading, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
-    if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); } else if (tick % 5 === 3) around.look(b.x, -b.y);      // never on the frame that sorts out what is in range
+    cars.draw(camera); people.draw(camera); night.draw(camera, { x: b.x, y: b.y, heading: b.heading, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
+    if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); } else if (tick % 6 === 3) around.look(b.x, -b.y);      // never on the frame that sorts out what is in range
     if (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1)) rider.mirrors(renderer, b, unseen);
+    water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
     film.render(now / 1000, FAR * (1 + (1 - flight) * 5));
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();

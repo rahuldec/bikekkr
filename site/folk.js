@@ -51,12 +51,12 @@ export function troupe(scene, { people }, most) {              // most: how many
       const n = most[k], act = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.InstancedMesh(g, skin, n); g.setAttribute('act', act);
       mesh.customDepthMaterial = shade; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.setColorAt(0, new THREE.Color()); mesh.count = 0; scene.add(mesh); return { mesh, act, n };
     })];
-  })), all = Object.values(cast).flat(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), big = new THREE.Vector3(), hue = new THREE.Color();
+  })), all = Object.values(cast).flat(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), big = new THREE.Vector3(), hue = new THREE.Color(), turn = new THREE.Euler(0, 0, 0, 'YXZ');
   return {
     meshes: all.map(l => l.mesh), clear() { for (const l of all) l.mesh.count = 0; },
-    add(name, level, x, h, y, heading, size, dye, a, b = 0, mix = 0) {       // map metres; heading 0 is north, clockwise
+    add(name, level, x, h, y, heading, size, dye, a, b = 0, mix = 0, lean = 0) {       // map metres; heading 0 is north, clockwise
       const lods = cast[name]; let l = lods[level]; while (l && l.mesh.count >= l.n) l = lods[++level]; if (!l) return;
-      const i = l.mesh.count++; l.mesh.setMatrixAt(i, M.compose(at.set(x, h, -y), q.setFromAxisAngle(Y, Math.PI - heading), big.setScalar(size))); l.mesh.setColorAt(i, hue.set(dye)); l.act.setXYZ(i, a, b, mix);
+      const i = l.mesh.count++; l.mesh.setMatrixAt(i, M.compose(at.set(x, h, -y), lean ? q.setFromEuler(turn.set(0, Math.PI - heading, lean)) : q.setFromAxisAngle(Y, Math.PI - heading), big.setScalar(size))); l.mesh.setColorAt(i, hue.set(dye)); l.act.setXYZ(i, a, b, mix);
     },
     done() { for (const { mesh, act } of all) { mesh.visible = mesh.count > 0; if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = act.needsUpdate = true; } },
   };

@@ -1,0 +1,47 @@
+// What use and weather leave on the banks of Brahma Sarovar: grime on the stone, splashed water by the steps, fallen leaves and petals, weeds at the foot of the walls.
+import * as THREE from 'three';
+
+const NOISE = `float wHash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+  float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(wHash(i), wHash(i + vec2(1., 0.)), f.x), mix(wHash(i + vec2(0., 1.)), wHash(i + 1.), f.x), f.y); }
+  float wCloud(vec2 p) { return wNoise(p) * .55 + wNoise(p * 2.7 + 7.) * .3 + wNoise(p * 7.1 + 3.) * .15; }`;
+
+export function worn(m) {                                      // for a flat photo() ground: dark, trodden and spotted here, washed pale there
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 g = vWP.xz; float far = clamp(1. - length(vViewPosition) / 60., 0., 1.), stain = smoothstep(.5, .74, wCloud(g * .31)), pale = smoothstep(.55, .8, wCloud(g * .17 + 40.));
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .56, .52), stain * .62) * (1. + pale * .16);
+        vec2 c = floor(g * 1.7), o = vec2(wHash(c + 5.), wHash(c + 9.)) * .7 + .15; float spot = step(.8, wHash(c)) * (1. - smoothstep(.02, .055, length(fract(g * 1.7) - o) * (.6 + wHash(c + 2.))));
+        diffuseColor.rgb *= 1. - spot * .5 * far; }`);
+  };
+  m.customProgramCacheKey = () => key() + 'worn'; return m;
+}
+
+export function litter({ scene, scatter, lite }, shores, runs, clear) {
+  let seed = 4242; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, turn = () => rnd() * Math.PI * 2;
+  // a strip along the top step where dripping bathers and buckets keep the stone wet; edge is 0 at the water and 1 where it is dry
+  const pos = [], edge = [], W = 3.4;
+  for (const [ax, ay, bx, by] of shores) { const l = Math.hypot(bx - ax, by - ay), ox = (by - ay) / l * W, oy = -(bx - ax) / l * W, p = [[ax, ay, 0], [bx, by, 0], [bx + ox, by + oy, 1], [ax + ox, ay + oy, 1]]; for (const i of [0, 2, 1, 0, 3, 2]) { pos.push(p[i][0], .022, -p[i][1]); edge.push(p[i][2]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3));
+  const wet = new THREE.MeshStandardMaterial({ color: '#33241b', roughness: .16, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -32, side: THREE.DoubleSide });
+  wet.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float edge; varying vec3 vWet;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWet = vec3(position.xz, edge);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWet;\n' + NOISE).replace('#include <color_fragment>', '{ float w = wCloud(vWet.xy * .8) + .38 - vWet.z * .85; diffuseColor.a = smoothstep(.42, .56, w) * .6; }');
+  };
+  const strip = new THREE.Mesh(g, wet); strip.receiveShadow = true; strip.renderOrder = -3; scene.add(strip);
+
+  // little heaps the wind makes: folded leaves, and marigold petals nearer the water
+  const heap = (n, wide, hues, size) => { const p = [], c = [], h = new THREE.Color(); for (let i = 0; i < n; i++) { const a = turn(), d = rnd() ** 1.6 * wide, x = Math.cos(a) * d, z = Math.sin(a) * d, t = turn(), s = size * (.6 + rnd() * .8), u = [Math.cos(t) * s, Math.sin(t) * s], v = [-u[1] * .42, u[0] * .42], y = .03, up = y + s * .35 * rnd(); h.set(hues[Math.floor(rnd() * hues.length)]);
+    p.push(x - u[0], y, z - u[1], x + v[0], up, z + v[1], x + u[0], y, z + u[1], x - u[0], y, z - u[1], x + u[0], y, z + u[1], x - v[0], up, z - v[1]); for (let k = 0; k < 6; k++) c.push(h.r, h.g, h.b); }
+    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => +(i % 3 === 1)), 3)); return b; };
+  const dry = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide }), leaves = [[], []], petals = [], weeds = [];
+  for (const [ax, ay, bx, by] of shores) { const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l; for (let d = rnd() * 6; d < l; d += (lite ? 5 : 1.4) + rnd() * 2.6) { const o = 2 + rnd() * 19, at = q => [ax + dx * d + dy * q, ay + dy * d - dx * q]; if (clear(...at(o))) leaves[rnd() < .5 ? 0 : 1].push([...at(o), 0, turn(), .8 + rnd() * .7]); if (rnd() < .45) petals.push([...at(.3 + rnd() * 2.5), .01, turn(), .7 + rnd() * .6]); } }
+  // o is how far behind the front pillars: against their feet, and along the outside of the back wall
+  for (const r of runs) for (let d = r.from; d < r.to; d += (lite ? 5 : 1) + rnd() * 1.8) { const at = q => [r.ax + r.dx * d + r.dy * q, r.ay + r.dy * d - r.dx * q]; leaves[rnd() < .5 ? 0 : 1].push([...at(-2.1 - rnd() * .5), 0, turn(), .7 + rnd() * .8]); if (r.ramp === null || Math.abs(d - r.ramp - 13) > 14.5) weeds.push([...at(6.35 + rnd() * .5), 0, turn(), .6 + rnd() * .9]); }
+  const FALL = ['#6b5230', '#7d6436', '#54442a', '#5f5f34', '#463322']; scatter(heap(26, .9, FALL, .06), leaves[0], 40, 50, dry); scatter(heap(44, 1.7, FALL, .055), leaves[1], 40, 50, dry);
+  scatter(heap(22, .5, ['#f0951e', '#e9b21e', '#d8611a', '#c43a4a'], .024), petals, 40, 40, dry);
+  const p = [], c = [], h = new THREE.Color(); for (let i = 0; i < 46; i++) { const a = turn(), d = rnd() * .3, x = Math.cos(a) * d, z = Math.sin(a) * d, t = turn(), w = .012 + rnd() * .012, y = .12 + rnd() * .34, lean = .1 + rnd() * .16; h.set(['#6f7f38', '#839046', '#9a8f4e', '#55692e'][i % 4]);
+    p.push(x - Math.sin(t) * w, 0, z + Math.cos(t) * w, x + Math.sin(t) * w, 0, z - Math.cos(t) * w, x + Math.cos(a) * lean, y, z + Math.sin(a) * lean); for (let k = 0; k < 3; k++) { const f = k === 2 ? 1.1 : .55; c.push(h.r * f, h.g * f, h.b * f); } }
+  const tuft = new THREE.BufferGeometry(); tuft.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); tuft.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); tuft.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => +(i % 3 === 1)), 3)); scatter(tuft, weeds, 40, 70, dry);
+}

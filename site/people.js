@@ -12,7 +12,8 @@ const MOVE = `float y0 = position.y, ph = gait.x + (position.x > 0. ? 0. : 3.141
     transformed.y += (sin(gait.x) * gait.y * .1 + sin(gait.z * .6) * .02) * smoothstep(-.6, -1.2, position.z); transformed.x += sin(gait.z * 1.7) * .16 * smoothstep(1.15, .5, y0) * step(.84, position.z);`;
 const moving = (m, code) => { const before = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 gait;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + code); }; const key = m.customProgramCacheKey?.() ?? ''; m.customProgramCacheKey = () => key + code; return m; };
 
-export function peopleLook(scene, crowd, folk, lite) {
+const RIDERS = ['clerk', 'boy', 'clerk', 'farmer', 'boy', 'kurta'];
+export function peopleLook(scene, crowd, folk, lite, riders = []) {
   const skin = moving(tinted(.85, 0), MOVE), shade = moving(new THREE.MeshDepthMaterial(), MOVE), { clips } = folk, look = troupe(scene, folk, lite ? [2, 10, 40] : [8, 26, 80]), NEAR = lite ? [4, 13] : [8, 26];
   const cows = [[.045, 40], [.075, 130]].map(([cell, n]) => {
     const g = cow(cell), gait = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('gait', gait);
@@ -29,6 +30,10 @@ export function peopleLook(scene, crowd, folk, lite) {
       const near = d < 26 && cows[0].mesh.count < cows[0].n ? cows[0] : cows[1], i = near.mesh.count; if (i >= near.n) continue;
       near.mesh.count++; near.mesh.setMatrixAt(i, M.compose(p.set(a.x, deck(a.x, a.y), -a.y), q.setFromAxisAngle(Y, -Math.atan2(a.hx, a.hy)), size.setScalar(a.size)));
       near.mesh.setColorAt(i, hue.set(HIDES[Math.floor(a.look * HIDES.length)])); near.gait.setXYZ(i, a.phase, Math.min(.5, a.speed * .55), crowd.clock + a.sway);
+    }
+    for (const a of riders) {                                 // on motorbikes, scooters, rickshaws and tractors
+      const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;
+      const k = a.look * RIDERS.length, name = RIDERS[Math.floor(k)], dyes = DYES[name]; look.add(name, d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, a.x, a.h, a.y, a.heading, 1, dyes[Math.floor(k % 1 * dyes.length)], clips[a.clip][0], 0, 0, a.lean);
     }
     for (const [d, a] of seen.sort((a, b) => a[0] - b[0])) {                                          // the nearest get the most detail
       const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50;
