@@ -1,12 +1,13 @@
 // What moving traffic looks like and how it sounds. drive.js decides where everything goes. Models face -z.
 import * as THREE from 'three';
 import { sculpt, shape, tinted, rides } from './street.js';
+import { mirrored } from './look.js';
 
 const T = '#ffffff', INK = '#17181a', GLASS = '#1d2a31', CHROME = '#c9cdd0', SKIN = '#8a5c3e', JEANS = '#33415a', both = f => [-1, 1].flatMap(f);
 
 export function fleet(kit, scene, traffic, badge) {
   const { join, box, rod, ball, tube } = kit, P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2];
-  const { scooter, rick } = rides(kit, false), gloss = tinted(.3, .15), cloth = tinted(.85, 0);
+  const { scooter, rick } = rides(kit, false), gloss = mirrored(tinted(.3, .15), 'mix(.05, .42, 1. - step(.004, distance(vColor.rgb, vec3(' + new THREE.Color(GLASS).toArray().map(v => v.toFixed(5)) + '))))'), cloth = tinted(.85, 0);
   const wire = join([[new THREE.TorusGeometry(.87, .13, 6, 20), '#17171a', 0, 0, 0, one, [0, Math.PI / 2, 0]], [new THREE.TorusGeometry(.74, .04, 5, 20), CHROME, 0, 0, 0, one, [0, Math.PI / 2, 0]], [rod(.17, .4, 10), '#a3a7a9', 0, 0, 0, one, AX], ...[...Array(8).keys()].map(i => [rod(.012, 1.5, 3), CHROME, 0, 0, 0, one, [i * Math.PI / 8, 0, 0]])]);
   const disc = join([[rod(1, 1, 20), '#19191b', 0, 0, 0, one, AX], [rod(.62, 1.04, 14), '#a9adb0', 0, 0, 0, one, AX], ...[...Array(5).keys()].map(i => [box(1.08, .16, .2), '#3a3c3f', 0, Math.cos(i * 1.2566) * .42, Math.sin(i * 1.2566) * .42, one, [i * 1.2566, 0, 0]]), [rod(.17, 1.12, 8), '#5b5e61', 0, 0, 0, one, AX]]);
   // someone sitting: hips, hands and feet as [y, z], half the gap between knees

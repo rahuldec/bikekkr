@@ -2,6 +2,7 @@
 // Every shop name, poster and price here is invented. Shops are drawn in their own metres: x along the front, y up, z out towards the road.
 import * as THREE from 'three';
 import { man, tinted } from './street.js';
+import { mirrored } from './look.js';
 import { FRONT, DEPTH, STEP } from './plots.js';
 
 let seed = 77;
@@ -93,7 +94,7 @@ function grimeMap() {                                         // left: rain stre
 
 export function bazaar({ Mesher, join, box, rod, ball, lathe, tube, scatter, scene, far, photo, walls, lite }, { plots, at, length, W }) {
   const { map, uv } = atlas(lite ? .5 : 1), one = [1, 1, 1], V = (x, y, z) => new THREE.Vector3(x, y, z), AX = [0, 0, Math.PI / 2];
-  const plaster = photo('plaster', 2.4, { bump: 1.2 }), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), print = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .65, alphaTest: .5, side: THREE.DoubleSide });
+  const plaster = photo('plaster', 2.4, { bump: 1.2 }), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75 }), glass = ['#3d4d55', '#5b7280'].map(h => `1. - smoothstep(.004, .02, distance(sampledDiffuseColor.rgb, vec3(${new THREE.Color(h).toArray().map(v => v.toFixed(5))})))`), print = mirrored(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .65, alphaTest: .5, side: THREE.DoubleSide }), `.4 * max(${glass})`);
   const raw = new THREE.MeshStandardMaterial({ map: brickwork(), vertexColors: true, roughness: .95 }), stains = new THREE.MeshStandardMaterial({ map: grimeMap(), transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const hues = new Map(), rgb = h => Array.isArray(h) ? h : hues.get(h) ?? hues.set(h, new THREE.Color(h).toArray()).get(h), WHITE = [1, 1, 1], NONE = [0, 0, 0, 0, 0, 0, 0, 0];
   const cells = new Map(), cell = s => { const k = Math.floor(s / 44); if (!cells.has(k)) { const [x, y] = at(k * 44 + 22); cells.set(k, { x, y, wall: new Mesher(), board: new Mesher(), bits: new Mesher(), cloth: new Mesher(), brick: new Mesher(), grime: new Mesher() }); } return cells.get(k); };
@@ -216,7 +217,7 @@ export function bazaar({ Mesher, join, box, rod, ball, lathe, tube, scatter, sce
   }
   for (const s of [length * .3, length * .72]) for (const f of [1, -1]) { const [x, y, dx, dy] = at(s); O = { x, y, nx: dx * f, ny: dy * f }; const { board, bits } = cell(s); flat(board, 'banner', -3.4, 3.4, 4.6, 5.9, .02, [1, 1, 1, 1]); if (f > 0) for (const u of [-1, 1]) { const e = world([u * 3.4, 5.85, 0]), w = world([u * 6.6, 6.2, 0]); cable(bits, [e[0], e[1], -e[2]], [w[0], w[1], -w[2]], .05, .01); } }
 
-  for (const { wall, board, bits, cloth, brick, grime, x, y } of cells.values()) for (const [m, mat, reach] of [[wall, plaster, 900], [brick, raw, 900], [grime, stains, 160], [board, print, 520], [bits, solid, lite ? 110 : 200], [cloth, print, lite ? 130 : 240]]) if (m.i.length) { const mesh = m.mesh(mat); mesh.castShadow = m !== grime; mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, x, y, reach, 0]); }
+  for (const { wall, board, bits, cloth, brick, grime, x, y } of cells.values()) for (const [m, mat, reach] of [[wall, plaster, 900], [brick, raw, 900], [grime, stains, 160], [board, print, 520], [bits, solid, lite ? 110 : 200], [cloth, print, lite ? 130 : 240]]) if (m.i.length) { const mesh = m.mesh(mat); mesh.castShadow = m !== grime; mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, x, y, reach, 0]); if (m === grime || m === bits) mesh.layers.set(1); }
 
   // ---------- things that repeat ----------
   const steel = '#b9c0c3', dark = '#26282a', loop = (r, y, x, tilt) => [new THREE.TorusGeometry(r, .014, 4, 14), '#17181a', x, y, -.14, one, [tilt, tilt * .6, 0]];

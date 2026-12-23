@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Lines, newBike, step, crash, FALL } from './bike.js';
-import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline } from './look.js';
+import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
 import { Traffic } from './drive.js';
 import { fleet } from './fleet.js';
@@ -97,7 +97,7 @@ function scatter(geometry, items, size, reach, material = paint, from = 0) {   /
       mesh.setMatrixAt(i, m.compose(V(x, h, y), q.setFromAxisAngle(up, turn), new THREE.Vector3().setScalar(s)));
       if (hex) mesh.setColorAt(i, col.set(hex));
     });
-    mesh.castShadow = from <= 0; mesh.receiveShadow = true; mesh.userData.from = from; mesh.computeBoundingSphere();
+    mesh.castShadow = from <= 0; mesh.receiveShadow = true; mesh.userData.from = from; mesh.computeBoundingSphere(); if (reach < 130) mesh.layers.set(1);   // layer 1: small things that reflections leave out
     scene.add(mesh); far.push([mesh, ...middle(list), reach + size * (from ? 0 : 1), from]);
   }
 }
@@ -255,7 +255,7 @@ function tomb(x, y, h) {                                      // Sheikh Chilli: 
 function makeRider() {
   const P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2], sides = f => [-1, 1].flatMap(f);
   const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body, rider); body.add(bars); body.rotation.order = 'ZXY';
-  const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
+  const gloss = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), '.05'), metal = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), '.7', { metal: true }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   const add = (to, geo, mat = gloss) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m; };
   const arc = (z, y, r, from, to) => { const p = [], n = 14; for (const [R, up] of [[r, 1], [r + .012, 0]]) for (let i = 0; i <= n; i++) { const a = (from + (to - from) * (up ? i : n - i) / n) * Math.PI / 180; p.push([z + R * Math.cos(a), y + R * Math.sin(a)]); } return p; };
   const badge = (to, w, h, x, y, z, turn, draw) => {           // lettering and stripes on a flat panel
@@ -290,37 +290,62 @@ function makeRider() {
 
   bars.position.set(0, .88, -.42);                             // everything that turns with the handlebar
   add(bars, join([
-    [shape([[-.27, -.05], [-.29, .07], [-.2, .17], [-.1, .19], [-.05, .02], [-.14, -.07]], .22, .03), INK], [box(.2, .1, .015), '#26333a', 0, .2, -.17, one, [-.75, 0, 0]], [box(.18, .04, .09), '#19191b', 0, .2, -.06, one, [.5, 0, 0]],
-    [shape(arc(-.24, -.58, .32, 20, 150), .11, .006), INK], ...sides(s => [[rod(.018, .12), '#1a1a1a', s * .32, .18, .1, one, [0, s * -.5, Math.PI / 2]], [ball(.026), '#e88a1c', s * .19, .0, -.16], tube(P(s * .1, 0, -.14), P(s * .19, 0, -.16), .008)(INK), tube(P(s * .24, .2, .05), P(s * .31, .37, .0), .006)(INK), [ball(.062), INK, s * .33, .4, .0, [1.1, .75, .25]], tube(P(s * .075, -.1, -.07), P(s * .075, -.4, -.18), .024)(INK)])]));
-  add(bars, join([tube(P(0, .13, -.02), P(-.2, .2, .02), .012)(CHROME), tube(P(0, .13, -.02), P(.2, .2, .02), .012)(CHROME), ...sides(s => [tube(P(s * .2, .2, .02), P(s * .37, .17, .12), .012)(CHROME), tube(P(s * .075, .1, .0), P(s * .075, -.58, -.24), .015)(CHROME), tube(P(s * .24, .19, .0), P(s * .38, .17, .04), .005)(CHROME), [ball(.054), '#c6d2d8', s * .33, .4, .013, [1.1, .72, .12]]]), [box(.2, .13, .02), CHROME, 0, .015, -.312]]), metal);
+    [shape([[-.27, -.05], [-.29, .07], [-.2, .12], [-.1, .1], [-.05, .02], [-.14, -.07]], .22, .03), INK], [box(.25, .036, .135), '#141416', 0, .188, -.1, one, [.72, 0, 0]], [box(.27, .02, .03), INK, 0, .242, -.152, one, [.72, 0, 0]],
+    [shape(arc(-.24, -.58, .32, 20, 150), .11, .006), INK], ...sides(s => [[rod(.018, .12), '#1a1a1a', s * .32, .18, .1, one, [0, s * -.5, Math.PI / 2]], [ball(.026), '#e88a1c', s * .19, .0, -.16], tube(P(s * .1, 0, -.14), P(s * .19, 0, -.16), .008)(INK), tube(P(s * .24, .2, .05), P(s * .31, .37, .0), .006)(INK), [ball(.064, 24, 14), INK, s * .33, .4, .0, [1.1, .77, .25]], tube(P(s * .075, -.1, -.07), P(s * .075, -.4, -.18), .024)(INK)])]));
+  add(bars, join([tube(P(0, .13, -.02), P(-.2, .2, .02), .012)(CHROME), tube(P(0, .13, -.02), P(.2, .2, .02), .012)(CHROME), ...sides(s => [tube(P(s * .2, .2, .02), P(s * .37, .17, .12), .012)(CHROME), tube(P(s * .075, .1, .0), P(s * .075, -.58, -.24), .015)(CHROME), tube(P(s * .24, .19, .0), P(s * .38, .17, .04), .005)(CHROME)]), [box(.2, .13, .02), CHROME, 0, .015, -.312]]), metal);
   add(bars, join([[box(.18, .11, .02), '#f5f8f6', 0, .015, -.318]]));
   const front = wheel(bars, 0, -.58, -.24);
+  // the clocks: a speedometer that works, how far you have come, and a fuel gauge that always reads three quarters
+  const face = document.createElement('canvas'); face.width = 512; face.height = 264; const dial = new THREE.CanvasTexture(face); dial.colorSpace = THREE.SRGBColorSpace; dial.anisotropy = 8;
+  const clocks = new THREE.Mesh(new THREE.PlaneGeometry(.236, .122), new THREE.MeshStandardMaterial({ map: dial, emissiveMap: dial, emissive: '#ffffff', emissiveIntensity: .45, roughness: .35 })); clocks.position.set(0, .202, -.087); clocks.rotation.x = .72 - Math.PI / 2; bars.add(clocks);
+  function drawClocks(kmh, metres, braking) {
+    const g = face.getContext('2d'), turn = (v, top) => (-222 + 264 * v / top) * Math.PI / 180, needle = (x, y, a, l) => { g.strokeStyle = '#ff4a26'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - Math.cos(a) * 18, y - Math.sin(a) * 18); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); g.fillStyle = '#26282b'; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); };
+    const ring = (x, y, r) => { g.fillStyle = '#0c0d0f'; g.strokeStyle = '#8e9498'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); }; g.fillStyle = '#17181b'; g.fillRect(0, 0, 512, 264); g.textAlign = 'center'; g.textBaseline = 'middle';
+    ring(148, 132, 124); for (let v = 0; v <= 120; v += 5) { const a = turn(v, 120), big = v % 20 === 0, r = big ? 94 : 104; g.strokeStyle = v >= 40 && v <= 60 ? '#5fce6f' : '#f1f1ea'; g.lineWidth = big ? 6 : 3; g.beginPath(); g.moveTo(148 + Math.cos(a) * r, 132 + Math.sin(a) * r); g.lineTo(148 + Math.cos(a) * 115, 132 + Math.sin(a) * 115); g.stroke(); if (big) { g.fillStyle = '#f1f1ea'; g.font = '700 25px Mukta, sans-serif'; g.fillText(v, 148 + Math.cos(a) * 73, 134 + Math.sin(a) * 73); } }
+    g.fillStyle = '#c9cdd0'; g.font = '600 17px Mukta, sans-serif'; g.fillText('km/h', 148, 96); g.fillStyle = '#000'; g.fillRect(111, 156, 74, 25); g.fillStyle = '#f1f1ea'; g.font = '700 20px ui-monospace, monospace'; g.fillText((metres / 1000).toFixed(1).padStart(6, '0'), 148, 169.5);
+    needle(148, 132, turn(Math.min(120, kmh), 120), 96);
+    ring(388, 112, 88); for (let i = 0; i <= 4; i++) { const a = (-160 + 35 * i) * Math.PI / 180; g.strokeStyle = i ? '#f1f1ea' : '#ff4a26'; g.lineWidth = 6; g.beginPath(); g.moveTo(388 + Math.cos(a) * 60, 122 + Math.sin(a) * 60); g.lineTo(388 + Math.cos(a) * 74, 122 + Math.sin(a) * 74); g.stroke(); } g.fillStyle = '#f1f1ea'; g.font = '700 24px Mukta, sans-serif'; g.fillText('E', 338, 140); g.fillText('F', 438, 140); g.font = '600 17px Mukta, sans-serif'; g.fillText('FUEL', 388, 164); needle(388, 122, -55 * Math.PI / 180, 52);
+    for (const [x, on, hex, text] of [[330, kmh < 1, '#3be06a', 'N'], [388, braking, '#ff3b2a', '!'], [446, false, '#3f8fff', 'D']]) { g.fillStyle = on ? hex : '#2a2c30'; g.beginPath(); g.arc(x, 232, 16, 0, 7); g.fill(); g.fillStyle = on ? '#0b1a10' : '#55585d'; g.font = '800 20px Mukta, sans-serif'; g.fillText(text, x, 234); }
+    dial.needsUpdate = true;
+  }
+  // both mirrors share one picture of the road behind; each shows its own side of it, flipped as a mirror does
+  const rear = new THREE.WebGLRenderTarget(lite ? 256 : 640, lite ? 128 : 300, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 }), back2 = new THREE.PerspectiveCamera(34, 2.13, .3, 170), silver = new THREE.MeshBasicMaterial({ map: rear.texture });
+  for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(.0535, 28), t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i) * .56 + (s < 0 ? 0 : .44); t.setXY(i, 1 - u, .12 + t.getY(i) * .76); } const m = new THREE.Mesh(g, silver); m.scale.set(1.12, .76, 1); m.position.set(s * .33, .4, .0165); bars.add(m); }
 
-  const SHIRT = '#f08a24', JEANS = '#33415a', SKIN = '#9a6a48';
-  add(rider, sculpt([[JEANS, 0, .93, .24, .145, 0, .98, .22, .14], [SHIRT, 0, 1.02, .22, .14, 0, 1.3, .06, .155], [SHIRT, -.13, 1.35, .04, .085, .13, 1.35, .04, .085], [SKIN, 0, 1.42, .02, .055, 0, 1.5, -.01, .055],
-    ...[-1, 1].flatMap(s => [[JEANS, s * .1, .91, .2, .1, s * .19, .72, -.2, .07], [JEANS, s * .19, .72, -.2, .067, s * .19, .36, .06, .05], ['#22201f', s * .19, .32, .08, .045, s * .2, .305, -.1, .04]])], .024, .05), cloth);
-  add(rider, join([[ball(.14), '#e9e9e6', 0, 1.6, -.03, [.93, 1.06, 1.08]], [ball(.13), '#15181c', 0, 1.6, -.055, [.94, .5, 1.06]], [box(.2, .015, .02), RED, 0, 1.7, .06]]));
-  const limb = (r, hex) => add(rider, join([[rod(r, 1, 10, r * 1.15), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
-  const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.036, SKIN), hand: add(rider, join([[ball(.045), SKIN, 0, 0, 0, [1.1, .9, 1]]]), cloth) }));
-  const Y = P(0, 1, 0), d = P(0, 0, 0), tumble = new THREE.Quaternion(), lying = new THREE.Euler();
+  const SHIRT = '#f08a24', JEANS = '#33415a', SKIN = '#8a5f47';
+  const trunk = [add(rider, sculpt([[JEANS, 0, .93, .24, .145, 0, .98, .22, .14], [SHIRT, 0, 1.02, .22, .14, 0, 1.3, .06, .155], [SHIRT, -.13, 1.35, .04, .085, .13, 1.35, .04, .085], [SKIN, 0, 1.42, .02, .055, 0, 1.5, -.01, .055],
+    ...[-1, 1].flatMap(s => [[JEANS, s * .1, .91, .2, .1, s * .19, .72, -.2, .07], [JEANS, s * .19, .72, -.2, .067, s * .19, .36, .06, .05], ['#22201f', s * .19, .32, .08, .045, s * .2, .305, -.1, .04]])], .024, .05), cloth),
+  add(rider, join([[ball(.14), '#e9e9e6', 0, 1.6, -.03, [.93, 1.06, 1.08]], [ball(.13), '#15181c', 0, 1.6, -.055, [.94, .5, 1.06]], [box(.2, .015, .02), RED, 0, 1.7, .06]]))];
+  const limb = (r, hex, end = 1.15) => add(rider, join([[rod(r, 1, 14, r * end), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
+  const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.041, SKIN, .64), hand: add(rider, sculpt([[SKIN, 0, .034, .1, .0255, 0, .04, .055, .026], ...[-.029, -.01, .01, .028].flatMap((x, i) => { const r = [.0112, .0118, .0112, .0096][i], z = [-.004, -.009, -.006, .002][i];     // a fist closed round the grip
+      return [[SKIN, x * .55, .037, .06, .019, x, .036, .012 + z, .0135], [SKIN, x, .036, .012 + z, r + .0015, x * 1.04, .025, -.03 + z, r], [SKIN, x * 1.04, .025, -.03 + z, r, x * 1.04, -.008, -.036 + z, r - .0008], [SKIN, x * 1.04, -.008, -.036 + z, r - .0008, x, -.024, -.012, r - .0015]]; }),
+    [SKIN, s * -.02, .034, .066, .018, s * -.046, .018, .036, .0135], [SKIN, s * -.046, .018, .036, .0135, s * -.05, -.006, .008, .0112], [SKIN, s * -.05, -.006, .008, .0112, s * -.042, -.02, -.008, .0095]], .0042, .0055), cloth) }));
+  const watch = add(arms[0].hand, join([[new THREE.TorusGeometry(.028, .0055, 8, 24), '#2a1d16', 0, -.001, .026, [1, 1, 1.9]], [rod(.0165, .008, 20), '#c9a65a', 0, .029, .026], [rod(.0142, .0085, 20), '#f2efe4', 0, .0294, .026], [box(.0012, .001, .011), INK, 0, .0342, .021], [box(.008, .001, .0012), INK, .003, .0342, .026]])); watch.castShadow = false; watch.position.set(0, .036, .1);
+  const Y = P(0, 1, 0), d = P(0, 0, 0), tumble = new THREE.Quaternion(), turned = new THREE.Quaternion(), AWAY = P(0, 0, 1), lying = new THREE.Euler();
   const stretch = (m, a, b) => { d.subVectors(b, a); m.position.copy(a); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(Y, d.normalize()); };
   const bend = (a, b, l1, l2, out) => {                       // where the elbow goes, in the side plane
     const D = Math.min(a.distanceTo(b), l1 + l2 - .001), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)), v = b.clone().sub(a).normalize();
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
   const stop = new THREE.Mesh(box(.155, .074, .036), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .79, .901); body.add(stop);
-  return { root, rider, pose(b, braking) {
+  let gone = 0, was = null, count = 0;
+  return { root, rider, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); back2.position.copy(V(b.x - s * .6, 1.45, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15, b.y - c * 12));
+    hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
+  }, pose(b, braking, inside) {
+    if (was && Math.hypot(b.x - was[0], b.y - was[1]) < 8) gone += Math.hypot(b.x - was[0], b.y - was[1]); was = [b.x, b.y]; if (count++ % (inside ? 2 : 20) === 0) drawClocks(b.speed * 3.6, gone, braking);
+    for (const m of trunk) m.visible = !inside;
     root.position.copy(V(b.x, b.height, b.y)); root.rotation.y = -b.heading - b.slide; stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
     front.position.y = -.58 - b.heave - .66 * b.pitch; back.position.y = .3 - b.heave + .6 * b.pitch;             // the wheels stay on the ground while the springs move
     bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll;
-    if (!rider.visible) return;
     const t = FALL - b.fall, off = b.fall > 0 ? Math.min(1, t / .45, b.fall / .9) : 0, ease = off * off * (3 - 2 * off);   // thrown clear, then climbs back on
     rider.quaternion.copy(body.quaternion); rider.position.set(0, b.heave * .6 + Math.sin(Math.min(1, t / .45) * Math.PI) * (b.fall > 0 ? .35 : 0), 0);
     if (off) { rider.quaternion.slerp(tumble.setFromEuler(lying.set(-.25, b.side * -.5, b.side * -1.42)), ease); rider.position.x += b.side * .75 * ease; rider.position.z -= .5 * ease; rider.position.y += .12 * ease; }
     for (const m of arms) {
-      const hand = P(m.s * .32, .19, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = P(m.s * .2, 1.35, .04), reach = off ? hand.lerp(P(m.s * .5, 1.12 + m.s * b.side * .1, -.2), ease) : hand, elbow = bend(sh, reach, .3, .3, -1);
-      stretch(m.top, sh, elbow); stretch(m.low, elbow, hand); m.hand.position.copy(hand);
+      const hand = P(m.s * .32, .18, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = inside ? P(m.s * .3, 1.2, .5) : P(m.s * .2, 1.35, .04); if (off) hand.lerp(P(m.s * .5, 1.12 + m.s * b.side * .1, -.2), ease);
+      m.hand.position.copy(hand); m.hand.rotation.set(0, m.s * -.5 - b.steer, 0); const wrist = P(0, .036, .1).applyEuler(m.hand.rotation).add(hand), elbow = bend(sh, wrist, .3, .3, -1);
+      stretch(m.top, sh, elbow); stretch(m.low, elbow, wrist); if (m === arms[0]) watch.quaternion.copy(m.hand.quaternion).invert().multiply(turned.setFromUnitVectors(AWAY, d.subVectors(elbow, wrist).normalize()));     // the strap goes round the forearm, not the hand
     }
   } };
 }
@@ -374,13 +399,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) audio
 async function main() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const camera = new THREE.PerspectiveCamera(62, 1, .08, 3500);
+  const camera = new THREE.PerspectiveCamera(62, 1, .08, 3500); camera.layers.enable(1);
   let sharp = 1, slow = 0, quick = 0;                          // image resolution, lowered when the computer cannot keep up
   const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); fx?.size(innerHeight * renderer.getPixelRatio() * .85); };
   let film, fx; addEventListener('resize', fit); fit();
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = photo('plaster', 1.3, { bump: 1.2 }); progress(.12);
-  scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.75;
-  const sun = new THREE.DirectionalLight('#ffeed6', 4), toSun = light.sun;
+  scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; scene.add(new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45));   // the second colour is sunlight bounced up off the ground
+  const sun = new THREE.DirectionalLight('#ffd9a6', 4.6), toSun = light.sun;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
@@ -398,7 +423,7 @@ async function main() {
     ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Sannihit Sarovar', 730, 700, 830, 600],
     ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, 130); water.hidden.push(...cars.meshes, ...people.meshes);
-  fx = effects(scene); water.hidden.push(...fx.meshes); fit(); let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
+  fx = effects(scene); water.hidden.push(...fx.meshes); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0);
   const visit = ([, x, y, tx, ty]) => newBike(x, y, facing(x, y, tx, ty));
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
@@ -454,7 +479,8 @@ async function main() {
   const reset = () => { for (const r of [40, 200, 3000]) { const n = roads.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by] = n.line; b = newBike(n.x, n.y, facing(ax, ay, bx, by)); snap = true; return; } } };
 
   const held = new Set(); let touch = null, flight = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city
-  const taps = { KeyM: toggleMap, KeyV: () => { third = !third; snap = true; }, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
+  const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { flight = 1; turnView(); $('view').focus(); };
+  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { horn(); crowd.honked(b); }, KeyN: () => { muted = !muted; }, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -480,11 +506,11 @@ async function main() {
     const knock = Math.max(hit, traffic.bump(b), crowd.bump(b)); hop = false; rev(b.speed, b.fall > 0 ? 0 : throttle); hear(traffic, b);
     const dusty = !onRoad && !ghats(b.x, b.y); if (crash(b, knock)) { smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
-    const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.rider.visible = behind; rider.pose(b, brake > 0 || skid);
+    const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.pose(b, brake > 0 || skid, !behind);
     const s = Math.sin(b.heading), c = Math.cos(b.heading), up = b.height;
-    const wantEye = behind ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .2 + c * Math.sin(b.lean) * 1.5, 1.55 + up + b.heave, b.y - c * .2 - s * Math.sin(b.lean) * 1.5);
-    const wantLook = behind ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .7 + up + b.pitch * 9, b.y + c * 10);
-    const k = snap || !behind ? 1 : 1 - Math.exp(-dt * (7 + b.speed * .15)); if (snap) tick = 0; snap = false;
+    const wantEye = behind ? V(b.x - s * 4.4, 2.1 + up * .6, b.y - c * 4.4) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
+    const wantLook = behind ? V(b.x + s * 5, 1.5 + up * .6, b.y + c * 5) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
+    const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * (7 + b.speed * .15)); if (snap) tick = 0; snap = false;
     eye.lerp(wantEye, k); look.lerp(wantLook, k);
     camera.position.copy(eye);
     if (flight < 1) {
@@ -513,11 +539,13 @@ async function main() {
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - b.x, y - b.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    people.draw(camera); cars.draw(camera);
+    people.draw(camera); cars.draw(camera); count++;
+    if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); } else if (count % (sharp < .9 ? 9 : 4) === 0) around.look(b.x, -b.y);
+    if (moved || count % (behind ? 20 : lite || sharp < .9 ? 6 : 3) === 1) rider.mirrors(renderer, b, unseen);
     film.render(now / 1000, FAR * (1 + (1 - flight) * 5));
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera, crash };
+  window.ride = { VIEWS, get bike() { return b; }, set: (x, y, h) => { b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });
