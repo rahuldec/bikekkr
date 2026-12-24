@@ -12,6 +12,8 @@ import { STRIDE, loadFolk, posed, stills } from './folk.js';
 import { Foot } from './foot.js';
 import { ambience } from './ambience.js';
 import { flock } from './flock.js';
+import { Mission, GHAT } from './mission.js';
+import { diyas } from './diyas.js';
 import { effects } from './effects.js';
 import { rath, temple, banks, tower, tricolour } from './sarovar.js';
 import { ghatLife, AARTI } from './ghat.js';
@@ -432,6 +434,17 @@ async function main() {
   const ground0 = stills.filter(a => a.clip === 'idle' && a.h === 0 && paved(a.x, a.y)); for (const a of ground0) { crowd.settle(a); stills.splice(stills.indexOf(a), 1); }      // people standing on the ghats can step aside and look round, like those in the street
   const walker = new Foot(walls, upper, bathing), geese = flock(scene, life.geese, lite); water.hidden.push(geese.mesh); unseen.push(geese.mesh);
   let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
+  // the mission: a flower seller west of the aarti, a lamp seller east of it, and the steps beside the aarti itself
+  const lamps = diyas(scene, { join, ball, lathe }, WATER); water.hidden.push(...lamps.meshes); unseen.push(...lamps.meshes);
+  const seller = (x, y) => { const [sx, sy] = life.stalls.reduce((p, q) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(q[0] - x, q[1] - y) ? p : q), w = walker.wade(sx, sy, 20); return [sx + w.nx * 2.8, sy + w.ny * 2.8]; };
+  const edge = walker.wade(...AARTI, 20), task = new Mission(seller(-195, 284), seller(439, 179), [edge.x + edge.ny * 10, edge.y - edge.nx * 10]);
+  const mission = () => { if (task.on) task.stop(); else { task.start(); lamps.clear(); } }, chime = (n, x, y) => { for (let i = 0; i < n; i++) setTimeout(() => sound?.play('bell', x, y, .7, 20), i * 900); };
+  const offer = () => {                                        // one lamp set down on the water in front of the walker
+    const w = walker.wade(foot.x, foot.y, 6), aside = [-1.1, 1.1, -.65, .65, 1.6][task.lit]; lamps.float(foot.x + w.nx * .8 - w.ny * aside, foot.y + w.ny * .8 + w.nx * aside, [w.nx, w.ny]);      // to the sides, or your own back would hide them
+    sound?.play('splash', foot.x, foot.y, .15);
+    if (task.float() !== 'won') return; chime(3, ...AARTI); while (!night.on) turnNight();      // night comes, and everyone else's lamps with it
+    for (let i = 0; i < 48; i++) { const k = (Math.random() - .5) * 70, o = 5 + Math.random() * 20, x = edge.x - w.ny * k + w.nx * o, y = edge.y + w.nx * k + w.ny * o; if (Math.abs(k) > 4 || o > 7) lamps.float(x, y, [w.nx * .3, w.ny * .3], 1 + Math.random() * 7); }
+  };
   const visit = ([, x, y, tx, ty]) => { foot = null; leaving = false; return newBike(x, y, facing(x, y, tx, ty)); };
   // off the bike (it brakes first), or on again; from far away the bike comes to the player
   const board = () => {
@@ -439,9 +452,9 @@ async function main() {
     if (!byBike()) { const w = !foot.level && walker.wade(foot.x, foot.y, 5), to = w && w.o > -1 ? [w.x - w.nx, w.y - w.ny] : [foot.x, foot.y]; b = Object.assign(newBike(...to, foot.heading), { level: foot.level }); }
     foot = null; swap = true;
   }, byBike = () => Math.hypot(foot.x - b.x, foot.y - b.y) < 2.6 && Math.abs(foot.level - (b.level ?? 0)) < 1;
-  const rest = () => { if (!foot) return; if (foot.sit) { foot.sit = null; return; } const sit = walker.seat(foot, life.bench, [...stills, ...crowd.list]); Object.assign(foot, { sit, x: sit.x, y: sit.y, h: sit.h, heading: sit.heading, speed: 0 }); };
+  const rest = () => { if (!foot) return; if (task.ready(foot)) return offer(); if (foot.sit) { foot.sit = null; return; } const sit = walker.seat(foot, life.bench, [...stills, ...crowd.list]); Object.assign(foot, { sit, x: sit.x, y: sit.y, h: sit.h, heading: sit.heading, speed: 0 }); };
   const label = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  for (const [id, f] of [['board', board], ['rest', rest]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
+  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
     const el = document.createElement('button'); el.textContent = v[0]; $('go').append(el);
@@ -469,7 +482,8 @@ async function main() {
       for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, 9, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; d.strokeText(name, a, c - 18); d.fillStyle = '#3a1d12'; d.fillText(name, a, c - 18); }
     }
     g.drawImage(drawn, 0, 0);
-    const me = foot ?? b, k = chart.width / (chart.clientWidth || 1000), [x, y] = spot(me.x, me.y), beat = calm ? .5 : performance.now() / 1400 % 1;      // k keeps the marker the same size on any screen
+    const me = foot ?? b, k = chart.width / (chart.clientWidth || 1000); if (task.on) { g.fillStyle = '#ffc93c'; g.strokeStyle = '#2b1a14'; g.lineWidth = 3 * k; g.beginPath(); g.arc(...spot(...task.to), 9 * k, 0, 7); g.fill(); g.stroke(); }
+    const [x, y] = spot(me.x, me.y), beat = calm ? .5 : performance.now() / 1400 % 1;      // k keeps the marker the same size on any screen
     g.fillStyle = `rgba(20, 99, 255, ${.42 * (1 - beat)})`; g.beginPath(); g.arc(x, y, (12 + beat * 24) * k, 0, 7); g.fill();
     g.save(); g.translate(x, y); g.rotate(me.heading); arrow(g, 13 * k); g.restore();
     g.font = `700 ${14 * k}px Mukta, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = 'You are here', w = g.measureText(text).width + 18 * k, tx = Math.max(w / 2 + 4 * k, Math.min(chart.width - w / 2 - 4 * k, x)), ty = y + (y > chart.height - 60 * k ? -34 : 34) * k;
@@ -484,7 +498,8 @@ async function main() {
     const g = mini.getContext('2d'), R = size / 2, z = R / (SEEN * PX), dot = R / 75; g.save(); g.fillStyle = '#efe6d2'; g.fillRect(0, 0, size, size); g.translate(R, R * 1.2); g.rotate(-face); g.scale(z, z); g.drawImage(patch, -(me.x - px0 + REACH) * PX, -(py0 - me.y + REACH) * PX); g.restore();
     const mark = (x, y) => { const dx = x - me.x, dy = y - me.y, s = Math.sin(face), c = Math.cos(face); return [(dx * c - dy * s) * z * PX, -(dx * s + dy * c) * z * PX]; };
     for (const [, , , x, y] of VIEWS) { const [u, v] = mark(x, y); if (Math.hypot(u, v + R * .2) < R * .95) { g.fillStyle = '#b3261e'; g.strokeStyle = '#fff'; g.lineWidth = 2 * dot; g.beginPath(); g.arc(R + u, R * 1.2 + v, 5 * dot, 0, 7); g.stroke(); g.fill(); } }
-    if (foot) { const [u, v] = mark(b.x, b.y), far = Math.min(1, R * .8 / (Math.hypot(u, v + R * .2) || 1)); g.fillStyle = '#f07818'; g.strokeStyle = '#fff'; g.lineWidth = 2 * dot; g.beginPath(); g.arc(R + u * far, R * 1.2 + v * far, 7 * dot, 0, 7); g.stroke(); g.fill(); }      // the bike, at the rim when far off
+    const pin = (x, y, hue) => { const [u, v] = mark(x, y), up = R * .2, d = Math.hypot(u, v + up) || 1, far = Math.min(1, R * .8 / d); g.fillStyle = hue; g.strokeStyle = '#fff'; g.lineWidth = 2 * dot; g.beginPath(); g.arc(R + u * far, R + (v + up) * far, 7 * dot, 0, 7); g.stroke(); g.fill(); };      // at the rim when far off
+    if (foot) pin(b.x, b.y, '#f07818'); if (task.on) pin(...task.to, '#ffc93c');
     const nx = -Math.sin(face) * R * .84, ny = -Math.cos(face) * R * .84; g.fillStyle = '#2b1a14'; g.beginPath(); g.arc(R + nx, R + ny, 9 * dot, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `700 ${12 * dot}px Mukta, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', R + nx, R + ny + dot);
     g.save(); g.translate(R, R * 1.2); arrow(g, 10 * dot); g.restore();
   }
@@ -502,7 +517,7 @@ async function main() {
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
   const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
   const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').textContent = night.next; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
-  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyF: board, KeyE: rest };
+  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyF: board, KeyE: rest, KeyG: mission };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -536,7 +551,7 @@ async function main() {
     }
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: 2, W: .8, solid: true }] : [];
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked]);
-    crowd.update(dt, me); geese.update(dt, me, call);
+    crowd.update(dt, me); geese.update(dt, me, call); { const now = flight === 1 && task.update(dt, me); if (now === 'got') { sound?.play('ram1', me.x, me.y, .7); chime(1, me.x, me.y); } }
     const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : [traffic.bump(me), crowd.bump(me)])); hop = false; rev(Math.max(0, b.speed), b.fall > 0 ? 0 : throttle, !foot); hear(traffic, me);
     const dusty = !smooth; if (!foot && crash(b, knock)) { leaving = false; smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 && !foot ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
@@ -585,7 +600,11 @@ async function main() {
       if (slow > 45 && sharp > .55) { sharp -= .15; slow = quick = 0; fit(); } else if (quick > 900 && sharp < 1) { sharp = Math.min(1, sharp + .15); quick = 0; fit(); }
     }
     if ($('map').open) { if (tick % 2 === 0) drawMap(); } else if (tick % 2 === 0) drawMini();
-    label('board', !foot ? 'Get off' : byBike() ? 'Get on' : 'Call bike'); label('rest', foot?.sit ? 'Stand up' : 'Sit'); document.body.classList.toggle('walking', !!foot);
+    label('board', !foot ? 'Get off' : byBike() ? 'Get on' : 'Call bike'); label('rest', task.ready(foot) ? 'Float a diya' : foot?.sit ? 'Stand up' : 'Sit'); document.body.classList.toggle('walking', !!foot);
+    if (tick % 5 === 0) {
+      const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !task.on && !task.note; label('missionkey', task.on ? 'End mission' : 'Mission');
+      if (!$('task').hidden) { label('goal', task.say(me, foot, !lite)); label('left', [task.stage > 0 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, 0)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
+    }
     if (tick % 5 === 0) $('kmh').textContent = Math.round(Math.abs(b.speed) * 3.6);
     if (tick++ % 15 === 0) {
       const kept = []; for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); const { tall, wide } = m.userData; m.userData.seems = tall ? tall / Math.max(1, d - wide) : 9; m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)) && (m.userData.seems > .0035 || from); if ((m.visible || m.userData.inReach && from > 0) && away.has(m)) kept.push(m); }
@@ -594,7 +613,7 @@ async function main() {
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - me.x, y - me.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    cars.draw(camera); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
+    lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
@@ -602,6 +621,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, set: (x, y, h) => { foot = null; b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, task, lamps, set: (x, y, h) => { foot = null; b = newBike(x, y, h); snap = true; }, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });

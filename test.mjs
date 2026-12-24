@@ -164,3 +164,13 @@ import { Foot, WALK, RUN } from './site/foot.js';
   let met = 0; for (let k = 0; k < 40; k++) { c = one(1, 2); for (let i = 0; i < 400; i++) c.update(1 / 60, { ...me, foot: true }); met += c.cries.filter(x => x.why === 'ram').length; } assert(met > 8 && met < 36, 'some say Ram Ram');
 }
 console.log('on foot ok');
+
+import { Mission, TIME, LAMPS } from './site/mission.js';
+{                                                             // the mission: two stops, then five lamps in the water, before time runs out
+  const m = new Mission([0, 0], [100, 0], [50, 50]), at = (x, y, more) => ({ x, y, speed: 0, level: 0, ...more }), foot = at(52, 50, { h: -.8 });
+  assert(!m.on && m.update(1, at(0, 0)) === null); m.start(); m.update(TIME * 2, at(30, 0)); assert(m.on && m.left === TIME, 'the clock waits for the first stop');
+  assert(!m.update(.1, at(0, 0, { speed: 9 })) && !m.update(.1, at(0, 0, { level: 3 }))); assert.equal(m.update(.1, at(1, 1)), 'got'); assert(!m.ready(foot)); assert.equal(m.update(.1, at(100, 1)), 'got');
+  assert(!m.ready(null) && !m.ready({ ...foot, h: 0 }) && !m.ready({ ...foot, x: 90 }) && m.ready(foot)); for (let i = 1; i < LAMPS; i++) assert.equal(m.float(), 'lit'); assert.equal(m.float(), 'won'); assert(!m.on && m.won && !m.ready(foot));
+  m.start(); assert(m.lit === 0 && !m.won); m.update(.1, at(0, 0)); assert.equal(m.update(TIME, at(9, 9)), 'late'); assert(!m.on && !m.won && m.note > 0);
+}
+console.log('mission ok');
