@@ -211,3 +211,7 @@ console.log('boat ok');
   let was = moment(0); for (let t = .02; t < ROUND - .02; t += .02) { const m = moment(t); assert(m.lap >= 0 && m.lap < 1 && m.hail >= 0 && m.hail <= 1 && m.turn >= was.turn - 1e-9 && m.turn - was.turn < .06); was = m; } assert(Math.abs(was.turn - 2 * Math.PI) < .01);      // the priests turn once round to all four sides, smoothly
   console.log('aarti and smooth clips ok');
 }
+{                                                             // every sound the game asks for is there
+  const names = readFileSync('site/ambience.js', 'utf8').split('\n').slice(1, 3).join().match(/(?<=')\w+(?=')/g); assert(names.length > 35); for (const k of names) assert(readFileSync(`site/sounds/${k}.mp3`).length > 500, k);
+  console.log('sounds ok');
+}

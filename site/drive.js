@@ -4,7 +4,7 @@ import { Lines } from './bike.js';
 // length, width, wheelbase, narrowest road, share of traffic, eagerness, pull-away
 export const KINDS = {
   bike: { L: 2, W: .75, base: 1.25, road: 4.5, share: 38, pace: 1.1, a: 2.4 }, scooter: { L: 1.9, W: .75, base: 1.15, road: 4.5, share: 20, pace: 1, a: 2.2 },
-  rick: { L: 2.9, W: 1.15, base: 1.9, road: 4.5, share: 15, pace: .62, a: 1.2 }, car: { L: 3.7, W: 1.6, base: 2.3, road: 4.5, share: 15, pace: 1, a: 2 },
+  rick: { L: 2.9, W: 1.15, base: 1.9, road: 4.5, share: 15, pace: .62, a: 1.2 }, car: { L: 3.45, W: 1.5, base: 2.36, road: 4.5, share: 15, pace: 1, a: 2 },
   jeep: { L: 4.2, W: 1.75, base: 2.6, road: 5.5, share: 7, pace: 1, a: 1.8 }, bus: { L: 9.6, W: 2.4, base: 5.2, road: 7, share: 3, pace: .8, a: 1 }, tractor: { L: 7.4, W: 1.8, base: 1.8, road: 5.5, share: 3, pace: .5, a: .9 },
 };
 const PACE = w => w < 5 ? 6.5 : w < 7 ? 8.5 : w < 8 ? 11 : 13.5, LANE = w => w / 4;

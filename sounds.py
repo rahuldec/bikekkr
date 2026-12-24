@@ -1,11 +1,14 @@
-"""Makes site/sounds/*.mp3: the voices are Kokoro (offline), everything else is computed here. Run with the Kokoro venv, then ffmpeg does the mp3s."""
+"""Makes site/sounds/*.mp3: the voices are Kokoro (offline), everything else is computed here. Run with the Kokoro venv, then ffmpeg does the mp3s. Name sounds after it to make only those."""
 import os, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, sosfiltfilt, resample
 R = 24000; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'site/sounds'); rng = np.random.default_rng(7)
 SHOUTS = {'man1': ('hm_psi', 'अरे भाई, देख के!'), 'man2': ('hm_omega', 'ओ भाई, धीरे चला!'), 'man3': ('hm_psi', 'अरे, संभल के!'), 'woman1': ('hf_beta', 'अरे भैया, देख के चलाओ!'), 'woman2': ('hf_alpha', 'हाय राम! धीरे चलाओ!'),
           'horn1': ('hm_omega', 'हॉर्न क्यों बजा रहा है भाई?'), 'horn2': ('hf_beta', 'अरे, इतना हॉर्न मत बजाओ!'), 'ram1': ('hm_psi', 'राम राम भाई!'), 'ram2': ('hf_beta', 'राम राम जी!'),
-          'sell1': ('hm_omega', 'फूल ले लो! दीये ले लो!'), 'sell2': ('hf_alpha', 'ताज़े फूल! पूजा के फूल ले लो!')}
+          'sell1': ('hm_omega', 'फूल ले लो! दीये ले लो!'), 'sell2': ('hf_alpha', 'ताज़े फूल! पूजा के फूल ले लो!'),
+          'chai': ('hm_omega', 'चाय! गरम चाय!'), 'sabzi': ('hm_psi', 'सब्ज़ी ले लो! ताज़ी सब्ज़ी!'), 'gol': ('hm_omega', 'गोलगप्पे! चटपटे गोलगप्पे!'), 'boat': ('hm_psi', 'आओ जी, नाव की सैर करो!')}
+GITA = {'gita1': 'यदा यदा हि धर्मस्य ग्लानिर्भवति भारत। अभ्युत्थानमधर्मस्य तदात्मानं सृजाम्यहम्।', 'gita2': 'कर्मण्येवाधिकारस्ते मा फलेषु कदाचन। मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि।'}
+SHYAM = ('हारे का सहारा', 'बाबा श्याम हमारा')
 JAI = 'हर हर महादेव!'
 CHANT = 'ॐ नमो भगवते वासुदेवाय।'
 band = lambda x, lo, hi: sosfilt(butter(2, [lo, hi], 'band', fs=R, output='sos'), x)
@@ -16,7 +19,7 @@ def voices():
     from mlx_audio.tts.models.kokoro.pipeline import KokoroPipeline
     name = 'mlx-community/Kokoro-82M-bf16'; pipe = KokoroPipeline(lang_code='h', model=load_model(name), repo_id=name)
     say = lambda text, voice, speed=1.: np.concatenate([np.asarray(r.audio).reshape(-1) for r in pipe(text, voice=voice, speed=speed)])
-    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')]
+    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, 'hm_omega', .78) for k, t in GITA.items()}, [[say(t, v, .8) for t in SHYAM] for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')]
 
 def trim(x):
     on = np.where(np.abs(x) > .02 * np.abs(x).max())[0]; return x[max(0, on[0] - 400):on[-1] + 1800]
@@ -79,6 +82,58 @@ def shankh():                                                # a conch: a breath
     for s, a in ((.07, .3), (.16, .26), (.31, .2), (.52, .14), (.83, .08)): k = int(s * R); wet[k:] += low(x, 1900)[:-k] * a
     return wet
 
+def speaker(x):                                              # a tin loudspeaker on a pole, and its echo off the buildings
+    x = trim(x); x = np.concatenate([x / np.abs(x).max(), np.zeros(int(1.6 * R))]); x = np.tanh(band(x, 420, 3400) * 3); wet = x.copy()
+    for d, a in ((.11, .3), (.24, .24), (.43, .16), (.71, .1)): k = int(d * R); wet[k:] += low(x, 2200)[:-k] * a
+    return wet
+
+def drum(hz, d, drop=.35):                                   # a skin that starts sharp and settles
+    s = np.arange(int(d * R)) / R; return np.sin(2 * np.pi * (hz * s + hz * drop * .03 * (1 - np.exp(-s / .03)))) * np.exp(-s * 3.6 / d) + rng.normal(size=len(s)) * np.exp(-s * 300) * .3
+
+def kirtan(raw):                                             # at the Shyam temple: one voice leads, the rest answer, over harmonium, dholak and hand cymbals
+    beat = .46; long = beat * 8; out = np.zeros(int(long * 8 * R)); sa = 146.8; r = 9/8; g = 5/4; m = 4/3; p = 3/2; d = 5/3
+    T = [[p, p, d, p, m, g, m, m], [g, g, m, g, r, r, 1, 1]] * 2 + [[2, 2, 15/8, 2, d, p, d, d], [p, d, p, m, g, r, 1, 1]] * 2
+    for b, tune in enumerate(T):
+        lead = b % 4 < 2
+        for k in (range(1) if lead else range(4)): put(out, sung(raw[k][b % 2], sa * (1 if k < 2 else 2) * np.array(tune) * (1 + (k - 1.5) * .003), long - .3), b * long + k * .014, .42 if lead else .22)
+        for i, note in enumerate(tune):
+            s = np.arange(int((beat + .08) * R)) / R; reed = sum((2 * (sa * 2 * note * f * s % 1) - 1) * a for f, a in ((1, .5), (1.004, .4), (2, .25))); put(out, low(reed, 2400) * np.minimum(1, s * 30) * np.minimum(1, (s[-1] - s) * 14), b * long + i * beat, .05)
+    for i in range(8 * 16):
+        at = i * beat / 2; put(out, bell(2600, .3, ((1, 1, .5), (1.51, .6, .4), (2.3, .4, .3))), at, .06 if i % 4 == 2 else .025)
+        if i % 8 in (0, 3, 6): put(out, drum(82, .34), at, .32)
+        if i % 8 in (2, 4, 5, 7): put(out, drum(330, .11), at, .15)
+    wet = out.copy()
+    for t, a in ((.07, .24), (.15, .16), (.29, .1)): wet += np.roll(low(out, 3000), int(t * R)) * a
+    return wet
+
+def city():                                                  # the town beyond the trees: a hum, engines going by, horns far off
+    n = 18 * R; out = noise(18, -1.1) * .5
+    for _ in range(9): s = np.arange(int(rng.uniform(3, 5) * R)) / R; f = rng.uniform(38, 85); put(out, low((s * f * (1 - .04 * s) % 1) * 2 - 1, 420) * np.sin(np.pi * s / s[-1]) ** 2, rng.uniform(0, 18), rng.uniform(.05, .13))
+    for _ in range(13):
+        f = rng.choice([392, 415, 440, 523, 620]); at = rng.uniform(0, 18); a = rng.uniform(.02, .07)
+        for k in range(rng.integers(1, 4)): s = np.arange(int(rng.uniform(.1, .32) * R)) / R; put(out, low(np.sign(np.sin(2 * np.pi * f * s)) + np.sign(np.sin(2 * np.pi * f * 1.26 * s)), 1300) * np.sin(np.pi * s / s[-1]) ** .4, at + k * .4, a)
+    return out
+
+def throat(f, d, mouth, rough=.1):                           # an animal's call: a buzz at pitch f through a mouth of [low, high, loudness] bands, each opening over the call
+    n = int(d * R); k = np.arange(n) / n; hz = f(k) * (1 + low(rng.normal(size=n), 60) * rough); buzz = 2 * (np.cumsum(hz) / R % 1) - 1 + rng.normal(size=n) * rough * 2; x = sum(band(buzz, lo, hi) * a(k) for lo, hi, a in mouth); x = x / np.abs(x).max() * np.minimum(1, k * d * 30) * np.minimum(1, (1 - k) * d * 9)
+    wet = np.concatenate([x, np.zeros(R // 2)])
+    for t, a in ((.09, .16), (.21, .1)): i = int(t * R); wet[i:] += low(wet, 1800)[:-i] * a
+    return wet
+
+def moo(hz): return throat(lambda k: hz * (.78 + .34 * np.sin(np.pi * k ** .7)), 1.9, ((90, 330, lambda k: 1 - .3 * k), (380, 800, lambda k: np.sin(np.pi * k ** .8) ** 2 * .9), (900, 1500, lambda k: np.sin(np.pi * k) ** 3 * .35)), .05)
+def peacock(): one = throat(lambda k: 640 + 520 * np.sin(np.pi * k ** .75), .72, ((600, 1500, lambda k: 1 - .4 * k), (1700, 3200, lambda k: np.sin(np.pi * k) * .9)), .05); return np.concatenate([one, one * .9, one * .7])
+def crow(): return np.concatenate([throat(lambda k, h=h: h * (1 - .14 * k), .3, ((800, 1900, lambda k: 1 + 0 * k), (2100, 3600, lambda k: .6 + 0 * k)), .35)[:int(.44 * R)] for h in (430, 445, 425)])
+
+def train():                                                 # from Kurukshetra Junction, a couple of kilometres off: two long horns, then the wheels over the joints
+    out = np.zeros(int(9.5 * R))
+    for at, d in ((.1, 1.5), (2, 2.6)): s = np.arange(int(d * R)) / R; x = sum(np.sign(np.sin(2 * np.pi * f * s)) for f in (311, 370, 466)); put(out, low(x, 1000) * np.minimum(1, s * 9) * np.minimum(1, (d - s) * 5), at, .3)
+    s = np.arange(int(5.5 * R)) / R; put(out, low(rng.normal(size=len(s)), 260) * np.sin(np.pi * s / 5.5) ** 1.5, 3.6, .9)
+    for i in range(9):
+        for k in (0, .13): put(out, drum(120, .1), 4 + i * .52 + k, .2 * np.sin(np.pi * (i + 1) / 10))
+    wet = out.copy()
+    for t, a in ((.23, .4), (.51, .3), (.94, .2), (1.4, .1)): i = int(t * R); wet[i:] += low(out, 700)[:-i] * a
+    return wet
+
 def murmur(raw):                                             # many people talking at once, too far off to follow
     out = np.zeros(12 * R); words = [trim(x) for x in raw]
     for i in range(150): x = words[i % len(words)]; r = rng.uniform(.84, 1.14); put(out, resample(x, int(len(x) * r)), rng.uniform(0, 12), rng.uniform(.2, 1))
@@ -138,7 +193,8 @@ def save(name, x, loop=False, peak=.8, rate='48k'):
     with tempfile.NamedTemporaryFile(suffix='.wav') as f: sf.write(f.name, x, R); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-ac', '1', '-b:a', rate, f'{OUT}/{name}.mp3'], check=True)
     print(f'{name:9} {len(x) / R:5.1f}s rms {np.sqrt(np.mean(x ** 2)):.3f} {os.path.getsize(f"{OUT}/{name}.mp3") // 1024} KB')
 
-os.makedirs(OUT, exist_ok=True); lines, raw, jai = voices(); save('jai', together(jai)); save('shankh', shankh())
-for k, x in lines.items(): save(k, shout(x))
-save('chant', chant(raw), True); save('murmur', murmur(list(lines.values())), True); save('water', water(), True); save('birds', birds(), True); save('crickets', crickets(), True); save('flute', flute(), True)
-save('bell', bell(196, 5)); save('goose', goose()); save('wings', wings()); save('bark1', bark(560)); save('bark2', np.concatenate([bark(520), bark(610, .15)])); save('step', foot(False)); save('splash', foot(True))
+os.makedirs(OUT, exist_ok=True); lines, raw, jai, gita, shyam = voices(); LOOP = {'chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city'}
+MAKE = {'jai': lambda: together(jai), 'shankh': shankh, **{k: lambda x=x: shout(x) for k, x in lines.items()}, 'chant': lambda: chant(raw), 'murmur': lambda: murmur([lines[k] for k in list(SHOUTS)[:11]]), 'water': water, 'birds': birds, 'crickets': crickets, 'flute': flute,
+        'bell': lambda: bell(196, 5), 'goose': goose, 'wings': wings, 'bark1': lambda: bark(560), 'bark2': lambda: np.concatenate([bark(520), bark(610, .15)]), 'step': lambda: foot(False), 'splash': lambda: foot(True),
+        **{k: lambda x=x: speaker(x) for k, x in gita.items()}, 'kirtan': lambda: kirtan(shyam), 'city': city, 'moo1': lambda: moo(150), 'moo2': lambda: moo(118), 'peacock': peacock, 'crow': crow, 'train': train}
+for k in sys.argv[1:] or MAKE: save(k, MAKE[k](), k in LOOP)
