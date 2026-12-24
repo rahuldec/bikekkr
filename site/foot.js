@@ -24,7 +24,7 @@ export class Foot {
   }
   // where the player stands after getting off: beside the bike, on whichever side is free
   off(b) {
-    const s = Math.sin(b.heading), c = Math.cos(b.heading), walls = b.level > 1.9 ? this.upper.walls : this.walls, free = k => ![.4, .7, 1].some(t => walls.nearest(b.x + c * k * t, b.y - s * k * t, R)), side = [-.85, .85].find(free) ?? 0;
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), walls = b.level > 1.9 ? this.upper.walls : this.walls, free = k => ![.4, .7, 1].some(t => walls.nearest(b.x + c * k * t, b.y - s * k * t, R)), side = (b.car ? [1.3, -1.3] : [-.85, .85]).find(free) ?? 0;      // a rider gets down on the left, an Indian driver on the right
     return { x: b.x + c * side, y: b.y - s * side, heading: b.heading, speed: 0, level: b.level ?? 0, h: null, lean: 0, fall: 0, height: 0, cycle: 0, sit: null, foot: true };
   }
   // go: which way to walk on the map, up to 1 long; bike: the parked bike, which is solid
@@ -36,7 +36,7 @@ export class Foot {
     const clear = (x, y, gap) => { const d = Math.hypot(p.x - x, p.y - y); if (d < gap && d) { p.x = x + (p.x - x) / d * gap; p.y = y + (p.y - y) / d * gap; } };
     for (let i = 0; i < n; i++) {
       p.x += Math.sin(p.heading) * p.speed * dt / n; p.y += Math.cos(p.heading) * p.speed * dt / n;
-      if (bike && Math.abs((bike.level ?? 0) - p.level) < 1) for (const k of [-.55, 0, .55]) clear(bike.x + Math.sin(bike.heading) * k, bike.y + Math.cos(bike.heading) * k, .5);
+      if (bike && Math.abs((bike.level ?? 0) - p.level) < 1) for (const k of bike.car ? [-1.2, -.4, .4, 1.2] : [-.55, 0, .55]) clear(bike.x + Math.sin(bike.heading) * k, bike.y + Math.cos(bike.heading) * k, bike.car ? 1 : .5);
       for (let k = 0; k < 3; k++) { const h = walls.nearest(p.x, p.y, R); if (!h || !h.d) break; clear(h.x, h.y, R); }
       const { at: [ax, ay], out: [ox, oy], long, half } = PIER, o = (p.x - ax) * ox + (p.y - ay) * oy, t = (p.x - ax) * oy - (p.y - ay) * ox;
       if (!up && o > 1 && o < long + 1 && Math.abs(t) < half + .3) { const s = Math.max(-half + .25, Math.min(half - .25, t)), l = Math.min(long - .3, o); p.x = ax + ox * l + oy * s; p.y = ay + oy * l - ox * s; }      // along the jetty, held by its rails

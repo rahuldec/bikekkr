@@ -30,7 +30,7 @@ export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, 
 
 export const FALL = 3.4;                                      // seconds from hitting the ground to riding again
 export function crash(b, knock) {                             // a hard enough hit throws the rider off, away from what was hit
-  if (knock < 8.5 || b.fall > 0) return false;
+  if (b.car || knock < 8.5 || b.fall > 0) return false;
   const right = b.nx * Math.cos(b.heading) - b.ny * Math.sin(b.heading); b.side = Math.abs(right) > .15 ? Math.sign(right) : b.lean < 0 ? -1 : 1;
   b.fall = FALL; b.speed *= .4; b.heaveV -= .8; return true;
 }
@@ -38,10 +38,10 @@ export function crash(b, knock) {                             // a hard enough h
 export function step(b, input, walls, onRoad, dt) {
   const before = b.speed, down = b.fall > 0; if (down) { b.fall = Math.max(0, b.fall - dt); input = { throttle: 0, brake: 1, steer: 0 }; }
   const skid = !!input.skid && b.speed > 1.5 && b.height === 0;
-  const top = input.sprint ? 32.9 : 19.4;                  // 100 and 60 km/h once drag is counted
+  const top = input.sprint ? 32.9 : 34;                    // both reach about 100 km/h once drag is counted; sprint gets there sooner
   // changing up lets go of the power for a moment; low gears pull harder, and a closed throttle holds the bike back
   b.shift = Math.max(0, b.shift - dt); if (b.gear < 3 && b.speed > GEARS[b.gear]) { b.gear++; b.shift = SHIFT; } else if (b.gear && b.speed < GEARS[b.gear - 1] - 1.5) b.gear--;
-  let a = input.throttle * (input.sprint ? 6.2 : 4.4) * PULL[b.gear] * (b.shift > 0 ? .15 : 1) * Math.max(0, 1 - b.speed / top) * (skid ? .3 : 1) - (input.throttle || b.height ? 0 : .7 * Math.min(1, b.speed / 5)) - Math.max(input.brake * 6.5, skid ? 3.6 : 0) - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
+  let a = input.throttle * (input.sprint ? 6.2 : 4.8) * PULL[b.gear] * (b.shift > 0 ? .15 : 1) * Math.max(0, 1 - b.speed / top) * (skid ? .3 : 1) - (input.throttle || b.height ? 0 : .7 * Math.min(1, b.speed / 5)) - Math.max(input.brake * 6.5, skid ? 3.6 : 0) - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
   // brake still held after stopping: the rider walks the bike backwards, slowly
   const back = !!input.back && !down && !input.throttle && !skid && b.speed <= 0 && b.height === 0; b.still = back ? b.still + dt : 0;
   if (b.speed < 0 || b.still > .3) b.speed = back ? Math.max(-1.9, b.speed - 2.4 * dt) : Math.min(0, b.speed + 6 * dt); else b.speed = Math.max(0, b.speed + a * dt);
@@ -77,12 +77,14 @@ export function step(b, input, walls, onRoad, dt) {
   if (knock > 0 && b.speed > 1 && knock < b.speed) {          // brushing along a wall or a rail turns the bike to follow it
     const right = b.nx * Math.cos(b.heading) - b.ny * Math.sin(b.heading); b.heading += Math.sign(right) * Math.min(2.2 * dt, Math.asin(Math.min(1, knock / (b.speed + knock))));
   }
-  // springs: the nose dives under braking, the back squats under power, bad ground shakes both
+  springs(b, before, onRoad, dt); return knock;
+}
+export function springs(b, before, onRoad, dt) {
+  // the nose dives under braking, the back squats under power, bad ground shakes both
   const push = Math.max(-9, Math.min(5, (b.speed - before) / Math.max(dt, .001))), rough = (onRoad ? .045 : .42) * Math.min(1, Math.abs(b.speed) / 9), n2 = Math.max(1, Math.ceil(dt * 120)), h = dt / n2;
   for (let i = 0; i < n2; i++) {
     const d = b.roll * .3, bump = (Math.sin(d * 5.1) + Math.sin(d * 8.7 + 1) + Math.sin(d * 13.3 + 2)) * rough;
     b.pitchV += ((push * .0085 - b.pitch) * 190 - b.pitchV * 13 + bump * 1.5) * h; b.pitch = Math.max(-.1, Math.min(.07, b.pitch + b.pitchV * h));
     b.heaveV += ((-Math.abs(push) * .0016 - b.heave) * 260 - b.heaveV * 14 + bump * 3) * h; b.heave = Math.max(-.09, Math.min(.05, b.heave + b.heaveV * h));
   }
-  return knock;
 }

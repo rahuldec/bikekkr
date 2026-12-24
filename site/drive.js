@@ -57,7 +57,7 @@ export class Traffic {
     this.honks.length = 0;
     for (const v of [...this.list]) if (Math.hypot(v.x - me.x, v.y - me.y) > 285) this.drop(v);
     if (this.list.length < this.count) this.spawn(me, 190, 270);
-    const mine = { x: me.x, y: me.y, hx: Math.sin(me.heading), hy: Math.cos(me.heading), speed: me.speed, L: 2, W: .8, me: true, solid: true }, all = [...this.list, mine, ...walking];
+    const mine = { x: me.x, y: me.y, hx: Math.sin(me.heading), hy: Math.cos(me.heading), speed: me.speed, L: me.car ? 3.45 : 2, W: me.car ? 1.5 : .8, me: true, solid: true }, all = [...this.list, mine, ...walking];
     for (const v of this.list) {
       const K = KINDS[v.kind], reach = 7 + v.speed * 2.4; let gap = 1e9, block = null, lead = 0;
       v.ghost -= dt; v.stun -= dt; v.quiet -= dt;
@@ -109,10 +109,10 @@ export class Traffic {
     }
   }
   bump(b) {                                                   // keep the player out of vehicles; returns how hard they hit
-    let knock = 0;
+    let knock = 0; const more = b.car ? .35 : 0;
     for (const v of this.list) {
       const K = KINDS[v.kind], rx = b.x - v.x, ry = b.y - v.y; if (Math.abs(rx) > 7 || Math.abs(ry) > 7) continue;
-      const f = rx * v.hx + ry * v.hy, s = rx * v.hy - ry * v.hx, pf = K.L / 2 + .45 - Math.abs(f), ps = K.W / 2 + .4 - Math.abs(s); if (pf <= 0 || ps <= 0) continue;
+      const f = rx * v.hx + ry * v.hy, s = rx * v.hy - ry * v.hx, pf = K.L / 2 + .45 + more - Math.abs(f), ps = K.W / 2 + .4 + more - Math.abs(s); if (pf <= 0 || ps <= 0) continue;
       const [nx, ny, depth] = pf < ps ? [v.hx * Math.sign(f || 1), v.hy * Math.sign(f || 1), pf] : [v.hy * Math.sign(s || 1), -v.hx * Math.sign(s || 1), ps];
       const mine = -(Math.sin(b.heading) * nx + Math.cos(b.heading) * ny) * b.speed, theirs = (v.hx * nx + v.hy * ny) * v.speed;
       b.x += nx * depth; b.y += ny * depth; if (mine > 0) b.speed = Math.max(0, b.speed - mine * .9);

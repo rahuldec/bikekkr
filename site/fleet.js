@@ -95,8 +95,28 @@ export function fleet(kit, scene, traffic, badge) {
   const wheels = [make(wire, gloss, traffic.count * 2), make(disc, gloss, traffic.count * 6)];
   const board = badge('कुरुक्षेत्र - पिहोवा'); board.material.side = THREE.DoubleSide; const boards = make(board.geometry, board.material, traffic.count); boards.castShadow = false;
 
+  // the player's own Alto: the traffic's body with lamps that light, wheels that steer, and a dashboard for the driver's view
+  const alto = () => {
+    const root = new THREE.Group(), body = new THREE.Group(), cabin = new THREE.Group(), wheel = new THREE.Group(); root.add(body); body.add(cabin); scene.add(root);
+    const shell = make(hatch, gloss, 1); shell.count = 1; shell.setMatrixAt(0, new THREE.Matrix4()); shell.setColorAt(0, new THREE.Color('#b01a20')); body.add(shell, new THREE.Mesh(decals, print));
+    const open = new THREE.BufferGeometry(), glass = new THREE.Color(GLASS).toArray(), hue = hatch.attributes.color.array, keep = []; for (let i = 0; i < hue.length; i += 9) if (glass.some((v, k) => Math.abs(hue[i + k] - v) > .002)) keep.push(i);      // without its windows, for looking out
+    for (const name of ['position', 'normal', 'color']) { const from = hatch.attributes[name].array; open.setAttribute(name, new THREE.Float32BufferAttribute(keep.flatMap(i => [...from.subarray(i, i + 9)]), 3)); }
+    const glow = (list, hue) => list.map(g => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: hue })); body.add(m); return m; }), heads = glow([...nose('#ffffff', disk(.6, .68, .05), .032), ...nose('#ffffff', disk(.455, .645, .035), .032)], new THREE.Color(5, 4.6, 3.6)), tails = glow(tail('#ffffff', [[.522, .815], [.525, .885], [.71, .885], [.716, .815]], .026), '#ff0000');
+    const tyres = four(.63, -1.13, 1.23, .265, .16).map(([, x, z, r, w]) => { const steer = new THREE.Group(), m = new THREE.Mesh(disc, cloth); m.scale.set(w, r, r); m.castShadow = true; steer.position.set(x, r, z); steer.add(m); root.add(steer); return { steer, m, front: z < 0 }; });
+    // seen from the driver's seat, on the right; from inside, the shell is see-through because only its outer face is drawn
+    const DASH = '#2b2d30', inside = new THREE.Mesh(join([[box(1.3, .15, .4), DASH, 0, .935, -.7], [box(1.24, .03, .16), '#1c1d1f', 0, 1.012, -.82], [box(1.3, .02, 1.5), '#141516', 0, .975, .1], [box(.36, .09, .16), '#1c1d1f', .33, 1.035, -.62], [box(.3, .1, .02), '#8b9094', -.02, .945, -.495], ...[-.12, .08].map(x => [rod(.035, .02, 14), INK, x, .95, -.482, one, [Math.PI / 2, 0, 0]]),
+      ...both(s => [tube(P(s * .65, .98, -.92), P(s * .52, 1.41, -.3), .021)('#77746d'), [box(.05, .07, 1.7), DASH, s * .665, .985, .1], tube(P(s * .52, 1.41, -.3), P(s * .52, 1.43, .9), .02)('#77746d')]), tube(P(-.52, 1.42, -.3), P(.52, 1.42, -.3), .02)('#77746d'), [box(.22, .065, .025), INK, 0, 1.345, -.36], [box(.2, .05, .004), '#8fa3ad', 0, 1.345, -.345]]), cloth);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(.037, 24), new THREE.MeshBasicMaterial({ color: '#e9e6da' })), needle = new THREE.Mesh(new THREE.PlaneGeometry(.004, .032).translate(0, .014, 0), new THREE.MeshBasicMaterial({ color: '#d0211c' })); dial.position.set(.33, 1.04, -.538); needle.position.set(.33, 1.04, -.535);
+    const ring = new THREE.Mesh(join([[new THREE.TorusGeometry(.175, .014, 8, 32), INK], [rod(.05, .03, 14), INK, 0, 0, 0, one, [Math.PI / 2, 0, 0]], [box(.33, .03, .014), INK], [box(.03, .17, .014), INK, 0, -.085]]), cloth); wheel.add(ring); wheel.position.set(.33, 1.0, -.4); wheel.rotation.x = -.42; cabin.add(inside, dial, needle, wheel);
+    return { root, pose(b, h, tilt, { braking, lit, driver }) {
+      root.position.set(b.x, h, -b.y); root.rotation.set(tilt, -b.heading - b.slide, 0, 'YXZ'); body.rotation.set(b.pitch * .55, 0, -b.lean); body.position.y = b.heave * .6; cabin.visible = driver; shell.geometry = driver ? open : hatch;
+      for (const t of tyres) { t.steer.rotation.y = t.front ? -b.steer : 0; t.m.rotation.x = -b.roll; } ring.rotation.z = -b.steer * 5; needle.rotation.z = 2.2 - Math.min(140, Math.abs(b.speed) * 3.6) / 140 * 4.4;
+      for (const m of heads) m.visible = lit; for (const m of tails) { m.visible = lit || braking; m.material.color.setRGB(braking ? 5 : 1.1, .05, .03); }
+    } };
+  };
+
   const base = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), ahead = new THREE.Vector3(), hue = new THREE.Color(), from = (l, t) => l[Math.floor(t * l.length)];
-  return { tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards], draw(camera) {
+  return { alto, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards], draw(camera) {
     camera.getWorldDirection(ahead);
     for (const l of Object.values(LOOK)) for (const p of l) p.mesh.count = 0; for (const w of [...wheels, boards]) w.count = 0; riders.length = 0;
     for (const v of traffic.list) for (const [i, [clip, h, back, off, base]] of (SEATS[v.kind] ?? []).entries()) {

@@ -146,6 +146,15 @@ console.log('upper walk and people file ok');
   const v = b.speed; for (let i = 0; i < 60; i++) step(b, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert(v - b.speed > 1.2 && v - b.speed < 2.4, 'engine braking'); for (let i = 0; i < 400; i++) step(b, { throttle: 0, brake: 1, steer: 0 }, open, true, 1 / 60); assert(b.gear === 0 && b.speed === 0);
   const lean = brake => { const c = newBike(0, 0, 0); c.speed = 15; for (let i = 0; i < 40; i++) step(c, { throttle: 0, brake, steer: 1 }, open, true, 1 / 60); return c.lean; }; assert(lean(0) > .4 && lean(0) < .7 && lean(1) < lean(0), 'leans into a bend');
 }
+{                                                             // the Alto: pulls to about 100, brakes, reverses, grips in bends, follows walls and never goes through one
+  const { drive, room, RATIOS } = await import('./site/alto.js'), open = new Lines(20), car = (x = 0, y = 0, h = 0, speed = 0) => Object.assign(newBike(x, y, h), { car: true, speed }), go = (b, n, input, walls = open) => { let knock = 0; for (let i = 0; i < n; i++) knock = Math.max(knock, drive(b, { throttle: 0, brake: 0, steer: 0, back: input.brake > 0, ...input }, walls, true, 1 / 60)); return knock; };
+  let b = car(); go(b, 360, { throttle: 1 }); assert(b.speed > 13 && b.speed < 22, 'sixty in about six seconds'); go(b, 3000, { throttle: 1 }); assert(b.speed > 24 && b.speed < 29 && b.gear === 4); go(b, 400, { brake: 1 }); assert(b.speed < 0 && b.speed >= -5.5, 'then reverses'); go(b, 120, { throttle: 1 }); assert(b.speed > 0, 'and drives off again');
+  for (const v of [5, 12, 25]) { b = car(0, 0, 0, v); let most = 0; for (let i = 0; i < 90; i++) { const h = b.heading, sp = b.speed; go(b, 1, { throttle: .4, steer: 1 }); most = Math.max(most, (b.heading - h) * 60 * sp); } assert(b.heading > .15 && most < 7.6, `grip at ${v}`); }
+  const wall = new Lines(20); wall.add(-60, 30, 60, 30); for (const h of [0, .4, -.8, 1.3]) for (const v of [6, 27]) { b = car(0, 20, h, v); const knock = go(b, 240, { throttle: 1 }, wall); assert(knock > 0 && [1.7, 0, -1.7].every(o => b.y + Math.cos(b.heading) * o < 30.1), `held by the wall at ${h}, ${v}`); }
+  b = car(0, 28, 1.35, 10); go(b, 90, { throttle: .5 }, wall); assert(b.speed > 6 && b.x > 10, 'slides along it'); assert(room(wall, 0, 10, 0) && !room(wall, 0, 28.5, 0)); assert(RATIOS.length === 5);
+  const back = car(0, 25, Math.PI, 0); go(back, 300, { brake: 1 }, wall); assert(back.y < 28.4 && Math.abs(back.speed) < 1, 'backing into it stops too');
+}
+{ const b = newBike(0, 0, 0); for (let i = 0; i < 1800; i++) step(b, { throttle: 1, brake: 0, steer: 0 }, new Lines(20), true, 1 / 60); assert(b.speed > 26 && b.speed < 30, 'the bike reaches 100 without Shift'); }
 console.log('ride ok');
 
 // ---------- off the bike ----------
