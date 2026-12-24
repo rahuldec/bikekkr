@@ -38,7 +38,7 @@ const middle = p => [p.reduce((s, a) => s + a[0], 0) / p.length, p.reduce((s, a)
 const progress = f => { $('bar').style.transform = `scaleX(${f})`; $('track').setAttribute('aria-valuenow', Math.round(f * 100)); };
 
 const FLOOR = 3.2, WATER = -0.74, FAR = 850, NEAR = lite ? 40 : 75;
-const HOUSE = 0, TEMPLE = 1, GURDWARA = 2, TOMB = 3, BIG = 4;
+const HOUSE = 0, TEMPLE = 1, TOMB = 3, BIG = 4;
 const SARVAR = [[-490, 343], [-570, -159], [490, -326], [570, 176]];   // the mapped outer edge of Brahma Sarovar
 const RATH = [-5, 58], FLAG = [-70, 32];
 
@@ -211,9 +211,9 @@ async function build(city, market) {
   const kit = () => ({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, roads, lite });
   // buildings, in blocks so that distant ones can be skipped
   const { upper: upperMat, street: streetMat, carved: carvedMat } = wallMaterials(), roofMat = photo('plaster', 3);
-  const cells = new Map(), tanks = [], towers = [], domes = [], S = 220;
+  const cells = new Map(), tanks = [], towers = [], S = 220;
   const tints = ['#f0dcb4', '#f5efe2', '#e8b98c', '#dcc3a0', '#cfe0d8', '#f0c9b4', '#e6d27e', '#c98f70', '#d8d4ca', '#b9cfe0', '#efe3c6'].map(rgb);
-  const brick = rgb('#c07a58'), sand = rgb('#d6a582'), marble = rgb('#fbf7ef'), slab = rgb('#a79f92');
+  const brick = rgb('#c07a58'), sand = rgb('#d6a582'), slab = rgb('#a79f92');
   for (const [n, b] of city.buildings.entries()) {
     if (n % 4000 === 0) { progress(.4 + .45 * n / city.buildings.length); await pause(); }
     const [kind, floors] = b, p = ccw(pairs(b, 2)), [mx, my] = middle(p), size = Math.sqrt(area(p));
@@ -221,11 +221,11 @@ async function build(city, market) {
     block(p);
     const key = Math.floor(mx / S) + ',' + Math.floor(my / S);
     if (!cells.has(key)) cells.set(key, { holy: new Mesher(), up: new Mesher(), low: new Mesher(), roof: new Mesher(), x: mx, y: my });
-    const cell = cells.get(key), h = kind === TOMB ? 4 : kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE || kind === TOMB || kind === GURDWARA;
-    const tint = kind === GURDWARA ? marble : plain ? sand : kind === BIG ? (rnd() < .5 ? brick : tints[1]) : pick(tints), shift = Math.floor(rnd() * 4) / 4;
+    const cell = cells.get(key), h = kind === TOMB ? 4 : kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE || kind === TOMB;
+    const tint = plain ? sand : kind === BIG ? (rnd() < .5 ? brick : tints[1]) : pick(tints), shift = Math.floor(rnd() * 4) / 4;
     for (const [ax, ay, bx, by] of edges(p)) {
       const l = Math.hypot(bx - ax, by - ay); if (l < .05) continue;
-      if (plain) { const n = Math.max(1, Math.round(l / 3.4)), t = kind === GURDWARA ? floors : 1; cell.holy.wall(ax, ay, bx, by, 0, h + .3, tint, [0, 0, n, 0, n, t, 0, t]); continue; }
+      if (plain) { const n = Math.max(1, Math.round(l / 3.4)); cell.holy.wall(ax, ay, bx, by, 0, h + .3, tint, [0, 0, n, 0, n, 1, 0, 1]); continue; }
       const bays = Math.max(1, Math.round(l / 3.2)) / 4, a = shift, z = shift + bays;
       cell.low.wall(ax, ay, bx, by, 0, FLOOR, tint, [a, 0, z, 0, z, 1, a, 1]);
       if (floors > 1) cell.up.wall(ax, ay, bx, by, FLOOR, h, tint, [a, 0, z, 0, z, floors - 1, a, floors - 1]);
@@ -234,7 +234,6 @@ async function build(city, market) {
     cell.roof.flat(p, h, plain ? tint : slab);
     if (kind === HOUSE && rnd() < .6) tanks.push([mx, my, h, 0, 1]);
     if (kind === TEMPLE) towers.push([mx, my, h, 0, Math.min(1.7, size / 9)]);
-    if (kind === GURDWARA) { domes.push([mx, my, h, 0, size / 14]); for (const [x, y] of p.length === 4 ? p : []) domes.push([x + (mx - x) * .14, y + (my - y) * .14, h, 0, size / 40]); }
     if (kind === TOMB) tomb(mx, my, h);
   }
   for (const c of cells.values()) for (const [m, mat] of [[c.holy, carvedMat], [c.up, upperMat], [c.low, streetMat], [c.roof, roofMat]]) if (m.i.length) {
@@ -246,7 +245,6 @@ async function build(city, market) {
   const curve = [[3.2, 0], [3.2, 1], [3, 3], [2.6, 5.2], [2, 7.2], [1.3, 8.8], [.8, 9.6]];
   scatter(join([[lathe(curve, 16).toNonIndexed(), '#e3b48f'], ...[...Array(8).keys()].flatMap(i => { const a = i * Math.PI / 4, k = i % 2 ? .3 : .44, x = Math.sin(a) * 2.9, z = Math.cos(a) * 2.9; return [[lathe(curve, 10), '#d59a72', x, 0, z, [k, k * 1.25, k]], [ball(.25), '#e8b23c', x, k * 12.2, z]]; }),
     [ball(1.15), '#c98960', 0, 9.9, 0, [1, .4, 1]], [ball(.4), '#e8b23c', 0, 10.6], [rod(.05, 3.4), '#6b5030', 0, 12], [box(1.5, .8, .04), '#f07818', .8, 13.1]]), towers, 1000, 2500, stone);
-  scatter(join([[rod(2.4, 1.4, 16), '#fbf7ef', 0, .7], [lathe([[2.3, 1.4], [2.8, 2.4], [2.7, 3.4], [1.9, 4.6], [.7, 5.5], [.15, 6.2], [0, 7]], 24), '#e9b63f']]), domes, 1000, 2500);
   scatter(join([[rod(.55, 1.1, 10), '#1c1c1e', 0, 1.25], [rod(.3, .15, 10), '#1c1c1e', 0, 1.85], [box(1.2, .7, 1.2), '#a79f92', 0, .35]]), tanks, 300, 260);
   const covered = (x, y, wide = 7.4) => edges(SARVAR).some(([ax, ay, bx, by]) => { const l = (bx - ax) ** 2 + (by - ay) ** 2, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l)); return Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y) < wide; }), inside = (x, y) => covered(x, y) && edges(SARVAR).some(([ax, ay, bx, by]) => ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay) < 1.7);      // under the arcade around the tank
   const walked = (x, y) => covered(x, y, 60) && edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), grown = pairs(city.trees).filter(([x, y]) => !walked(x, y));      // no tree stands on the stone walk round the tank, whatever the map says
@@ -427,24 +425,25 @@ async function main() {
 
   // the whole city is tens of thousands of objects; only those in range may sit in the scene, or walking the list costs more than drawing
   const inRange = new THREE.Group(), away = new Set(far.map(f => f[0]).filter(m => m.parent === scene)); scene.children = scene.children.filter(o => !away.has(o)); for (const m of away) m.parent = inRange; scene.add(inRange);
-  const night = evening(scene, { sun, hemi, sea: water.sea, film, day: light.sky }, traffic.count);
+  const night = evening(scene, { sun, hemi, sea: water.sea, pond: water.sky, film, day: light.sky }, traffic.count);
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
-    ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Aarti ghat', AARTI[0] + 10, AARTI[1] + 8, AARTI[0] - 3, AARTI[1]], ['Sannihit Sarovar', 730, 700, 830, 600],
-    ['Gurdwara', ...city.hall.map((v, i) => v + [-14, -42][i]), ...city.hall], ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
+    ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Sarveshwar temple', -27, 190, 36, 200], ['Aarti ghat', AARTI[0] + 10, AARTI[1] + 8, AARTI[0] - 3, AARTI[1]],
+    ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite, cars.riders); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes, rider.root); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
   const start = upper.runs.filter(r => r.ramp !== null).sort((p, q) => Math.hypot(...upper.spot(p, p.ramp, 0).map((v, i) => v - [40, 250][i])) - Math.hypot(...upper.spot(q, q.ramp, 0).map((v, i) => v - [40, 250][i])))[0]; if (start) VIEWS.splice(1, 0, ['Upper walkway', ...upper.spot(start, start.ramp - 3, 8), ...upper.spot(start, start.ramp + 20, 8)]);      // at the foot of its ramp
   const ground0 = stills.filter(a => a.clip === 'idle' && a.h === 0 && paved(a.x, a.y)); for (const a of ground0) { crowd.settle(a); stills.splice(stills.indexOf(a), 1); }      // people standing on the ghats can step aside and look round, like those in the street
   city.life.man.forEach(([x, y, a], i) => { if (i % 10 === 0) crowd.settle({ kind: 'dog', x: x / 10 + 1.1, y: y / 10, heading: a, size: .85 + i % 7 * .03 }); }); life.stalls.forEach(([x, y, , turn], i) => { if (i % 3 !== 1) crowd.settle({ kind: 'dog', x: x + Math.cos(turn) * 2.2, y: y + Math.sin(turn) * 2.2, heading: i, size: .88 + i % 5 * .04 }); });      // dogs live where there are people and flower sellers
   const walker = new Foot(walls, upper, bathing), geese = flock(scene, life.geese, lite); water.hidden.push(geese.mesh); unseen.push(geese.mesh);
-  let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
+  let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0, drone = false, orbit = 0, shots = false, since = 0; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
   // the boat: rides on the eastern tank, steered by the player or by the boatman on his round
-  const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
-  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) task.stop(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; touch = aim = null; } boat.leg = tour ? 0 : -1; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
-  const ashore = () => { boat.moor(); const l = PIER.long - 1.6; Object.assign(foot, { boat: false, sit: null, x: PIER.at[0] + PIER.out[0] * l, y: PIER.at[1] + PIER.out[1] * l, h: .13, speed: 0, heading: DOCK.heading + Math.PI / 2, yaw: DOCK.heading + Math.PI / 2 }); snap = true; };
+  const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
+  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) task.stop(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; touch = aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
+  const ashore = () => { boat.moor(); shots = false; if (drone) fly(false); const l = PIER.long - 1.6; Object.assign(foot, { boat: false, sit: null, x: PIER.at[0] + PIER.out[0] * l, y: PIER.at[1] + PIER.out[1] * l, h: .13, speed: 0, heading: DOCK.heading + Math.PI / 2, yaw: DOCK.heading + Math.PI / 2 }); snap = true; };
   const sail = (dt, ahead, right, full) => {
     if (ahead || right) boat.leg = -1; const round = boat.leg >= 0, input = round ? boat.guide() : { throttle: ahead, steer: right, full }; if (round && !input) { boat.moor(); told = 'Back at the jetty. Take the tiller yourself, or step ashore.'; } if (round && TOUR[boat.leg - 1]?.[2]) told = TOUR[boat.leg - 1][2];
+    if (shots) { if (boat.leg < 0) { shots = false; if (drone) fly(false); } else if (((since += dt) % 40 > 22) !== drone) fly(!drone); }      // the tour cuts to the drone and back by itself, until a view is chosen
     const knock = boat.step(input ?? { throttle: 0, steer: 0 }, dt), [x, y, h] = boat.at(-.45, 0, .425); Object.assign(foot, { x, y, h: WATER + h, heading: boat.heading, speed: boat.speed }); if (knock > .7 && !muted && audio?.state === 'running') tone('triangle', 95, 40, Math.min(.35, knock * .1), .22);
   };
   const crew = () => [[-2.2, 0, 0], [1.35, -.3, .55], [1.35, .32, .2]].forEach(([a, s, look]) => { const [x, y, h] = boat.at(a, s, .425); if (foot?.boat) cars.riders.push({ clip: 'bench', lean: boat.roll * .7, x, y, h: WATER + h, heading: boat.heading, look }); });
@@ -469,7 +468,7 @@ async function main() {
   }, byBike = () => Math.hypot(foot.x - b.x, foot.y - b.y) < 2.6 && Math.abs(foot.level - (b.level ?? 0)) < 1;
   const rest = () => { if (!foot) return; if (foot.boat) { if (boat.leg < 0) embark(true); else { boat.leg = -1; told = ''; } return; } if (task.ready(foot)) return offer(); if (foot.sit) { foot.sit = null; return; } const sit = walker.seat(foot, life.bench, [...stills, ...crowd.list]); Object.assign(foot, { sit, x: sit.x, y: sit.y, h: sit.h, heading: sit.heading, speed: 0 }); };
   const label = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
+  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
   let b = visit(VIEWS[0]), third = true, snap = true, hop = false;
   for (const v of VIEWS) {
     const el = document.createElement('button'); el.textContent = v[0]; $('go').append(el);
@@ -530,9 +529,10 @@ async function main() {
   const held = new Set(); let touch = null, aim = null, flight = calm ? 1 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
   const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
-  const turnView = () => { third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
+  const fly = on => { drone = on; if (on) third = true; swap = true; $('dronekey').setAttribute('aria-pressed', on); $('viewkey').textContent = "Rider's view"; $('viewkey').setAttribute('aria-pressed', 'false'); }, droneKey = () => { shots = false; fly(!drone); };
+  const turnView = () => { shots = false; if (drone) { fly(false); return; } third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? "Rider's view" : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
   const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').textContent = night.next; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
-  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyF: board, KeyE: rest, KeyG: mission };
+  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -568,10 +568,10 @@ async function main() {
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: 2, W: .8, solid: true }] : [];
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked]);
     crowd.update(dt, me); geese.update(dt, me, call); { const now = flight === 1 && task.update(dt, me); if (now === 'got') { sound?.play('ram1', me.x, me.y, .7); chime(1, me.x, me.y); } }
-    const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : [traffic.bump(me), crowd.bump(me)])); hop = false; rev(b, b.fall > 0 ? 0 : throttle, !foot); if (foot?.boat) rev({ gear: 0, shift: 0, speed: 1.6 + Math.abs(boat.power) * 3.6 }, Math.abs(boat.power) * .5, !boat.moored); hear(traffic, me);
+    const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : [traffic.bump(me), crowd.bump(me)])); hop = false; rev(b, b.fall > 0 ? 0 : throttle, !foot); if (foot?.boat) rev({ gear: 0, shift: 0, speed: 1.6 + Math.abs(boat.power) * 3.6 }, Math.abs(boat.power) * .28, !boat.moored); hear(traffic, me);
     const dusty = !smooth; if (!foot && crash(b, knock)) { leaving = false; smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 && !foot ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
-    if (engine) { sound ??= ambience(audio); const w = walker.wade(me.x, me.y, 40); sound.update(dt, { x: me.x, y: me.y, face: foot?.yaw ?? b.heading }, { aarti: AARTI, temple: [36, 199], stalls: life.stalls }, { muted, dark: night.on, shore: foot?.boat ? 2 : w ? w.d : 99, folk: folkNear }, crowd.cries); } else crowd.cries.length = 0;
+    if (engine) { sound ??= ambience(audio); const w = walker.wade(me.x, me.y, 40); sound.update(dt, { x: me.x, y: me.y, face: foot?.yaw ?? b.heading }, { aarti: AARTI, temple: [36, 199], stalls: life.stalls }, { muted, dark: night.on, shore: foot?.boat ? 2 : w ? w.d : 99, folk: folkNear, sailing: !!foot?.boat }, crowd.cries); } else crowd.cries.length = 0;
     const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.pose(b, !foot && (brake > 0 || skid), !behind && !foot);
     const face = foot?.yaw ?? b.heading, s = Math.sin(face), c = Math.cos(face), roof = me.level, up = foot ? foot.h : b.height + deck(b.x, b.y) + roof;
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * 7), late = b.speed / (7 + Math.abs(b.speed) * .15); if (snap) tick = 0; snap = false;
@@ -585,7 +585,10 @@ async function main() {
       wantEye = behind ? V(b.x - cs * back, (!roof && inside(b.x, b.y) ? 1.85 : 2.1) + roof + Math.max((up - roof) * .6, deck(b.x - cs * back, b.y - cc * back)), b.y - cc * back) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
       wantLook = behind ? V(b.x + (s + cs) / 2 * ahead + c * bend, 1.5 + roof + (up - roof) * .6, b.y + (c + cc) / 2 * ahead - s * bend) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
     }
-    if (swap) { swap = false; slide.subVectors(camera.position, wantEye); slideTo.subVectors(look, wantLook); if (slide.length() > 12) { slide.setScalar(0); slideTo.setScalar(0); } } else { const f = Math.exp(-dt * 6); slide.multiplyScalar(f); slideTo.multiplyScalar(f); }      // getting on and off glides from one view to the other
+    if (drone) {                                              // high and slow, circling; on the ghats it stays over the water, or the arcade would be in the way
+      orbit += dt * .1; const w = !foot?.boat && walker.wade(me.x, me.y, 45), a = w ? Math.atan2(w.nx, w.ny) + Math.sin(orbit * 1.5) * .95 : (foot ? foot.yaw : chase) + Math.PI + orbit, wide = 21 + Math.sin(orbit * 1.7) * 5, high = 8.5 + Math.sin(orbit * 1.3 + 1) * 3 + (foot ? Math.sin(foot.tilt) * 8 : 0); wantEye = V(me.x + Math.sin(a) * wide, up + high, me.y + Math.cos(a) * wide); wantLook = V(me.x - Math.sin(a) * 7, up + 2.4, me.y - Math.cos(a) * 7);
+    }
+    if (swap) { swap = false; slide.subVectors(camera.position, wantEye); slideTo.subVectors(look, wantLook); if (slide.length() > 60) { slide.setScalar(0); slideTo.setScalar(0); } } else { const f = Math.exp(-dt * 6 / (1 + slide.length() / 7)); slide.multiplyScalar(f); slideTo.multiplyScalar(f); }      // getting on and off glides from one view to the other
     const ey = eye.y + (wantEye.y - eye.y) * k, ly = look.y + (wantLook.y - look.y) * k; eye.copy(wantEye).add(slide).setY(ey); look.copy(wantLook).add(slideTo).setY(ly);
     camera.position.copy(eye);
     const shown = show, near = (o) => V(b.x + c * o[0] - s * o[2], up + o[1], b.y - s * o[0] - c * o[2]);
@@ -604,7 +607,7 @@ async function main() {
     }
     camera.lookAt(look);
     if (!calm) {                                              // speed widens the view and rattles it a little; people who asked for less motion get none of this
-      camera.rotateZ(-(b.fall > 0 || foot ? 0 : b.lean) * (third ? .24 : .5));
+      camera.rotateZ(-(b.fall > 0 || foot || drone ? 0 : b.lean) * (third ? .24 : .5));
       const t = now / 1000, j = shake * .09 + (smooth ? .00025 : .0016) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
       const wide = 62 + Math.min(16, Math.max(0, me.speed - 5) * .7); if (shown === 1 && Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     }
@@ -629,7 +632,7 @@ async function main() {
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - me.x, y - me.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); crew(); ship.draw(boat, dt, night.on); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
+    lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); crew(); { const at = foot?.boat ? boat : me; water.stir(dt, at.x, at.y); water.ripples.push('legs', foot && !foot.boat && foot.h < WATER + .02 ? [[foot.x, foot.y, .36, .24 + Math.sin(foot.cycle * 12.57) * .12 * Math.min(1, foot.speed)]] : []); } ship.draw(boat, dt, water.ripples); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others

@@ -237,7 +237,14 @@ for _ in range(9000):                         # scattered field and yard trees
     x, y = random.uniform(X0, X0 + W), random.uniform(Y0, Y0 + H)
     if at(x, y) == FREE: trees.append((x, y))
 
-out = dict(roads=[[round(w * 10), *q(p)] for w, p, _ in roads], rails=[q(p) for p in rails], hall=hall, water=[q(p) for p in water], green=[q(p) for p in green],
+# left out of the game on purpose: Sannihit Sarovar and the gurdwaras. Dropped last, so everything placed at random above stays where it was
+gone = [p for p in water if inside(820, 577, p) or inside(656, 879, p)]
+assert len(gone) == 2 and buildings[real - 1:], 'the two ponds to leave out were not found'
+places = [p for p in places if 'Sannihit' not in p[0] and not p[0].startswith(('Gurdwara', 'Gurudawara'))]
+real -= sum(b[0] == GURDWARA for b in buildings[:real])
+buildings = [b for b in buildings if b[0] != GURDWARA]
+
+out = dict(roads=[[round(w * 10), *q(p)] for w, p, _ in roads], rails=[q(p) for p in rails], water=[q(p) for p in water if p not in gone], green=[q(p) for p in green],
            buildings=buildings, real=real, life=life, signs=signs, poles=poles, trees=q(trees), lamps=lamps, places=[p[:3] for p in places])
 f = here / 'site/city.json'
 f.write_text(json.dumps(out, separators=(',', ':'), ensure_ascii=False))

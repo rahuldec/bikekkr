@@ -43,13 +43,13 @@ function sunsetSky() {                                           // a hazy winte
 }
 
 const LOOKS = [                                                // day, sunset, night: how strong the sky light is, the sun or moon, light from above and from the ground, glitter and body of the water
-  { name: 'Day', ambient: 1.4, sun: '#ffd9a6', power: 4.6, above: '#dbe6f5', below: '#d9a873', glint: '#fff0d8', water: '#32553f' },
-  { name: 'Sunset', ambient: .62, sun: '#ff9a52', power: 3.4, above: '#e6bd9f', below: '#8a5a44', glint: '#ffae62', water: '#3b3a30', paint: sunsetSky },
-  { name: 'Night', ambient: .085, sun: '#8ea4d6', power: .3, above: '#33446e', below: '#2a2028', glint: '#141a28', water: '#04090c', paint: nightSky }];
+  { name: 'Day', ambient: 1.4, sun: '#ffd9a6', power: 4.6, above: '#dbe6f5', below: '#d9a873', glint: '#fff0d8', water: '#505f49', foam: '#e6e8e2' },
+  { name: 'Sunset', ambient: .62, sun: '#ff9a52', power: 3.4, above: '#e6bd9f', below: '#8a5a44', glint: '#ffae62', water: '#59604a', foam: '#c9a78c', paint: sunsetSky },
+  { name: 'Night', ambient: .085, sun: '#8ea4d6', power: .3, above: '#33446e', below: '#2a2028', glint: '#141a28', water: '#04090c', foam: '#1a212c', paint: nightSky }];
 const AZ = 243 * Math.PI / 180, UP = 8 * Math.PI / 180, LOW = [Math.sin(AZ) * Math.cos(UP), Math.sin(UP), -Math.cos(AZ) * Math.cos(UP)];      // where the winter sun goes down here: west-south-west
 
 // cars: how many vehicles there can be
-export function evening(scene, { sun, hemi, sea, film, day }, cars) {
+export function evening(scene, { sun, hemi, sea, pond, film, day }, cars) {
   const N = beacons.length, all = N + cars * 2 + 1, at = new Float32Array(all * 3), hue = new Float32Array(all * 4), g = new THREE.BufferGeometry(), tall = { value: 900 }; const skies = [day], high = sunDir.value.clone(); let now = 0, count = 0;
   beacons.forEach((b, i) => { at.set([b.x, b.h, -b.y], i * 3); hue.set([...b.hue, b.size], i * 4); });
   g.setAttribute('position', new THREE.BufferAttribute(at, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('hue', new THREE.BufferAttribute(hue, 4).setUsage(THREE.DynamicDrawUsage));
@@ -61,8 +61,8 @@ export function evening(scene, { sun, hemi, sea, film, day }, cars) {
     get on() { return now === 2; }, get next() { return LOOKS[(now + 1) % 3].name; }, bulbs, turn() { this.set((now + 1) % 3); },
     set(which) {                                               // 0 day, 1 sunset, 2 night
       now = which; const l = LOOKS[now]; if (now === 1) sunDir.value.set(...LOW); else sunDir.value.copy(high);
-      const sky = skies[now] ??= l.paint(); dark.value = +this.on; bulbs.visible = this.on; count = 0; lampHue.fill(0); scene.background = sky; film.sky(sky); scene.environmentIntensity = l.ambient;
-      sun.color.set(l.sun); sun.intensity = l.power; hemi.color.set(l.above); hemi.groundColor.set(l.below); sea.sunColor.value.set(l.glint); sea.waterColor.value.set(l.water);
+      const sky = skies[now] ??= l.paint(); dark.value = +this.on; bulbs.visible = this.on; count = 0; lampHue.fill(0); scene.background = sky; film.sky(sky); pond(sky); scene.environmentIntensity = l.ambient;
+      sun.color.set(l.sun); sun.intensity = l.power; hemi.color.set(l.above); hemi.groundColor.set(l.below); sea.sunColor.value.set(l.glint); sea.waterColor.value.set(l.water); sea.foamColor.value.set(l.foam);
     },
     draw(camera, bike, list, height) {                         // bike: { x, y, heading, up }
       if (now !== 2) return; tall.value = height; const eye = camera.position, fx = Math.sin(bike.heading), fy = Math.cos(bike.heading);

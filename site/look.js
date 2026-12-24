@@ -1,6 +1,7 @@
 // How things look: photo surfaces, painted walls, trees, grass, water, sky light and the final image.
 import * as THREE from 'three';
 import { Water } from './vendor/Water.js';
+import { Ripples } from './ripples.js';
 import { HDRLoader } from './vendor/HDRLoader.js';
 
 export const lite = matchMedia('(pointer: coarse)').matches;     // phones: no reflections, no corner shading, fewer leaves
@@ -239,20 +240,61 @@ export function grass(isLawn) {
 }
 
 // ---------- water with real reflections ----------
+const SEA = /* glsl */`
+  uniform sampler2D normalSampler, ripple; uniform vec4 spot;      // spot: where the rippled square is, its size
+  vec2 wave(vec2 p, float size, float a, float speed) { float c = cos(a), s = sin(a); vec2 q = vec2(c * p.x + s * p.y, c * p.y - s * p.x) / size; q.x -= time * speed / size; vec2 g = texture2D(normalSampler, q).rg * 2.008 - 1.004; return vec2(c * g.x - s * g.y, s * g.x + c * g.y); }
+  float lace(vec2 p) { return texture2D(normalSampler, p / 2.3).b * .62 + texture2D(normalSampler, vec2(.8 * p.x + .6 * p.y, .8 * p.y - .6 * p.x) / .87 + .3).b * .38; }
+  // slope of the water east and north, and how much foam covers it: a light wind from four sides, in lanes, and the waves something pushed up
+  vec3 sea(vec2 p, out float wind) {
+    wind = mix(.4, 1.3, smoothstep(.36, .64, texture2D(normalSampler, p / 230. + time * .003).r)); vec2 g = wave(p, 19., .35, 1.5) * .10 + wave(p, 6.7, -.55, .9) * .15 * wind + wave(p, 2.9, 1.15, .6) * .17 * wind + wave(p, 1.13, -1.3, .42) * .15 * wind;
+    vec3 r = texture2D(ripple, p / spot.z).rgb; float near = 1. - smoothstep(.34, .47, max(abs(p.x - spot.x), abs(p.y - spot.y)) / spot.z), f = r.b * near; g += (r.rg * 255. - 128.) / 255. * near;
+    return vec3(g, smoothstep(1.02 - f, 1.55 - f, lace(p + g * .5)) * smoothstep(0., .12, f)); }`;
 export function waterSurface(polys, level) {
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), d = g.createImageData(S, S), waves = Array.from({ length: 34 }, () => { const f = 3 + rnd() * 26, a = rnd() * 6.28; return [Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), rnd() * 6.28, 1 / Math.sqrt(f)]; });
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let a = 0, b = 0; for (const [u, v, p, k] of waves) { const s = Math.cos((u * x + v * y) / S * 6.2832 + p) * k; a += s * u; b += s * v; } d.data.set([128 + a * 1.5, 128 + b * 1.5, 255, 255], (y * S + x) * 4); }
-  g.putImageData(d, 0, 0); const n = new THREE.CanvasTexture(c); n.wrapS = n.wrapT = THREE.RepeatWrapping;
+  const G = 14, dots = Array.from({ length: G * G }, () => [rnd(), rnd()]), film = (x, y) => { let a = 9, b = 9; const u = x / S * G, v = y / S * G, i = Math.floor(u), j = Math.floor(v); for (let n = -1; n < 2; n++) for (let m = -1; m < 2; m++) { const [p, q] = dots[(j + n + G) % G * G + (i + m + G) % G], r = Math.hypot(i + m + p - u, j + n + q - v); if (r < a) { b = a; a = r; } else if (r < b) b = r; } return Math.max(0, 1 - (b - a) * 1.7) ** 1.3; };      // the walls between bubbles
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let a = 0, b = 0; for (const [u, v, p, k] of waves) { const s = Math.cos((u * x + v * y) / S * 6.2832 + p) * k; a += s * u; b += s * v; } d.data.set([128 + a * 1.5, 128 + b * 1.5, film(x, y) * 255, 255], (y * S + x) * 4); }
+  g.putImageData(d, 0, 0); const n = new THREE.CanvasTexture(c); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.flipY = false; n.anisotropy = lite ? 4 : 8;
+  const ripples = new Ripples(lite ? 128 : 256), stirred = new THREE.DataTexture(ripples.pixels, ripples.N, ripples.N); stirred.wrapS = stirred.wrapT = THREE.RepeatWrapping; stirred.minFilter = stirred.magFilter = THREE.LinearFilter;
+  const extra = { ripple: { value: stirred }, spot: { value: new THREE.Vector4(0, 0, ripples.size, 0) }, foamColor: { value: new THREE.Color('#e9e9e2') } };
   const geo = new THREE.ShapeGeometry(polys.map(p => new THREE.Shape(p.map(a => new THREE.Vector2(...a)))));
-  const w = new Water(geo, { textureWidth: 768, textureHeight: 768, waterNormals: n, sunDirection: sunDir.value, sunColor: '#fff0d8', waterColor: '#32553f', distortionScale: 2.2 });
-  // wind: smooth lanes and rippled patches drift across; looking down you see green, not black
-  w.material.fragmentShader = w.material.fragmentShader.replace('vec3( 1.5, 1.0, 1.5 )', 'vec3( vec2( mix( .55, 1.7, smoothstep( .35, .65, texture2D( normalSampler, worldPosition.xz / 210. + time * .012 ).r ) ) ), 1. ).xzy').replace('vec3 scatter = theta * waterColor;', 'vec3 scatter = ( .25 + .75 * theta ) * waterColor;');
-  w.material.uniforms.size.value = 38; w.material.uniforms.time = clock;
-  const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f5a3c', roughness: .08, metalness: .2, normalMap: n, normalScale: new THREE.Vector2(.25, .25) })); n.repeat.set(1 / 60, 1 / 60);
+  const w = new Water(geo, { textureWidth: 768, textureHeight: 768, waterNormals: n, sunDirection: sunDir.value, sunColor: '#fff0d8', waterColor: '#32553f' });
+  Object.assign(w.material.uniforms, extra, { time: clock });
+  w.material.fragmentShader = /* glsl */`
+    uniform sampler2D mirrorSampler; uniform mat4 textureMatrix; uniform float alpha, time; uniform vec3 sunColor, sunDirection, eye, waterColor, foamColor; varying vec4 mirrorCoord, worldPosition;
+    ${SEA}
+    #include <common>
+    #include <packing>
+    #include <bsdfs>
+    #include <fog_pars_fragment>
+    #include <logdepthbuf_pars_fragment>
+    #include <lights_pars_begin>
+    #include <shadowmap_pars_fragment>
+    #include <shadowmask_pars_fragment>
+    void main() {
+      #include <logdepthbuf_fragment>
+      vec3 P = worldPosition.xyz, E = eye - P; float far = length(E), wind; E /= far; vec3 s = sea(vec2(P.x, -P.z), wind), N = normalize(vec3(-s.x, 1., s.y)); float blur = smoothstep(12., 140., far), rough = mix(.012, .075, blur) * wind;
+      // follow the reflected ray to about where it lands, and look that point up in the mirror picture; far off, one pixel holds many ripples, so the picture is drawn out towards the eye
+      vec2 to = normalize(E.xz + 1e-5); vec3 seen = vec3(0.); float D = clamp(far * .55, 1.2, 60.);
+      for (int i = -1; i < 3; i++) { vec3 R = reflect(-E, normalize(N + vec3(to.x, 0., to.y) * (float(i) - .5) * rough)); R.y = abs(R.y) + .004; vec4 q = textureMatrix * vec4(P + R * D, 1.); seen += min(texture2D(mirrorSampler, clamp(q.xy / q.w, .002, .998)).rgb, vec3(6.)); } seen *= .25;
+      float shade = getShadowMask(), face = max(dot(E, N), .015), F = .02 + .98 * pow(1. - face, 5. - 1.1 * blur) / (1. + .5 * blur), glint = pow(max(dot(E, reflect(-sunDirection, N)), 0.), mix(900., 130., blur)) * mix(14., 2.5, blur);
+      vec3 body = waterColor * (.6 + .4 * shade) * (.75 + .5 * face) + sunColor * waterColor * max(dot(N, sunDirection), 0.) * .35 * shade;      // silt lit from inside
+      vec3 c = mix(body, seen + sunColor * glint * shade, F); c = mix(c, foamColor * (.55 + .45 * shade), s.z * .88); gl_FragColor = vec4(c, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`;
+  const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f5a3c', roughness: .08, metalness: .2 }));      // phones, and far away: the same waves under a sky that is not a mirror picture
+  plain.material.onBeforeCompile = m => {
+    Object.assign(m.uniforms, extra, { time: clock, normalSampler: { value: n } }); m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 spotAt;').replace('#include <project_vertex>', '#include <project_vertex>\nspotAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    m.fragmentShader = m.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 spotAt; uniform float time;\n${SEA}`).replace('#include <map_fragment>', 'float wind; vec3 waves = sea(vec2(spotAt.x, -spotAt.z), wind); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), waves.z * .88);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .85, waves.z);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(-waves.x, 1., waves.y, 0.)).xyz);');
+  };
   const root = new THREE.Group(); root.add(w, plain); root.rotation.x = -Math.PI / 2; root.position.y = level; w.receiveShadow = true;
   // reflections show only the light far-away trees: ripples hide the difference and it saves a lot of drawing
   const turn = { now: true }, hidden = [], lighten = (list, fine, all) => { const draw = w.onBeforeRender, close = hidden, away = list.filter(m => m.userData.from > 0); hidden.push(...list.filter(m => m.userData.from < 0)); w.onBeforeRender = (...a) => { if (!turn.now) return; const was = close.map(m => m.visible), had = away.map(m => m.visible); const tiny = all.filter(m => m.visible && m.userData.seems < .025); tiny.forEach(m => { m.visible = false; }); const had2 = fine.map(m => m.count > 0 && m.visible); fine.forEach((m, i) => { if (had2[i]) { m.userData.full = m.geometry; m.geometry = m.geometry.userData.coarse(); } }); close.forEach(m => { m.visible = false; }); away.forEach(m => { m.visible = m.userData.inReach; }); draw(...a); close.forEach((m, i) => { m.visible = was[i]; }); away.forEach((m, i) => { m.visible = had[i]; }); fine.forEach((m, i) => { if (had2[i]) m.geometry = m.userData.full; }); tiny.forEach(m => { m.visible = true; }); }; };
-  return { root, lighten, hidden, turn, sea: w.material.uniforms, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
+  // once a frame, with the middle of the water that can be stirred up
+  const stir = (dt, x, y) => { ripples.move(x, y); extra.spot.value.set(ripples.x, ripples.y, ripples.size, 0); if (ripples.update(dt)) stirred.needsUpdate = true; };
+  return { root, ripples, stir, sky: t => { plain.material.envMap = t; plain.material.needsUpdate = true; }, lighten, hidden, turn, sea: w.material.uniforms, mirror: on => { w.visible = on && !lite; plain.visible = !w.visible; } };
 }
 
 // One pixel that is not a number, in the picture that shiny things reflect, spreads through its smaller copies and turns the whole bike white. So every surface is kept between 0 and 30; max comes first, as it turns such a value into 0.

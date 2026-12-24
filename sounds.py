@@ -51,6 +51,19 @@ def chant(raw):
     for d, a in ((.09, .3), (.17, .22), (.31, .16), (.47, .1)): wet += np.roll(out, int(d * R)) * a
     return wet
 
+def flute():                                                 # for the boat: a bansuri wandering through raag Yaman over a tanpura, 48 seconds that close on themselves
+    long = 48.; out = np.zeros(int(long * R)); sa = 277.2; S = dict(n=15/16, S=1, R=9/8, G=5/4, M=45/32, P=3/2, D=5/3, N=15/8, s=2, r=9/4, g=5/2)      # n is the note below sa; s, r, g are an octave up
+    for start, tune in ((1, 'n1 R1 G4 R1 G1 M1 P4'), (15, 'M1 D1 N2 s4 N1 D1 P3'), (28.5, 'P1 M1 G2 M1 D1 P3 R1 G1 R3'), (42, 'n1 R1 S3')):
+        notes = [(sa * S[w[0]], float(w[1:]) * .82) for w in tune.split()]; n = int(sum(l for _, l in notes) * R); f = np.concatenate([np.full(int(l * R) + 1, hz) for hz, l in notes])[:n]; since = np.concatenate([np.arange(int(l * R) + 1) / R for _, l in notes])[:n]
+        f = np.exp(low(np.log(f), 3.2)); t = np.arange(n) / R; vib = np.clip((since - .5) / .8, 0, 1); f = f * (1 + .009 * vib * np.sin(2 * np.pi * 5 * t)); ph = 2 * np.pi * np.cumsum(f) / R; puff = low(1 - .45 * np.exp(-since * 9), 12) * (.86 + .14 * vib * np.sin(2 * np.pi * 5 * t + 1))
+        x = np.sin(ph) + .28 * np.sin(2 * ph + .4) + .12 * np.sin(3 * ph) + .03 * np.sin(4 * ph) + band(rng.normal(size=n), 900, 4200) * .11; put(out, x * puff * np.minimum(1, t * 5) * np.minimum(1, (t[-1] - t) * 2.2), start, .3)
+    for i in range(16):                                      # sa pa, sa sa: plucked, with the buzz climbing through the overtones
+        for k, m in enumerate((.75, 1, 1, .5)):
+            t = np.arange(int(5.5 * R)) / R; hz = sa / 2 * m; put(out, sum(np.sin(2 * np.pi * hz * p * t) * np.exp(-t * (.45 + p * .06)) * np.exp(-((t * 5 - p * .55) / 5) ** 2) / p ** .6 for p in range(1, 15)) * np.minimum(1, t * 60), i * 3 + k * .75, .05)
+    wet = out.copy()
+    for d, a in ((.13, .3), (.29, .24), (.47, .17), (.71, .12), (1.1, .07)): wet += np.roll(low(out, 3200), int(d * R)) * a      # across open water
+    return wet
+
 def murmur(raw):                                             # many people talking at once, too far off to follow
     out = np.zeros(12 * R); words = [trim(x) for x in raw]
     for i in range(150): x = words[i % len(words)]; r = rng.uniform(.84, 1.14); put(out, resample(x, int(len(x) * r)), rng.uniform(0, 12), rng.uniform(.2, 1))
@@ -112,5 +125,5 @@ def save(name, x, loop=False, peak=.8, rate='48k'):
 
 os.makedirs(OUT, exist_ok=True); lines, raw = voices()
 for k, x in lines.items(): save(k, shout(x))
-save('chant', chant(raw), True); save('murmur', murmur(list(lines.values())), True); save('water', water(), True); save('birds', birds(), True); save('crickets', crickets(), True)
+save('chant', chant(raw), True); save('murmur', murmur(list(lines.values())), True); save('water', water(), True); save('birds', birds(), True); save('crickets', crickets(), True); save('flute', flute(), True)
 save('bell', bell(196, 5)); save('goose', goose()); save('wings', wings()); save('bark1', bark(560)); save('bark2', np.concatenate([bark(520), bark(610, .15)])); save('step', foot(False)); save('splash', foot(True))

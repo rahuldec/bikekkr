@@ -1,4 +1,4 @@
-// The painted wooden boat, the jetty it lies at, and the foam behind it. boat.js decides how it moves. Faces -z, the waterline is y = 0.
+// The painted wooden boat, the jetty it lies at, and the spray and waves it makes. boat.js decides how it moves. Faces -z, the waterline is y = 0.
 import * as THREE from 'three';
 import { tinted } from './street.js';
 import { clock } from './look.js';
@@ -21,7 +21,7 @@ function hull() {                                             // overlapping pla
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-export function vessel(scene, { join, box, rod, ball, lathe, tube }, level) {
+export function vessel(scene, { join, box, rod, ball, lathe, tube }, level, sea) {
   const paint = tinted(.5, .02), line = (hex, r, f, a, b, n = 14) => range(n).map(i => tube(P(...f(mix(a, b, i / n))), P(...f(mix(a, b, (i + 1) / n))), r)(hex)), bench = z => { const t = (z + 3.3) / 6.2, w = wide(t) * 2 - .06; return [[box(w, .045, .34), '#a8713f', 0, .4, z], [box(.05, .34, .2), DARK, 0, .22, z]]; };
   const shell = hull(), fittings = join([
     ...two(s => [...line(DARK, .03, t => [s * wide(t), rim(t) + .01, long(t)], 0, 1, 22), ...range(9).map(i => { const t = .14 + i * .095, w = wide(t); return tube(P(s * w * .55, .06, long(t)), P(s * (w - .05), rim(t) - .04, long(t)), .018)(DARK); }), [new THREE.TorusGeometry(.2, .055, 8, 20), '#e8641e', s * .845, .42, 1.62, one, [0, Math.PI / 2, 0]]]),
@@ -41,20 +41,18 @@ export function vessel(scene, { join, box, rod, ball, lathe, tube }, level) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 212; const g = c.getContext('2d'); g.fillStyle = '#0b6b3a'; g.fillRect(0, 0, 512, 212); g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(9, 9, 494, 194); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 84px Mukta, "Kohinoor Devanagari", sans-serif'; g.fillText('नौका विहार', 256, 104); g.font = '700 50px Mukta, sans-serif'; g.fillText('Boat ride', 256, 172);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .62), new THREE.MeshStandardMaterial({ map, roughness: .6 })); board.position.set(half + .9, 1.55, .527); const back = board.clone(); back.position.z = .473; back.rotation.y = Math.PI; dock.add(board, back);
 
-  // foam: patches laid on the water at the bow and the stern, which spread and fade
-  const N = 260, spot = new Float32Array(N * 12), age = new Float32Array(N * 12), corner = new Float32Array(N * 8), index = [], born = range(N).map(() => ({ life: 0 })); let next = 0, owed = 0; for (const i of range(N)) { corner.set([-1, -1, 1, -1, -1, 1, 1, 1], i * 8); index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(spot, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('look', new THREE.BufferAttribute(age, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('corner', new THREE.BufferAttribute(corner, 2)); geo.setIndex(index);
-  const foam = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { light: { value: 1 } }, vertexShader: 'attribute vec3 look; attribute vec2 corner; varying vec3 l; varying vec2 q; void main() { l = look; q = corner; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(corner.x, 0., corner.y) * look.x, 1.); }',
-    fragmentShader: 'varying vec3 l; varying vec2 q; uniform float light; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } void main() { float r = length(q), k = n(q * 5. + l.z) * .6 + n(q * 11. - l.z) * .4, a = smoothstep(1., .35, r) * smoothstep(.62 - l.y * .5, .8, k + l.y * .2) * l.y; if (a < .01) discard; gl_FragColor = vec4(vec3(.8, .8, .76) * light, a * .75); }' }));
-  foam.frustumCulled = false; foam.renderOrder = 6; scene.add(foam);
-  const drop = (x, y, vx, vy, size, life, strong) => { Object.assign(born[next++ % N], { x, y, vx, vy, size, life, full: life, strong, seed: Math.random() * 60 }); };
-  return { hidden: [foam], draw(b, dt, night) {
+  // spray: drops thrown up where the bow cuts the water
+  const N = 220, at = new Float32Array(N * 4), drops = range(N).map(() => ({ life: 0 })), geo = new THREE.BufferGeometry(); let next = 0, owed = 0; for (const k of ['position', 'drop']) geo.setAttribute(k, geo.attributes.position ?? new THREE.BufferAttribute(at, 4).setUsage(THREE.DynamicDrawUsage));
+  const spray = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { hue: sea.foamColor }, vertexShader: 'attribute vec4 drop; varying float a; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; a = drop.w; gl_PointSize = a > 0. ? clamp(46. / -p.z, 1.5, 9.) : 0.; }', fragmentShader: 'varying float a; uniform vec3 hue; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1. || a <= 0.) discard; gl_FragColor = vec4(hue * 1.15, a * (1. - r * r) * .8); }' }));
+  spray.frustumCulled = false; spray.renderOrder = 6; scene.add(spray); const HULL = [[2.5, .34, .16], [1.7, .62, .26], [.8, .8, .3], [-.2, .84, .3], [-1.2, .82, .28], [-2.2, .74, .22]];
+  return { hidden: [spray], draw(b, dt, ripples) {
     const pose = (o, x, y, h, turn, pitch, roll) => { o.root.position.set(x, level + h, -y); o.root.rotation.set(pitch, turn, -roll); o.flag.rotation.y = Math.sin(clock.value * 3.1 + o.root.position.x) * .3; };
     afloat.value.set(b.x, -b.y); pose(mine, b.x, b.y, b.heave, -b.heading, b.pitch, b.roll); mine.engine.rotation.y = b.helm; mine.prop.rotation.z += b.power * dt * 60; others.forEach((o, i) => { const t = clock.value + o.seat; pose(o, BERTHS[i][0], BERTHS[i][1], Math.sin(t * 1.7) * .02, o.turn, Math.sin(t * 1.3) * .008, Math.sin(t * 1.9) * .025); });
-    const u = Math.max(0, b.u), rate = b.moored ? 0 : u * 5 + Math.abs(b.power) * 5; owed = Math.min(5, owed + rate * dt);
-    while (owed > 1) { owed--; const s = Math.random() < .5 ? -1 : 1, bow = u > 1 && Math.random() < .55, [x, y] = bow ? b.at(2.3, s * .62) : b.at(-3.1, (Math.random() - .5) * .6), c = Math.cos(b.heading), n = Math.sin(b.heading), w = bow ? s * (.25 + u * .2) : (Math.random() - .5) * .3 + b.v; drop(x, y, c * w, -n * w, bow ? .22 : .4, bow ? 3.2 : 5.5, Math.min(1, (bow ? .2 : .35) + u * .14)); }
-    foam.material.uniforms.light.value = night ? .12 : 1; foam.visible = false;
-    for (const i of range(N)) { const p = born[i]; if (p.life <= 0) { if (age[i * 12 + 1]) for (const k of range(4)) age[i * 12 + k * 3 + 1] = age[i * 12 + k * 3] = 0; continue; } foam.visible = true; p.life -= dt; const t = 1 - Math.max(0, p.life) / p.full, slow = Math.exp(-dt * .35); p.vx *= slow; p.vy *= slow; p.x += p.vx * dt; p.y += p.vy * dt; for (const k of range(4)) { spot.set([p.x, level + .02, -p.y], (i * 4 + k) * 3); age.set([p.size * (1 + t * 2.6), p.strong * (1 - t) * Math.min(1, t * 12), p.seed], (i * 4 + k) * 3); } }
-    geo.attributes.position.needsUpdate = geo.attributes.look.needsUpdate = true;
+    if (b.moored) { ripples.push('boat', []); spray.visible = false; return; }
+    const u = Math.max(0, b.u), lift = Math.min(1, u / 7), turn = Math.abs(b.r) * u * .12, wash = Math.min(1, Math.abs(b.power)); ripples.push('boat', HULL.map(([a, r, deep]) => { const [x, y, h] = b.at(a, 0); return [x, y, r, Math.max(0, (deep - h) * (.75 + lift * .3))]; }));
+    if (dt) { const churn = dt * 60; for (const side of [-1, 1]) if (u > 1.2) { const [x, y] = b.at(1.5 - lift * .7, side * .82); ripples.froth(x, y, .42, .1 * churn * lift * (1 + side * Math.sign(b.r) * turn)); } const [x, y] = b.at(-3.25, -b.helm * .5); ripples.froth(x + (Math.random() - .5) * .8, y + (Math.random() - .5) * .8, .72, .3 * wash * churn); }
+    owed = Math.min(12, owed + Math.max(0, u - 2.8) ** 1.5 * 15 * dt);
+    while (owed > 1) { owed--; const side = Math.random() < .5 ? -1 : 1, a = 2.1 - Math.random() * .9, [x, y] = b.at(a, side * (.5 + Math.random() * .25)), c = Math.cos(b.heading), n = Math.sin(b.heading), out = side * (.5 + Math.random() * .28 * u), on = u * (.35 + Math.random() * .3); drops[next++ % N] = { x, y, h: .05, vx: c * out + n * on, vy: c * on - n * out, vh: .7 + Math.random() * .3 * u, life: 1 }; }
+    drops.forEach((p, i) => { if (p.life > 0) { p.vh -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.h += p.vh * dt; p.life -= dt * .9; if (p.h < 0) p.life = 0; at.set([p.x, level + p.h, -p.y, p.life], i * 4); } else at[i * 4 + 3] = 0; }); geo.attributes.position.needsUpdate = true; spray.visible = true;
   } };
 }
