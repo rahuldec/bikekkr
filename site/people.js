@@ -4,7 +4,7 @@ import { cow, dog, tinted } from './street.js';
 import { MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
 import { deck } from './plots.js';
 
-const COATS = ['#b98a55', '#c79a63', '#a06a3c', '#2c2622', '#e0d2b8', '#8a6a4a'], HIDES = ['#efe8dc', '#d9cdbb', '#8f8a86', '#a8734a', '#f4f0e8'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
+const COATS = ['#a67a4c', '#ac845a', '#96693f', '#b08d66', '#855d39', '#2e2724', '#a67a4c', '#c4b194'], HIDES = ['#efe8dc', '#d9cdbb', '#8f8a86', '#a8734a', '#f4f0e8'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
 const DYES = { boy: ['#d9e4ee', '#7f9cc4', '#e8dcc0', '#b8574a', '#7a9a86', '#8d92a0'], clerk: ['#e4e4dc', '#b9c7d6', '#c9d2c0', '#d8b89a'], kurta: PLAIN, farmer: ['#f3efe4', '#ece4d2', '#dfe3e2'], elder: PLAIN, bather: ['#e9862a', '#f4f0e6', '#c4283a'], girl: SARIS, mother: SARIS, granny: ['#f0ebe0', '#d8d3e0', '#c9b79a', '#b9c7c0', '#d7a07a'] };
 // gait: x step phase, y how big the steps are, z a slow clock for the tail
 const MOVE = `float y0 = position.y, ph = gait.x + (position.x > 0. ? 0. : 3.1416) + (position.z > 0. ? 1.6 : 0.), leg = smoothstep(.86, .6, y0) * step(abs(position.z), .82) * step(.05, abs(position.x));
@@ -15,16 +15,27 @@ const TROT = `float y0 = position.y, ph = gait.x + (position.x * position.z > 0.
     transformed.z -= sin(ph) * go * max(0., .44 - y0) * leg; transformed.y += max(0., cos(ph)) * go * .14 * smoothstep(.22, 0., y0) * leg + abs(sin(gait.x)) * go * .03 * (1. - leg);
     transformed.y = mix(transformed.y, y0 < .4 ? y0 * .1 : y0 - .36, down); transformed.z -= down * leg * (.42 - y0) * (position.z < 0. ? .55 : .2);
     transformed.x += sin(gait.z * 9.) * .045 * smoothstep(.58, .76, y0) * step(.2, position.z);`;
+// short hair lying back along the body, darker on the back than underneath; too fine to be seen from far away
+const FUR = `float hush = smoothstep(11., 2.5, length(vViewPosition)); vec3 f = vFur * vec3(150., 130., 34.), k = floor(f), w = fract(f); w = w * w * (3. - 2. * w);
+    #define H(o) fract(sin(dot(k + o, vec3(12.9898, 78.233, 37.719))) * 43758.5453)
+    float hair = mix(mix(mix(H(vec3(0.)), H(vec3(1., 0., 0.)), w.x), mix(H(vec3(0., 1., 0.)), H(vec3(1., 1., 0.)), w.x), w.y), mix(mix(H(vec3(0., 0., 1.)), H(vec3(1., 0., 1.)), w.x), mix(H(vec3(0., 1., 1.)), H(vec3(1.)), w.x), w.y), w.z);
+    float ax = abs(vFur.x), y = vFur.y + (hair - .5) * .035, z = vFur.z + (hair - .5) * .025;
+    float pale = max(smoothstep(.13, .075, y), max(smoothstep(.055, .025, z + .325 + (y - .43) * .42) * smoothstep(.075, .045, ax) * smoothstep(.72, .68, y) * smoothstep(.34, .39, y), max(smoothstep(.73, .718, vFur.y) * smoothstep(-.42, -.46, z) * step(.6, y), smoothstep(.31, .27, z) * step(.78, y) * step(0., z))));
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.18, .84, smoothstep(.36, .62, vFur.y)), vec3(.74, .66, .54), pale * .92) * (1. + (hair - .5) * .55 * hush);
+    float eye = length(vec2((vFur.y - .777) * 1.25, vFur.z + .461)), nose = smoothstep(-.553, -.561, vFur.z) * smoothstep(.722, .73, vFur.y), lip = smoothstep(.0035, .001, abs(vFur.y - .7235 - (vFur.z + .56) * -.03)) * smoothstep(-.455, -.475, vFur.z);
+    diffuseColor.rgb *= 1. - .72 * smoothstep(.019, .011, eye) * step(.022, ax); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.008), vec3(.09, .04, .015), smoothstep(.004, .008, eye)), smoothstep(.0105, .009, eye) * step(.022, ax)); diffuseColor.rgb += .7 * smoothstep(.0028, .0015, length(vec2(vFur.y - .7815, vFur.z + .4635))) * step(.022, ax) * step(-.5, vFur.z);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012), max(nose, lip * .8));`;
+const furry = m => { const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFur;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFur = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFur;').replace('#include <color_fragment>', '#include <color_fragment>\n{' + FUR + '}'); }; m.customProgramCacheKey = () => key + 'fur'; return m; };
 const moving = (m, code) => { const before = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 gait;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + code); }; const key = m.customProgramCacheKey?.() ?? ''; m.customProgramCacheKey = () => key + code; return m; };
 
 export const runs = speed => Math.max(0, Math.min(1, (speed - 2.2) / .9));      // walking 0, running 1
 const RIDERS = ['clerk', 'boy', 'clerk', 'farmer', 'boy', 'kurta'];
 export function peopleLook(scene, crowd, folk, lite, riders = []) {
   const { clips } = folk, look = troupe(scene, folk, lite ? [2, 10, 40] : [8, 26, 80]), NEAR = lite ? [4, 13] : [8, 26];
-  const herd = (model, code, levels) => { const skin = moving(tinted(.85, 0), code), shade = moving(new THREE.MeshDepthMaterial(), code); return levels.map(([cell, n]) => {
+  const herd = (model, code, levels, coat = m => m) => { const skin = coat(moving(tinted(.85, 0), code)), shade = moving(new THREE.MeshDepthMaterial(), code); return levels.map(([cell, n]) => {
     const g = model(cell), gait = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('gait', gait);
     const mesh = new THREE.InstancedMesh(g, skin, n); mesh.customDepthMaterial = shade; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.setColorAt(0, new THREE.Color()); mesh.count = 0; scene.add(mesh); return { mesh, gait, n };
-  }); }, cows = herd(cow, MOVE, [[.045, 40], [.075, 130]]), dogs = herd(dog, TROT, [[lite ? .026 : .017, 16], [.036, 60]]), beasts = [...cows, ...dogs], beast = a => a.kind === 'cow' || a.kind === 'dog';
+  }); }, cows = herd(cow, MOVE, [[.045, 40], [.075, 130]]), dogs = herd(dog, TROT, [[lite ? .022 : .0135, 16], [.03, 60]], furry), beasts = [...cows, ...dogs], beast = a => a.kind === 'cow' || a.kind === 'dog';
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), hue = new THREE.Color(), eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;

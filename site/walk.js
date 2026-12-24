@@ -63,14 +63,14 @@ export class Crowd {
       if (dog) this.after(a, me, dt);
       let gx = 0, gy = 0, want = 0;
       if (a.run > 0) { gx = a.rx; gy = a.ry; want = 3.6; }
-      else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; gx = me.x + my * s - a.x; gy = me.y - mx * s - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(7.5, me.speed + d); gx /= d; gy /= d; }      // beside the bike, never under it
+      else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; gx = me.x + my * s - a.x; gy = me.y - mx * s - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(9, me.speed + d); gx /= d; gy /= d; }      // beside the bike, never under it
       else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
         if (cow) {
           if (a.nag > 5) { a.goal = [a.home[0], a.home[1]]; a.timer = 14; a.nag = 0; a.hurry = 1.7; if (Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 2) a.goal = [a.x + (a.y - me.y) * .6 + a.turn * 3, a.y - (a.x - me.x) * .6]; }
           else if (a.timer < 0) { const go = !a.goal && this.rnd() < .6, t = this.rnd() * 6.283, r = 3 + this.rnd() * 11; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 16 : 6 + this.rnd() * 16; a.hurry = 1; }
         } else if (dog) {
-          if (a.timer < 0) { const go = !a.goal && this.rnd() < .5, t = this.rnd() * 6.283, r = 2 + this.rnd() * 9; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 14 : 8 + this.rnd() * 20; }
+          if (a.timer < 0) { const go = !a.goal && this.rnd() < .5, t = this.rnd() * 6.283, r = 2 + this.rnd() * 9; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 14 : 8 + this.rnd() * 20; a.hurry = 1; }
         } else if (a.home) {
           const away = Math.hypot(a.x - a.home[0], a.y - a.home[1]);
           if (!a.goal && away > 3) a.goal = [a.home[0], a.home[1]];
@@ -80,7 +80,7 @@ export class Crowd {
           if (n && [n.line[4].a, n.line[4].b].includes(a.to) && [n.line[4].a, n.line[4].b].includes(a.from)) { a.side *= -1; const o = a.side * (a.w / 2 + 1); a.goal = [n.x - dy * o + dx * 1.5, n.y + dx * o + dy * 1.5]; a.via = true; }
         }
         if (a.goal) {
-          gx = a.goal[0] - a.x; gy = a.goal[1] - a.y; const d = Math.hypot(gx, gy); want = a.pace * (cow ? a.hurry ?? 1 : a.road ? 1.35 : 1);
+          gx = a.goal[0] - a.x; gy = a.goal[1] - a.y; const d = Math.hypot(gx, gy); want = a.pace * (cow || dog ? a.hurry ?? 1 : a.road ? 1.35 : 1);
           if (d < (a.home ? .35 : .9)) { if (a.home) { a.goal = null; want = 0; } else if (a.via) { a.via = false; a.goal = this.spot(a); } else this.next(a); }
           else { gx /= d; gy /= d; }
           if (want && !cow && !a.road && a.tick % 4 === 0) { a.edge = this.lane(a.x + gx * .8, a.y + gy * .8); }
@@ -105,13 +105,13 @@ export class Crowd {
     }
     this.onRoad = this.list.filter(a => a.road);
   }
-  // now and then a dog runs barking beside a passing bike, two at most, and trots home again
+  // now and then a dog runs barking beside a passing bike, three at most, and trots home again
   after(a, me, dt) {
     a.rest -= dt; const d = Math.hypot(a.x - me.x, a.y - me.y);
     if (a.chase > 0) {
-      a.chase -= dt; if ((a.yap -= dt) < 0) { a.yap = .45 + this.rnd() * .5; this.cries.push({ a, why: 'bark' }); }
-      if (a.chase <= 0 || me.foot || me.fall > 0 || me.speed < 2 || d > 16 || Math.hypot(a.x - a.home[0], a.y - a.home[1]) > 45) { a.chase = 0; a.rest = 25; a.goal = [a.home[0], a.home[1]]; a.timer = 40; }
-    } else if (a.rest < 0 && !me.foot && !me.level && me.speed > 4 && me.speed < 15 && d < 13 && this.rnd() < dt * .5 && this.list.filter(o => o.chase > 0).length < 2) { a.chase = 4 + this.rnd() * 3; a.yap = 0; }
+      a.chase -= dt; if ((a.yap -= dt) < 0) { a.yap = .35 + this.rnd() * .55; this.cries.push({ a, why: 'bark' }); }
+      if (a.chase <= 0 || me.foot || me.fall > 0 || me.speed < 2 || d > 22 || Math.hypot(a.x - a.home[0], a.y - a.home[1]) > 60) { a.chase = 0; a.rest = 14; a.goal = [a.home[0], a.home[1]]; a.timer = 40; a.hurry = 2.2; }
+    } else if (a.rest < 0 && !me.foot && !me.level && me.speed > 3 && me.speed < 18 && d < 18 && this.rnd() < dt * 1.3 && this.list.filter(o => o.chase > 0).length < 3) { a.chase = 5 + this.rnd() * 4; a.yap = 0; }
   }
   unstick(a) { for (let k = 0; k < 2; k++) { const h = this.walls.nearest(a.x, a.y, a.r); if (!h || !h.d) return; a.x = h.x + (a.x - h.x) / h.d * a.r; a.y = h.y + (a.y - h.y) / h.d * a.r; } }
   bump(b) {                                                   // the player is stopped by a cow and slowed by a person, who steps back
