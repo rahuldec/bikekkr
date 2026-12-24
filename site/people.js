@@ -54,7 +54,7 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
     }
     for (const a of riders) {                                 // on motorbikes, scooters, rickshaws and tractors
       const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;
-      const k = a.look * RIDERS.length, name = RIDERS[Math.floor(k)], dyes = DYES[name]; look.add(name, d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, a.x, a.h, a.y, a.heading, 1, dyes[Math.floor(k % 1 * dyes.length)], clips[a.clip][0], 0, 0, a.lean);
+      const k = a.look * RIDERS.length, dyes = DYES[RIDERS[Math.floor(k)]], [name, dye] = a.kind ? who(a) : [RIDERS[Math.floor(k)], dyes[Math.floor(k % 1 * dyes.length)]]; look.add(name, d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, a.x, a.h, a.y, a.heading, 1, dye, clips[a.clip][0], 0, 0, a.lean);
     }
     for (const [d, a] of seen.sort((a, b) => a[0] - b[0])) {                                          // the nearest get the most detail
       const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50;
@@ -62,6 +62,7 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
       const stride = folk.people[name].stride * a.size, [at, n] = clips.idle;                         // walk.js counts 1.366 m a cycle; the feet must not slide
       // a sari allows only short, quick steps
       const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, sari = name === 'mother' || name === 'granny', fast = runs(a.speed) * (sari ? .45 : 1), long = sari ? 1.9 : STRIDE; if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / long % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / long % 1 * clips.run[1], fast); continue; }
+      if (a.hail && a.speed < .1) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, at + (crowd.clock * BREATH + sway) % n, clips.jai[0], .55 + .45 * Math.sin(crowd.clock * 5)); continue; }      // waving for a lift
       look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * BREATH + sway) % n, 1 - Math.min(1, a.speed / .55));
     }
     look.done(); for (const { mesh, gait } of beasts) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = gait.needsUpdate = true; }

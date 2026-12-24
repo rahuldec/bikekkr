@@ -9,6 +9,7 @@ let seed = 5;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export const dark = { value: 0 };                               // 1 at night
+export const wet = { value: 0 };                                // 1 when it rains
 export const clock = { value: 0 }, sunDir = { value: V3(0, 1, 0) };
 const art = {};
 
@@ -44,7 +45,7 @@ export async function loadArt(renderer) {
 export function photo(name, metres, { flat = false, bump = 1, strength = 1, patchy = .7, ...rest } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...rest });
   m.onBeforeCompile = s => {
-    s.uniforms.pMap = { value: art[name] }; s.uniforms.pNor = { value: art[name + '-n'] };
+    s.uniforms.wet = wet; s.uniforms.pMap = { value: art[name] }; s.uniforms.pNor = { value: art[name + '-n'] };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP, vWN;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wp4 = vec4(transformed, 1.); vec3 wn3 = objectNormal;
@@ -52,17 +53,19 @@ export function photo(name, metres, { flat = false, bump = 1, strength = 1, patc
           wp4 = instanceMatrix * wp4; wn3 = mat3(instanceMatrix) * wn3;
         #endif
         vWP = (modelMatrix * wp4).xyz; vWN = mat3(modelMatrix) * wn3;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP, vWN; uniform sampler2D pMap, pNor;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP, vWN; uniform sampler2D pMap, pNor; uniform float wet;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 pq = vWP * ${(1 / metres).toFixed(4)}, pw = pow(abs(normalize(vWN)), vec3(5.)); pw /= pw.x + pw.y + pw.z;
         vec3 pMean = texture2D(pMap, pq.xz, 14.).rgb, pc;
         ${flat ? `pc = mix(texture2D(pMap, pq.xz).rgb, texture2D(pMap, pq.zx * .37 + .3).rgb, .4) / pMean;
         pc *= mix(1., texture2D(pMap, pq.xz * .053, 2.).g / pMean.g, ${patchy.toFixed(2)});` : `pc = (texture2D(pMap, pq.zy).rgb * pw.x + texture2D(pMap, pq.xz).rgb * pw.y + texture2D(pMap, pq.xy).rgb * pw.z) / pMean;
         pc *= mix(1., texture2D(pMap, (pq.xz + pq.y) * .11, 1.).g / pMean.g, .5);`}
-        diffuseColor.rgb *= mix(vec3(1.), pc, ${strength.toFixed(2)});`)
+        diffuseColor.rgb *= mix(vec3(1.), pc, ${strength.toFixed(2)});
+        ${flat ? 'vec2 pw2 = vWP.xz; float pool = wet * smoothstep(.05, .42, sin(pw2.x * .83 + sin(pw2.y * .71) * 1.4) * sin(pw2.y * .57 + sin(pw2.x * .39) * 1.9) + .22 * sin(pw2.x * 2.3 + pw2.y * 1.7)); diffuseColor.rgb *= 1. - .4 * wet - .2 * pool;' : 'diffuseColor.rgb *= 1. - .16 * wet;'}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (flat ? 'roughnessFactor = mix(roughnessFactor, mix(.42, .06, pool), wet);' : 'roughnessFactor *= 1. - .35 * wet;'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 N = normalize((vec4(normal, 0.) * viewMatrix).xyz);
-        ${flat ? `vec3 t = texture2D(pNor, pq.xz).xyz * 2. - 1.; N = normalize(vec3(t.x * ${bump.toFixed(2)} + N.x, N.y, t.y * ${bump.toFixed(2)} + N.z));` : `vec3 a = texture2D(pNor, pq.zy).xyz * 2. - 1., b = texture2D(pNor, pq.xz).xyz * 2. - 1., c = texture2D(pNor, pq.xy).xyz * 2. - 1.;
+        ${flat ? `vec3 t = texture2D(pNor, pq.xz).xyz * 2. - 1.; t.xy *= 1. - .9 * pool; N = normalize(vec3(t.x * ${bump.toFixed(2)} + N.x, N.y, t.y * ${bump.toFixed(2)} + N.z));` : `vec3 a = texture2D(pNor, pq.zy).xyz * 2. - 1., b = texture2D(pNor, pq.xz).xyz * 2. - 1., c = texture2D(pNor, pq.xy).xyz * 2. - 1.;
         a.xy *= ${bump.toFixed(2)}; b.xy *= ${bump.toFixed(2)}; c.xy *= ${bump.toFixed(2)};
         N = normalize(vec3(a.z * N.x, a.y + N.y, a.x + N.z) * pw.x + vec3(b.x + N.x, b.z * N.y, b.y + N.z) * pw.y + vec3(c.x + N.x, c.y + N.y, c.z * N.z) * pw.z);`}
         normal = normalize((viewMatrix * vec4(N, 0.)).xyz); }`);
@@ -335,7 +338,7 @@ export function surroundings(renderer, scene, hidden) {
 export function pipeline(renderer, scene, camera) {
   const main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const half = () => new THREE.WebGLRenderTarget(4, 4, { format: THREE.RGFormat, type: THREE.HalfFloatType, depthBuffer: false }), ao = half(), soft = half(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.Scene(); quad.frustumCulled = false; page.add(quad);
-  const u = { tCol: { value: main.texture }, tDep: { value: main.depthTexture }, tAo: { value: ao.texture }, tSoft: { value: soft.texture }, tSky: { value: art.sky }, proj: { value: camera.projectionMatrix }, world: { value: camera.matrixWorld }, px: { value: new THREE.Vector2() }, haze: { value: 900 }, dark, sun: { value: sunDir.value }, tGlow: { value: null }, step1: { value: new THREE.Vector2() } };
+  const u = { tCol: { value: main.texture }, tDep: { value: main.depthTexture }, tAo: { value: ao.texture }, tSoft: { value: soft.texture }, tSky: { value: art.sky }, proj: { value: camera.projectionMatrix }, world: { value: camera.matrixWorld }, px: { value: new THREE.Vector2() }, haze: { value: 900 }, dark, mist: { value: 0 }, sun: { value: sunDir.value }, tGlow: { value: null }, step1: { value: new THREE.Vector2() } };
   const small = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), glow = [small(), small()];
   const vert = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const head = 'varying vec2 v; uniform sampler2D tCol, tDep, tAo, tSoft, tSky; uniform mat4 proj, world; uniform vec2 px; uniform float haze; vec3 at(vec2 p) { float z = proj[3][2] / (texture2D(tDep, p).r * 2. - 1. + proj[2][2]); return vec3((p * 2. - 1.) * z / vec2(proj[0][0], proj[1][1]), -z); }\n';
@@ -359,11 +362,11 @@ export function pipeline(renderer, scene, camera) {
     vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { vec2 q = v + (vec2(i & 1, i >> 1) - .5) * px * 2.; vec3 c = min(texture2D(tCol, q).rgb, vec3(9.)); float l = max(c.r, max(c.g, c.b)); s += c * smoothstep(1.3, 3.2, l) * step(texture2D(tDep, q).r, .99999); }
     gl_FragColor = vec4(s * .25, 1.); }` });
   const spread = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, fragmentShader: `varying vec2 v; uniform sampler2D tGlow; uniform vec2 step1; void main() { vec3 s = vec3(0.); float w = 0.; for (int i = -6; i <= 6; i++) { float k = exp(-float(i * i) / 14.); s += texture2D(tGlow, v + step1 * float(i)).rgb * k; w += k; } gl_FragColor = vec4(s / w, 1.); }` });
-  const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? {} : { AO: 1 }, fragmentShader: head + `uniform sampler2D tGlow; uniform vec3 sun; uniform float dark;
+  const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? {} : { AO: 1 }, fragmentShader: head + `uniform sampler2D tGlow; uniform vec3 sun; uniform float dark, mist;
     vec3 film(vec3 x) { x = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777) * x; x = (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .432951) + .238081); return clamp(mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602) * x, 0., 1.); }
     vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     void main() {
-      vec3 c = texture2D(tCol, v).rgb, p = at(v), d = normalize(mat3(world) * p); float z = texture2D(tDep, v).r, toSun = max(0., dot(d, sun)), dusk = pow(toSun, 5.) * .24 + pow(toSun, 40.) * .3; dusk *= 1. - dark;
+      vec3 c = texture2D(tCol, v).rgb, p = at(v), d = normalize(mat3(world) * p); float z = texture2D(tDep, v).r, toSun = max(0., dot(d, sun)), dusk = pow(toSun, 5.) * .24 + pow(toSun, 40.) * .3; dusk *= (1. - dark) * (1. - mist);
       if (z < 1.) {
         #ifdef AO
           float a = mix(1., texture2D(tSoft, v).r, smoothstep(.9, 2.6, length(p))); c *= mix(vec3(a), vec3(1.), .35 * vec3(1., .82, .7) * a);
@@ -374,11 +377,11 @@ export function pipeline(renderer, scene, camera) {
         c = film(c * vec3(1.16, 1.1, 1.02)); d.y = max(d.y, .015);
         vec3 far = texture2D(tSky, vec2(atan(d.z, d.x) / 6.28318 + .5, asin(d.y) / 3.14159 + .5), 5.).rgb;
         float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22); c = mix(c, far, clamp(f + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
-      } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + (1. - dark) * .16 * smoothstep(.22, 0., d.y)) + texture2D(tGlow, v).rgb * dark * .4;
+      } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + (1. - dark) * (1. - mist) * .16 * smoothstep(.22, 0., d.y)) + texture2D(tGlow, v).rgb * dark * .4;
       c = srgb(clamp(c, 0., 1.)); c = mix(c, c * c * (3. - 2. * c), .22); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.03);
       c *= 1. - .22 * pow(length(v - .5) * 1.25, 3.); gl_FragColor = vec4(c, 1.); }` });
   return {
-    sky(t) { u.tSky.value = t; },
+    sky(t, mist) { u.tSky.value = t; u.mist.value = mist; },
     size() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); main.setSize(s.x, s.y); for (const t of [ao, soft]) t.setSize(s.x >> 1, s.y >> 1); u.px.value.set(2 / s.x, 2 / s.y); for (const t of glow) t.setSize(s.x >> 2, s.y >> 2); },
     render(time, haze) {
       clock.value = time; u.haze.value = haze;

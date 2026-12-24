@@ -1,5 +1,5 @@
 // The sounds of Brahma Sarovar: loops that swell as you come near, and single sounds from where they happen. sounds.py makes the files.
-const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train'];
+const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'ask1', 'ask2', 'thanks1', 'thanks2'];
 const WORDS = { near: { man: ['man1', 'man2', 'man3'], woman: ['woman1', 'woman2'] }, horn: { man: ['horn1'], woman: ['horn2'] }, ram: { man: ['ram1'], woman: ['ram2'] }, bark: { dog: ['bark1', 'bark2'] } }, any = l => l[Math.floor(Math.random() * l.length)];
 
 export function ambience(ctx) {
@@ -11,17 +11,17 @@ export function ambience(ctx) {
   const play = (k, x, y, loud, ref = 8, rate = 1) => { if (!tins[k] || ctx.state !== 'running') return; const [near, pan] = from(x, y, ref); if (loud * near < .004) return; const { src } = source(k, loud * near, pan); src.playbackRate.value = rate; src.start(); };
   return {
     play,
-    // spots: { aarti, temple, koop, rath, jetty, stalls (flowers), carts (food) }; around: { muted, dark, shore (metres to the water), folk (people nearby), beasts (people and animals nearby) }
+    // spots: { aarti, temple, koop, rath, jetty, stalls (flowers), mela, carts (food) }; around: { muted, rain, rite (evening), shore (metres to the water), folk (people nearby), beasts (people and animals nearby) }
     update(dt, at, spots, around, cries) {
       me = at; const t = ctx.currentTime, set = (k, loud, pan = 0) => { const b = beds[k]; if (b) { b.gain.gain.setTargetAtTime(loud, t, .3); b.side.pan.setTargetAtTime(pan, t, .2); } };
       all.gain.setTargetAtTime(around.muted ? 0 : 1, t, .05); const [near, pan] = from(...spots.aarti, 17); set('chant', near * (around.rite ? 1 : .25), pan);
-      set('water', .5 / (1 + (around.shore / 7) ** 2)); set('murmur', Math.min(.3, around.folk * .013)); set('flute', around.sailing ? .3 : 0); set('birds', around.dark ? 0 : .16); set('crickets', around.dark ? .09 : 0);
-      const [close, side] = from(...spots.koop, 13); set('kirtan', close * .55, side); set('city', around.sailing ? .05 : .16 - .1 / (1 + (around.shore / 30) ** 2));
+      set('water', .5 / (1 + (around.shore / 7) ** 2)); set('murmur', Math.min(.3, around.folk * .013)); set('flute', around.sailing ? .3 : 0); set('birds', around.rain ? 0 : around.rite ? .08 : .16); set('crickets', around.rite && !around.rain ? .04 : 0); set('rain', around.rain ? .4 : 0);
+      const [drums, left] = from(...spots.mela, 30); set('dhol', around.rite ? drums * .7 : 0, left); const [close, side] = from(...spots.koop, 13); set('kirtan', close * .55, side); set('city', around.sailing ? .05 : .16 - .1 / (1 + (around.shore / 30) ** 2));
       const due = (k, least, more) => (wait[k] -= dt) < 0 && !!(wait[k] = least + Math.random() * more), far = p => Math.hypot(p[0] - me.x, p[1] - me.y);
       if (far(spots.rath) < 70 && due('gita', 17, 9)) play(['gita1', 'gita2'][verse++ % 2], ...spots.rath, .7, 16);                       // the Gita, spoken where the chariot stands
       if (!around.sailing && far(spots.jetty) < 40 && due('boat', 11, 9)) play('boat', ...spots.jetty, .65, 9);
       if (due('moo', 7, 12)) { const c = around.beasts.filter(a => a.kind === 'cow').map(a => [far([a.x, a.y]), a]).filter(p => p[0] < 45).sort((p, q) => p[0] - q[0])[0]?.[1]; if (c) play(any(['moo1', 'moo2']), c.x, c.y, .6, 11, .92 + c.look * .16); }
-      if (due('bird', 11, 16) && !around.dark) { const a = Math.random() * 6.3; play(Math.random() < .4 ? 'peacock' : 'crow', me.x + Math.sin(a) * 30, me.y + Math.cos(a) * 30, .6, 18, .94 + Math.random() * .12); }
+      if (due('bird', 11, 16) && !around.rain) { const a = Math.random() * 6.3; play(Math.random() < .4 ? 'peacock' : 'crow', me.x + Math.sin(a) * 30, me.y + Math.cos(a) * 30, .6, 18, .94 + Math.random() * .12); }
       if (due('train', 80, 90)) play('train', me.x + 60, me.y + 60, .8, 45);                                                              // the railway is north-east of the sarovar
       if ((ring -= dt) < 0) { ring = 3 + Math.random() * 6; play('bell', ...spots.temple, .8, 26, any([1, 1, 1.12, .89])); if (Math.random() < .4) ring = .7; }      // pilgrims ring it on the way in, sometimes twice
       if ((sell -= dt) < 0) { sell = 7 + Math.random() * 7; const s = [...spots.stalls.map(p => [p, any(['sell1', 'sell2'])]), ...spots.carts.map((p, i) => [p, ['chai', 'sabzi', 'gol'][i % 3]])].map(([p, k]) => [far(p), p, k]).filter(p => p[0] < 45).sort((p, q) => p[0] - q[0])[0]; if (s) play(s[2], s[1][0], s[1][1], .6, 8); }      // each food cart always sells the same thing

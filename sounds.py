@@ -1,5 +1,5 @@
 """Makes site/sounds/*.mp3: the voices are Kokoro (offline), everything else is computed here. Run with the Kokoro venv, then ffmpeg does the mp3s. Name sounds after it to make only those."""
-import os, subprocess, sys, tempfile
+import os, re, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, sosfiltfilt, resample
 R = 24000; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'site/sounds'); rng = np.random.default_rng(7)
@@ -10,6 +10,7 @@ SHOUTS = {'man1': ('hm_psi', 'अरे भाई, देख के!'), 'man2': 
 GITA = {'gita1': 'यदा यदा हि धर्मस्य ग्लानिर्भवति भारत। अभ्युत्थानमधर्मस्य तदात्मानं सृजाम्यहम्।', 'gita2': 'कर्मण्येवाधिकारस्ते मा फलेषु कदाचन। मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि।'}
 SHYAM = ('हारे का सहारा', 'बाबा श्याम हमारा')
 JAI = 'हर हर महादेव!'
+TALK = {k: (v, t) for k, v, t in re.findall(r"(\w+): \['(h\w+)', '([^']+)'", open(os.path.join(os.path.dirname(OUT), 'talk.js'), encoding='utf-8').read())}
 CHANT = 'ॐ नमो भगवते वासुदेवाय।'
 band = lambda x, lo, hi: sosfilt(butter(2, [lo, hi], 'band', fs=R, output='sos'), x)
 low = lambda x, hz: sosfiltfilt(butter(2, hz, fs=R, output='sos'), x)
@@ -19,7 +20,7 @@ def voices():
     from mlx_audio.tts.models.kokoro.pipeline import KokoroPipeline
     name = 'mlx-community/Kokoro-82M-bf16'; pipe = KokoroPipeline(lang_code='h', model=load_model(name), repo_id=name)
     say = lambda text, voice, speed=1.: np.concatenate([np.asarray(r.audio).reshape(-1) for r in pipe(text, voice=voice, speed=speed)])
-    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, 'hm_omega', .78) for k, t in GITA.items()}, [[say(t, v, .8) for t in SHYAM] for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')]
+    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, 'hm_omega', .78) for k, t in GITA.items()}, [[say(t, v, .8) for t in SHYAM] for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, v) for k, (v, t) in TALK.items()}
 
 def trim(x):
     on = np.where(np.abs(x) > .02 * np.abs(x).max())[0]; return x[max(0, on[0] - 400):on[-1] + 1800]
@@ -139,6 +140,33 @@ def murmur(raw):                                             # many people talki
     for i in range(150): x = words[i % len(words)]; r = rng.uniform(.84, 1.14); put(out, resample(x, int(len(x) * r)), rng.uniform(0, 12), rng.uniform(.2, 1))
     return low(band(out, 180, 2600), 2200)
 
+def dhol():                                                  # the mela's drums: a bass skin and a thin stick skin in an eight-beat kaharva, with bells and a shehnai over it
+    beat = .27; out = np.zeros(int(beat * 64 * R)); sa = 293.7; r, g, p, d = 9/8, 5/4, 3/2, 5/3
+    for i in range(64):
+        k = i % 8; fill = i % 32 > 27
+        if k in (0, 3, 6) or fill: put(out, drum(74, .42, .8), i * beat, .62 if k == 0 else .42)
+        if k in (1, 2, 4, 5, 7) or fill: put(out, drum(390, .09), i * beat, .3)
+        if k in (2, 5): put(out, drum(430, .07), (i + .5) * beat, .2)
+        put(out, bell(2900, .22, ((1, 1, .5), (1.49, .6, .4))), i * beat, .05 if k % 2 else .025)
+    for bar, tune in enumerate(([p, p, d, p, g, r, g, g], [r, g, p, g, r, r, 1, 1], [2, 2, d, p, d, p, g, g], [r, g, r, 1, r, r, 1, 1])):
+        n = int(beat * 16 * R); f = low(np.repeat(tune, -(-n // 8))[:n].astype(float), 9) * sa * 2; s = np.arange(n) / R; ph = np.cumsum(f * (1 + .008 * np.sin(2 * np.pi * 5.5 * s))) / R
+        put(out, band(2 * (ph % 1) - 1, 700, 3200) * np.minimum(1, s * 12) * np.minimum(1, (s[-1] - s) * 8) * (.7 + .3 * np.abs(np.sin(np.pi * s / beat / 2))), bar * 16 * beat, .16)
+    wet = out.copy()
+    for t, a in ((.09, .26), (.2, .17), (.37, .1)): wet += np.roll(low(out, 2600), int(t * R)) * a
+    return wet
+
+def rain():                                                  # a steady hiss, with single drops nearer by
+    out = noise(9, -.25) * .4 + band(noise(9, 0), 1200, 5200) * .5
+    for _ in range(420): s = np.arange(int(.03 * R)) / R; put(out, np.sin(2 * np.pi * rng.uniform(900, 3200) * s) * np.exp(-s * 160), rng.uniform(0, 9), rng.uniform(.02, .16))
+    return out
+
+def boom():                                                  # one firework high up: the crack, the thud, then the crackle dying away
+    t = np.arange(int(2.6 * R)) / R; x = rng.normal(size=len(t)); out = low(x, 170) * np.exp(-t * 3.4) * 5 + band(x, 300, 2400) * np.exp(-t * 16) * .9
+    for _ in range(170): s = np.arange(int(.012 * R)) / R; at = rng.uniform(.45, 2.1); i = int(at * R); out[i:i + len(s)] += rng.normal(size=len(s)) * np.exp(-s * 320) * rng.uniform(.05, .4) * (2.3 - at)
+    return out * np.minimum(1, t * 400)
+
+def coin(): return np.concatenate([bell(1568, .5)[:int(.09 * R)], bell(2093, .9)])
+
 def noise(seconds, slope):                                   # periodic noise, so that it loops without a seam
     n = int(seconds * R); f = np.fft.rfftfreq(n, 1 / R); s = rng.normal(size=len(f)) + 1j * rng.normal(size=len(f)); s *= (f + 30) ** slope; s[0] = 0; x = np.fft.irfft(s, n); return x / np.abs(x).max()
 
@@ -193,8 +221,8 @@ def save(name, x, loop=False, peak=.8, rate='48k'):
     with tempfile.NamedTemporaryFile(suffix='.wav') as f: sf.write(f.name, x, R); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-ac', '1', '-b:a', rate, f'{OUT}/{name}.mp3'], check=True)
     print(f'{name:9} {len(x) / R:5.1f}s rms {np.sqrt(np.mean(x ** 2)):.3f} {os.path.getsize(f"{OUT}/{name}.mp3") // 1024} KB')
 
-os.makedirs(OUT, exist_ok=True); lines, raw, jai, gita, shyam = voices(); LOOP = {'chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city'}
-MAKE = {'jai': lambda: together(jai), 'shankh': shankh, **{k: lambda x=x: shout(x) for k, x in lines.items()}, 'chant': lambda: chant(raw), 'murmur': lambda: murmur([lines[k] for k in list(SHOUTS)[:11]]), 'water': water, 'birds': birds, 'crickets': crickets, 'flute': flute,
+os.makedirs(OUT, exist_ok=True); lines, raw, jai, gita, shyam, talk = voices(); LOOP = {'chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'}
+MAKE = {**{k: lambda x=x: trim(x) for k, x in talk.items()}, 'dhol': dhol, 'rain': rain, 'boom': boom, 'coin': coin, 'jai': lambda: together(jai), 'shankh': shankh, **{k: lambda x=x: shout(x) for k, x in lines.items()}, 'chant': lambda: chant(raw), 'murmur': lambda: murmur([lines[k] for k in list(SHOUTS)[:11]]), 'water': water, 'birds': birds, 'crickets': crickets, 'flute': flute,
         'bell': lambda: bell(196, 5), 'goose': goose, 'wings': wings, 'bark1': lambda: bark(560), 'bark2': lambda: np.concatenate([bark(520), bark(610, .15)]), 'step': lambda: foot(False), 'splash': lambda: foot(True),
         **{k: lambda x=x: speaker(x) for k, x in gita.items()}, 'kirtan': lambda: kirtan(shyam), 'city': city, 'moo1': lambda: moo(150), 'moo2': lambda: moo(118), 'peacock': peacock, 'crow': crow, 'train': train}
 for k in sys.argv[1:] or MAKE: save(k, MAKE[k](), k in LOOP)

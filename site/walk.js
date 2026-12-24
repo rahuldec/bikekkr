@@ -10,7 +10,8 @@ export class Crowd {
     }
   }
   keep(o) { const k = Math.floor(o.x / 100) + ',' + Math.floor(o.y / 100); (this.cells.get(k) ?? this.cells.set(k, []).get(k)).push(o); }
-  settle({ kind, x, y, heading, size, dye }) { const o = this.make(kind, x, y, Math.sin(heading), Math.cos(heading)); Object.assign(o, { size, dye, home: [x, y, o.hx, o.hy] }); this.keep(o); }
+  settle({ kind, x, y, heading, ...more }) { const o = this.make(kind, x, y, Math.sin(heading), Math.cos(heading)); Object.assign(o, more, { home: [x, y, o.hx, o.hy] }); this.keep(o); this.scan = 0; return o; }
+  leave(a) { for (const list of [this.walkers, this.list, ...this.cells.values()]) { const i = list.indexOf(a); if (i >= 0) list.splice(i, 1); } }      // got on, or went home
   make(kind, x, y, hx, hy) {
     const cow = kind === 'cow', dog = kind === 'dog', r = this.rnd;
     return { kind, chase: 0, rest: r() * 12, yap: 0, down: 0, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : dog ? .9 : .5, W: cow ? .7 : dog ? .3 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow || dog ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0, stare: 0, met: r() * 6, scare: false };
@@ -64,6 +65,7 @@ export class Crowd {
       let gx = 0, gy = 0, want = 0;
       if (a.run > 0) { gx = a.rx; gy = a.ry; want = 3.6; }
       else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; gx = me.x + my * s - a.x; gy = me.y - mx * s - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(9, me.speed + d); gx /= d; gy /= d; }      // beside the bike, never under it
+      else if (a.follow && !me.boat && Math.hypot(a.x - me.x, a.y - me.y) < 40) { gx = me.x - a.x; gy = me.y - a.y; const d = Math.hypot(gx, gy) || 1; if (d > (me.car ? 2.2 : 1.7)) { want = Math.min(3.2, 1 + d * .35); gx /= d; gy /= d; } else { a.fx = gx; a.fy = gy; gx = gy = 0; } }      // coming along for a lift
       else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
         if (cow) {

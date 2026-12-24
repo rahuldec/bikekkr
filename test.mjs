@@ -192,6 +192,23 @@ import { Mission, TIME, LAMPS } from './site/mission.js';
   m.start(); assert(m.lit === 0 && !m.won); m.update(.1, at(0, 0)); assert.equal(m.update(TIME, at(9, 9)), 'late'); assert(!m.on && !m.won && m.note > 0);
 }
 console.log('mission ok');
+{                                                             // runs from place to place: stops need a stop, gates do not, lifts need a vehicle, the clock starts at the first place
+  const { Run } = await import('./site/mission.js'), at = (x, speed = 0, more) => ({ x, y: 0, speed, level: 0, ...more }), who = { x: 0, y: 0 };
+  const lap = new Run('lap', 'Lap', '', [{ at: [0, 0], pass: true }, { at: [100, 0], pass: true }], 10, 50); lap.start(); assert(!lap.update(5, at(50, 20)) && lap.left === 10); assert.equal(lap.update(.1, at(5, 20)), 'got'); assert.equal(lap.update(2, at(95, 25)), 'won'); assert(Math.abs(lap.time - 2) < 1e-9 && !lap.on);
+  lap.start(); lap.update(.1, at(0, 9)); assert.equal(lap.update(11, at(50, 9)), 'late'); assert(!lap.on && !lap.won);
+  const lift = new Run('lift', 'Lift', '', [{ pick: true, who }, { at: [90, 0], drop: true }], 0, 20); lift.start(); assert(!lift.update(.1, at(1, 0, { foot: true })) && !lift.update(.1, at(1, 5))); who.x = 7; assert(!lift.update(.1, at(1)), 'they moved'); assert.equal(lift.update(.1, at(6)), 'got'); assert(!lift.update(500, at(90, 9)), 'no hurry'); assert.equal(lift.update(.1, at(88)), 'won');
+}
+{                                                             // coins and best times last, and a spoilt or missing save does no harm
+  const { Purse, SHOP } = await import('./site/save.js'), box = {}, store = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } }, p = new Purse(store);
+  assert(p.coins === 0 && p.paint === 'red' && !p.take('white')); p.earn(130); assert(p.beat('lap', 200.2) && !p.beat('lap', 240) && p.beat('lap', 150)); assert(p.take('white') && p.coins === 70 && p.take('red') && p.take('white') && p.coins === 70, 'paid for once'); assert(!p.take('flag'));
+  const q = new Purse(store); assert(q.coins === 70 && q.best.lap === 150 && q.paint === 'white' && q.owned.has('white') && !q.flag); for (const bad of ['{', 'null', '7', '{"coins":-4,"owned":"x","paint":"flag","best":{"<b>":3,"lap":"a"}}', '{"coins":1e999,"owned":["gold2"]}']) { box.bikekkr = bad; const r = new Purse(store); assert(r.coins === 0 && r.paint === 'red' && !Object.keys(r.best).length && r.owned.size === 1, bad); } assert(new Purse(null).earn(5) === 5); assert(SHOP.length === 5);
+}
+{                                                             // who can be spoken to, a lift follows you, and the mela stands on open ground
+  const { nearest, say, LINES, ASK, THANKS } = await import('./site/talk.js'), man = { kind: 'man', x: 1, y: 0, run: 0 }; assert(nearest([{ kind: 'cow', x: .5, y: 0 }, man, { kind: 'woman', x: 2, y: 0 }], { x: 0, y: 0 }, 2.6) === man && !nearest([man], { x: 9, y: 0 }, 2.6)); for (const g of [LINES, ASK, THANKS]) for (const k of ['man', 'woman']) for (const r of [0, .5, .999]) assert(say(g, k, () => r).hindi);
+  const { fair, atFair, FEST } = await import('./site/plots.js'), t = new Traffic(city.roads, 0); for (let u = FEST.long[0]; u <= FEST.long[1]; u += 4) for (const v of [FEST.wide[0], 0, FEST.wide[1]]) { const [x, y] = fair(u, v), n = t.lines.nearest(x, y, 40); assert(atFair(x, y, .1) && !(n && n.d < n.line[4].w / 2 + 1), `the mela is on the road at ${u}, ${v}`); }
+  const c = new Crowd({}, new Lines(20), t, 0), a = c.settle({ kind: 'man', x: 300, y: 240, heading: 0 }), me = { x: 312, y: 240, heading: 0, speed: 0, foot: true, level: 0 }; a.follow = true; for (let i = 0; i < 900; i++) c.update(1 / 60, me); assert(Math.hypot(a.x - me.x, a.y - me.y) < 2.6, 'comes along'); c.leave(a); for (let i = 0; i < 60; i++) c.update(1 / 60, me); assert(!c.list.includes(a));
+  console.log('runs, purse, talk and mela ok');
+}
 
 import { Boat, DOCK, TOUR, berthed } from './site/boat.js';
 {                                                             // the boat: gathers way slowly, glides on, slides outwards in a bend, bounces off the bank, and the tour gets round without touching anything

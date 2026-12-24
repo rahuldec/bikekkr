@@ -13,7 +13,12 @@ import { STRIDE, loadFolk, posed, stills } from './folk.js';
 import { Foot } from './foot.js';
 import { ambience } from './ambience.js';
 import { flock } from './flock.js';
-import { Mission, GHAT } from './mission.js';
+import { Mission, Run, GHAT } from './mission.js';
+import { Purse, SHOP, clockText } from './save.js';
+import { LINES, ASK, THANKS, say, nearest } from './talk.js';
+import { fest } from './fest.js';
+import { rain } from './weather.js';
+import { camera as photographer } from './photo.js';
 import { diyas } from './diyas.js';
 import { aarti } from './aarti.js';
 import { koop, atKoop, front, KOOP } from './koop.js';
@@ -23,7 +28,7 @@ import { effects } from './effects.js';
 import { rath, temple, banks, tower, tricolour } from './sarovar.js';
 import { ghatLife } from './ghat.js';
 import { splendor } from './splendor.js';
-import { AARTI, DAAN, hold, deck, onCauseway, onPier, BRIDGE, PIER } from './plots.js';
+import { AARTI, DAAN, hold, deck, onCauseway, onPier, BRIDGE, PIER, fair, atFair } from './plots.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -146,10 +151,11 @@ async function build(city) {
   const ground = sheet(rim, holes, 0, rgb('#b3a37f')).mesh(photo('earth', 3.4, { flat: true, roughness: 1 }));
   ground.receiveShadow = true; ground.renderOrder = -10; scene.add(ground);
 
+  const soaked = m => mirrored(m, 'wet * (.03 + .42 * pool)');      // rain leaves puddles that show the sky and the lamps
   const lay = (mesher, order, name, metres, look, wear = m => m) => { const m = mesher.mesh(wear(layer(name, metres, order, look))); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
   const lawn = new Mesher(); for (const g of city.green) lawn.flat(ccw(pairs(g)), .012, rgb('#7f8f4c'));
   lay(lawn, 2, 'grass', 2.2);
-  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#ac9684')), 1, 'paving', 3, {}, worn);   // the stone walk around Brahma Sarovar
+  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#ac9684')), 1, 'paving', 3, {}, m => soaked(worn(m)));   // the stone walk around Brahma Sarovar
 
   // streets: a dusty shoulder, then the carriageway, then paint
   const shoulder = new Mesher(), tarmac = new Mesher(), lines = new Mesher();
@@ -177,7 +183,7 @@ async function build(city) {
   }
   const rails = new Mesher();
   for (const r of city.rails) { const p = pairs(r); ribbon(shoulder, p, 4.6, .02, rgb('#7d726a')); ribbon(rails, p, 1.75, .05, rgb('#4a3f3a')); ribbon(rails, p, 1.55, .055, rgb('#8a7d74')); }
-  lay(shoulder, 3, 'earth', 2.6); lay(rails, 4, 'earth', 1.2); lay(tarmac, 5, 'road', 3.2, { roughness: .82, patchy: .15, strength: .8 }); lay(lines, 6, 'road', 3.2);
+  lay(shoulder, 3, 'earth', 2.6); lay(rails, 4, 'earth', 1.2); lay(tarmac, 5, 'road', 3.2, { roughness: .82, patchy: .15, strength: .8 }, soaked); lay(lines, 6, 'road', 3.2);
   progress(.4); await pause();
 
   // sarovars: stone steps going down into still water
@@ -252,7 +258,7 @@ async function build(city) {
   const planted = grown.filter(([x, y]) => covered(x, y, 18)), clear = (x, y) => { const r = roads.nearest(x, y, 8); return !(r && r.d < r.line[4] / 2 + 2.5) && !walls.nearest(x, y, 2.4) && !planted.some(([u, v]) => Math.hypot(u - x, v - y) < 1); };
   const { shores: ghatLine, upper } = banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island, clear), climbs = (x, y) => upper.runs.some(r => { const d = (x - r.ax) * r.dx + (y - r.ay) * r.dy, o = (x - r.ax) * r.dy - (y - r.ay) * r.dx; return r.ramp !== null && o > 5 && o < 13 && d > r.ramp - 8 && d < r.ramp + 32; });
   const species = trees(), stands = species.map(() => []);
-  for (const [x, y] of grown) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || atKoop(x, y, 3) || Math.hypot(x - AARTI[0] + 6, y - AARTI[1]) < 17 || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
+  for (const [x, y] of grown) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || atKoop(x, y, 3) || atFair(x, y, 4) || Math.hypot(x - AARTI[0] + 6, y - AARTI[1]) < 17 || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
   species.forEach(({ leaf, bark, forms: [near, away] }, i) => {
     scatter(near.wood, stands[i], 60, NEAR, bark, -1); scatter(near.leaf, stands[i], 60, NEAR, leaf, -1);
     scatter(away.wood, stands[i], 60, 400, bark, NEAR); scatter(away.leaf, stands[i], 60, 400, leaf, NEAR);
@@ -419,21 +425,23 @@ async function main() {
   // the whole city is tens of thousands of objects; only those in range may sit in the scene, or walking the list costs more than drawing
   const inRange = new THREE.Group(), away = new Set(far.map(f => f[0]).filter(m => m.parent === scene)); scene.children = scene.children.filter(o => !away.has(o)); for (const m of away) m.parent = inRange; scene.add(inRange);
   const rite = aarti(scene, { join, box, rod, ball, lathe, scatter, walls, lite }, life.stage);
+  const mela = fest(scene, { join, box, rod, ball, tube, scatter, place, walls, lite });
   const night = evening(scene, { sun, hemi, sea: water.sea, pond: water.sky, film, day: light.sky }, traffic.count);
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
     ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Khatu Shyam temple', ...front(1, 11), ...front(0, 0)], ['Sarveshwar temple', -27, 190, 36, 200], ['Evening aarti', ...life.stage.here(0, 14), ...life.stage.here(0, 0)],
-    ['Birla temple', -25, 475, -8, 508]];
+    ['Gita Mahotsav', ...fair(-16, 0), ...fair(-64, 0)], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite, cars.riders); water.hidden.push(...cars.meshes, ...people.meshes);
-  fx = effects(scene); const alto = cars.alto(); water.hidden.push(...fx.meshes, rider.root, alto.root); fit(); const unseen = [rider.root, alto.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
+  fx = effects(scene); const alto = cars.alto(); water.hidden.push(...fx.meshes, rider.root, alto.root); fit(); const drops = rain(scene); water.hidden.push(...drops.meshes); const unseen = [rider.root, alto.root, ...drops.meshes, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
   const start = upper.runs.filter(r => r.ramp !== null).sort((p, q) => Math.hypot(...upper.spot(p, p.ramp, 0).map((v, i) => v - [40, 250][i])) - Math.hypot(...upper.spot(q, q.ramp, 0).map((v, i) => v - [40, 250][i])))[0]; if (start) VIEWS.splice(1, 0, ['Upper walkway', ...upper.spot(start, start.ramp - 3, 8), ...upper.spot(start, start.ramp + 20, 8)]);      // at the foot of its ramp
   const ground0 = stills.filter(a => a.clip === 'idle' && a.h === 0 && paved(a.x, a.y)); for (const a of ground0) { crowd.settle(a); stills.splice(stills.indexOf(a), 1); }      // people standing on the ghats can step aside and look round, like those in the street
   city.life.man.forEach(([x, y, a], i) => { if (i % 10 === 0) crowd.settle({ kind: 'dog', x: x / 10 + 1.1, y: y / 10, heading: a, size: .85 + i % 7 * .03 }); }); life.stalls.forEach(([x, y, , turn], i) => { if (i % 3 !== 1) crowd.settle({ kind: 'dog', x: x + Math.cos(turn) * 2.2, y: y + Math.sin(turn) * 2.2, heading: i, size: .88 + i % 5 * .04 }); });      // dogs live where there are people and flower sellers
+  for (let i = 0; i < (lite ? 14 : 44); i++) { const [x, y] = fair(-30 + rnd() * 78, (rnd() - .5) * 12); crowd.settle({ kind: i % 2 ? 'woman' : 'man', x, y, heading: rnd() * 6 }); }      // people looking round the stalls
   const walker = new Foot(walls, upper, bathing), geese = flock(scene, life.geese, lite); water.hidden.push(geese.mesh); unseen.push(geese.mesh);
   let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0, drone = false, orbit = 0, shots = false, since = 0; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
   // the boat: rides on the eastern tank, steered by the player or by the boatman on his round
   const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
-  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) task.stop(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; touch = aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
+  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) quit(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; touch = aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
   const ashore = () => { boat.moor(); shots = false; if (drone) fly(false); const l = PIER.long - 1.6; Object.assign(foot, { boat: false, sit: null, x: PIER.at[0] + PIER.out[0] * l, y: PIER.at[1] + PIER.out[1] * l, h: .13, speed: 0, heading: DOCK.heading + Math.PI / 2, yaw: DOCK.heading + Math.PI / 2 }); snap = true; };
   const sail = (dt, ahead, right, full) => {
     if (ahead || right) boat.leg = -1; const round = boat.leg >= 0, input = round ? boat.guide() : { throttle: ahead, steer: right, full }; if (round && !input) { boat.moor(); told = 'Back at the jetty. Take the tiller yourself, or step ashore.'; } if (round && TOUR[boat.leg - 1]?.[2]) told = TOUR[boat.leg - 1][2];
@@ -445,31 +453,68 @@ async function main() {
   const lamps = diyas(scene, { join, ball, lathe }, WATER); water.hidden.push(...lamps.meshes, ...rite.meshes); unseen.push(...lamps.meshes);
   const carts = city.life.cart.map(([x, y]) => [x / 10, y / 10]);
   const seller = (x, y) => { const [sx, sy] = life.stalls.reduce((p, q) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(q[0] - x, q[1] - y) ? p : q), w = walker.wade(sx, sy, 20); return [sx + w.nx * 2.8, sy + w.ny * 2.8]; };
-  const edge = walker.wade(...DAAN, 20), task = new Mission(seller(-195, 284), seller(439, 179), [edge.x + edge.ny * 10, edge.y - edge.nx * 10]);
-  const mission = () => { if (task.on) task.stop(); else { if (foot?.boat) ashore(); task.start(); lamps.clear(); } }, chime = (n, x, y) => { for (let i = 0; i < n; i++) setTimeout(() => sound?.play('bell', x, y, .7, 20), i * 900); };
+  const edge = walker.wade(...DAAN, 20), daan = new Mission(seller(-195, 284), seller(439, 179), [edge.x + edge.ny * 10, edge.y - edge.nx * 10]);
+  // a stop at the side of the street nearest to a place; side is the spot beside it where someone can stand
+  const curb = (x, y, name, more) => { const n = traffic.lines.nearest(x, y, 150), w = n.line[4].w, d = n.d || 1, off = o => [n.x + (x - n.x) / d * o, n.y + (y - n.y) / d * o]; return { at: off(w / 2 - .9), side: off(w / 2 + 1.3), name, ...more }; };
+  const TEMPLES = [[-27, 98, 'Katyayani Devi temple'], [-99, 38, 'Khatu Shyam temple'], [-106, 344, 'Hanuman temple'], [-33, 429, 'Geeta Birla Mandir'], [310, 318, 'Jairam Vidyapeeth'], [36, 199, 'the road by Sarveshwar temple'], [657, 326, 'Kali Kamli temple']], temple = (i, more) => curb(...TEMPLES[i], more);
+  const gate = (x, y, name) => ({ ...curb(x, y, name), at: (n => [n.x, n.y])(traffic.lines.nearest(x, y, 150)), pass: true });
+  const jobs = [daan, new Run('lap', 'Parikrama', 'One full lap round the sarovar by road, against the clock', [gate(-90, 361, 'the Hanuman temple road'), gate(-351, 400, 'the north-west road'), gate(-550, 276, 'the west side'), gate(-600, -165, 'the south-west corner'), gate(-96, -271, 'the south crossing'), gate(300, -336, 'the south road'), gate(605, 9, 'the east side'), gate(586, 214, 'the north-east corner'), gate(170, 284, 'the museum road'), gate(-15, 320, 'the roundabout')], 330, 80),
+    new Run('savari', 'Savari', 'Three pilgrims, three temples. Take each one to the right door', [curb(-154, 390, 'the Hanuman temple road', { pick: true }), temple(3, { drop: true }), curb(113, 285, 'the park', { pick: true }), temple(1, { drop: true }), curb(-85, -230, 'the south crossing', { pick: true }), temple(5, { drop: true })], 420, 90),
+    new Run('prasad', 'Prasad', 'Collect prasad from five temples and bring it to the Rath', [temple(0), temple(1), temple(2), temple(3), temple(4), curb(...RATH, 'the Rath')], 330, 70)];
+  let task = daan, aboard = null, chat = null, close = null; const purse = new Purse((() => { try { return localStorage; } catch { return null; } })());      // aboard: who is riding with you; close: who could be spoken to
+  const quit = () => { for (const { who } of task.legs ?? []) if (who) { if (task.key === 'lift') who.follow = false; else crowd.leave(who); } for (const l of task.legs ?? []) l.who = null; aboard = null; task.stop(); };
+  const begin = job => {
+    if (task.on) quit(); if (foot?.boat) ashore(); task = job; chat = null; lamps.clear();
+    for (const [i, l] of (job.legs ?? []).entries()) if (l.pick && !l.who) l.who = crowd.settle({ kind: i % 4 ? 'woman' : 'man', x: l.side[0], y: l.side[1], heading: facing(...l.side, ...l.at), hail: true }); job.start();
+  };
+  const pays = job => Math.round(job.pay * (job.limit ? 1 + job.left / job.limit : 1)), reward = (job, me) => {
+    const coins = purse.earn(pays(job)), best = job.limit && purse.beat(job.key, job.time); job.result = `Done${job.limit ? ` in ${clockText(Math.ceil(job.time))}` : ''}. ${coins} coins.${best ? ' Your best time!' : ''}`; sound?.play('coin', me.x, me.y, .8); mela.fireworks(job.limit ? 6 : 2, me.x, me.y + 75, 60);
+  };
+  const board1 = leg => { aboard = leg.who; aboard.hail = aboard.follow = false; crowd.leave(aboard); };
+  const alight = me => {                                       // they get down on the left and say thank you
+    const s = Math.sin(me.heading), c = Math.cos(me.heading), wide = b.car ? 1.7 : 1.1, { kind, look, size, dye } = aboard, a = crowd.settle({ kind, look, size, dye, x: b.x - c * wide, y: b.y + s * wide, heading: me.heading + Math.PI / 2 }); crowd.unstick(a); aboard = null; a.stare = 6; a.said = 9;
+    const line = say(THANKS, kind); sound?.play(line.sound, a.x, a.y, .9, 12); chat = { a, ...line, left: 6 };
+  };
+  const reach = () => foot ? 2.6 : b.car ? 4.4 : 3.6;
+  const speak = () => {
+    if (chat?.ask) { const { a, to } = chat; begin(new Run('lift', 'Lift', '', [{ pick: true, who: a, name: 'your side' }, { ...to, drop: true }], 0, 10 + Math.round(to.far / 20))); chat = { a, hindi: 'चलिए!', english: foot ? 'They will come along. Get on the bike or into the car.' : 'They are getting in.', left: 4 }; return; }
+    const a = close; if (!a) return; a.said = (a.said ?? 0) + 1; a.stare = 7; a.goal = a.home ? null : a.goal;
+    const ask = a.said % 2 === 0 && !task.on, line = say(ask ? ASK : LINES, a.kind); chat = { a, ...line, left: ask ? 12 : 7 }; sound?.play(line.sound, a.x, a.y, .9, 12);
+    if (ask) { const ways = TEMPLES.map((_, i) => temple(i)).map(t => ({ ...t, far: Math.hypot(t.at[0] - a.x, t.at[1] - a.y) })).filter(t => t.far > 150 && t.far < 700), to = ways[Math.floor(Math.random() * ways.length)]; Object.assign(chat, { ask: !!to, to }); if (to) chat.english += ` (${to.name}, ${Math.round(to.far / 10) * 10} m)`; }
+  };
+  const mission = () => { if (task.on) quit(); else { drawJobs(); $('jobs').showModal(); } };
+  const drawJobs = () => {
+    const row = (title, text, button, act, off) => { const li = document.createElement('li'), d = document.createElement('div'), h = document.createElement('b'), p = document.createElement('span'), el = document.createElement('button'); h.textContent = title; p.textContent = text; d.append(h, p); el.textContent = button; el.type = 'button'; el.disabled = !!off; el.onclick = act; li.append(d, el); return li; };
+    $('joblist').replaceChildren(...jobs.map(j => row(j.name, `${j.about}. ${j.pay} to ${j.pay * 2} coins. ${purse.best[j.key] ? `Best ${clockText(purse.best[j.key])}` : `Time limit ${clockText(j.limit)}`}.`, 'Start', () => { $('jobs').close(); skip(); startEngine(); begin(j); })));
+    $('shop').replaceChildren(...SHOP.map(([id, name, price]) => { const own = purse.owned.has(id), on = id === 'flag' ? purse.flag : purse.paint === id; return row(name, own ? on ? 'In use' : 'Yours' : `${price} coins`, own ? id === 'flag' ? on ? 'Take off' : 'Put on' : on ? 'In use' : 'Use' : 'Buy', () => { if (purse.take(id)) { dress(); drawJobs(); } }, own ? on && id !== 'flag' : purse.coins < price); })); $('coins').textContent = `${purse.coins} coins`;
+  };
+  const flags = [[rider.root, .24, .72, .98], [alto.root, .62, 1.3, 1.5]].map(([to, x, y, z]) => { const g = new THREE.Group(), cloth = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, .34, 0, 0, .17, .62], 3)), new THREE.MeshStandardMaterial({ color: '#f07818', side: THREE.DoubleSide, roughness: .8 })); cloth.geometry.computeVertexNormals(); cloth.position.y = .85; g.add(new THREE.Mesh(rod(.012, 1.25, 6).translate(0, .6, 0), new THREE.MeshStandardMaterial({ color: '#8d9397' })), cloth); g.position.set(x, y, z); to.add(g); return [g, cloth]; });
+  const dress = () => { alto.paint(SHOP.find(([id]) => id === purse.paint)[3]); for (const [g] of flags) g.visible = purse.flag; }; dress();
+  $('jobshut').onclick = () => $('jobs').close(); $('jobs').onclose = () => $('view').focus();
+  const chime = (n, x, y) => { for (let i = 0; i < n; i++) setTimeout(() => sound?.play('bell', x, y, .7, 20), i * 900); };
   const offer = () => {                                        // one lamp set down on the water in front of the walker
     const w = walker.wade(foot.x, foot.y, 6), aside = [-1.1, 1.1, -.65, .65, 1.6][task.lit]; lamps.float(foot.x + w.nx * .8 - w.ny * aside, foot.y + w.ny * .8 + w.nx * aside, [w.nx, w.ny]);      // to the sides, or your own back would hide them
     sound?.play('splash', foot.x, foot.y, .15);
-    if (task.float() !== 'won') return; chime(3, ...DAAN); while (!night.on) turnNight();      // night comes, and everyone else's lamps with it
+    if (task.float() !== 'won') return; reward(task, foot); chime(3, ...DAAN); if (!night.lit) turnNight();      // evening comes, and everyone else's lamps with it
     for (let i = 0; i < 48; i++) { const k = (Math.random() - .5) * 70, o = 5 + Math.random() * 20, x = edge.x - w.ny * k + w.nx * o, y = edge.y + w.nx * k + w.ny * o; if (Math.abs(k) > 4 || o > 7) lamps.float(x, y, [w.nx * .3, w.ny * .3], 1 + Math.random() * 7); }
   };
   VIEWS.push(['Boat jetty', PIER.at[0] - PIER.out[0] * 9, PIER.at[1] - PIER.out[1] * 9, ...PIER.at]);
-  const visit = ([, x, y, tx, ty]) => { foot = null; leaving = false; place(x, y, facing(x, y, tx, ty)); return b; };
-  let driving = false; const fresh = (x, y, h) => Object.assign(newBike(x, y, h), { car: driving }), place = (x, y, h, level = 0) => { b = Object.assign(fresh(x, y, h), { level }); if (driving && (level || !room(walls, x, y, h))) reset(); };      // the car needs a road where the bike fits anywhere
-  const change = () => { if (foot?.boat) ashore(); const at = foot && !byBike() ? foot : b; driving = !driving; foot = null; leaving = false; place(at.x, at.y, at.heading, at.level ?? 0); snap = true; };
+  const visit = ([, x, y, tx, ty]) => { foot = null; leaving = false; settle(x, y, facing(x, y, tx, ty)); return b; };
+  let driving = false; const fresh = (x, y, h) => Object.assign(newBike(x, y, h), { car: driving }), settle = (x, y, h, level = 0) => { b = Object.assign(fresh(x, y, h), { level }); if (driving && (level || !room(walls, x, y, h))) reset(); };      // the car needs a road where the bike fits anywhere
+  const change = () => { if (foot?.boat) ashore(); const at = foot && !byBike() ? foot : b; driving = !driving; foot = null; leaving = false; settle(at.x, at.y, at.heading, at.level ?? 0); snap = true; };
   // off the bike (it brakes first), or on again; from far away the bike comes to the player
   const board = () => {
     if (!foot) { leaving = true; return; } if (foot.boat) return ashore(); if (!byBike() && onPier(foot.x, foot.y, 3)) return embark(false);
-    if (!byBike()) { const w = !foot.level && walker.wade(foot.x, foot.y, 5), to = w && w.o > -1 ? [w.x - w.nx, w.y - w.ny] : [foot.x, foot.y]; place(...to, foot.heading, foot.level); }
+    if (!byBike()) { const w = !foot.level && walker.wade(foot.x, foot.y, 5), to = w && w.o > -1 ? [w.x - w.nx, w.y - w.ny] : [foot.x, foot.y]; settle(...to, foot.heading, foot.level); }
     foot = null; swap = true;
   }, byBike = () => Math.hypot(foot.x - b.x, foot.y - b.y) < 2.6 && Math.abs(foot.level - (b.level ?? 0)) < 1;
   const rest = () => { if (!foot) return; if (foot.boat) { if (boat.leg < 0) embark(true); else { boat.leg = -1; told = ''; } return; } if (task.ready(foot)) return offer(); if (foot.sit) { foot.sit = null; return; } const sit = walker.seat(foot, life.bench, [...stills, ...crowd.list]); Object.assign(foot, { sit, speed: 0 }); };
   const label = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['altokey', change], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
+  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['altokey', change], ['talk', speak], ['weatherkey', () => turnWeather()], ['photokey', () => { shoot = true; }], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
   let b = null; visit(VIEWS[0]); let third = true, snap = true, hop = false;
   for (const v of VIEWS) {
     const el = document.createElement('button'); el.textContent = v[0]; $('go').append(el);
-    el.onclick = () => { skip(); b = visit(v); snap = true; if (v[0] === 'Evening aarti') { if (!night.lit) turnNight(); const [x, y] = rite.place; foot = Object.assign(walker.off(b), { x, y, heading: rite.heading, yaw: rite.heading, tilt: .2 }); } $('view').focus(); };      // among the people, on the way down the middle
+    el.onclick = () => { skip(); b = visit(v); snap = true; if (v[0] === 'Gita Mahotsav' && !night.lit) turnNight(); if (v[0] === 'Evening aarti') { if (!night.lit) turnNight(); const [x, y] = rite.place; foot = Object.assign(walker.off(b), { x, y, heading: rite.heading, yaw: rite.heading, tilt: .2 }); } $('view').focus(); };      // among the people, on the way down the middle
   }
   // city map: click to land on the nearest street
   const chart = $('chart'), M = { x: 0, y: 40, w: 1660, h: 1393 }; let drawn = null;
@@ -528,12 +573,14 @@ async function main() {
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
   const fly = on => { drone = on; if (on) third = true; swap = true; $('dronekey').setAttribute('aria-pressed', on); $('viewkey').textContent = 'Inside view'; $('viewkey').setAttribute('aria-pressed', 'false'); }, droneKey = () => { shots = false; fly(!drone); };
   const turnView = () => { shots = false; if (drone) { fly(false); return; } third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? 'Inside view' : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
+  const turnWeather = () => { night.set(+night.lit, (night.weather + 1) % 3); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('weatherkey').textContent = ['Weather: clear', 'Weather: fog', 'Weather: rain'][night.weather]; };
+  let shoot = false; const snapshot = photographer($, () => 'Brahma Sarovar, Kurukshetra');
   const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').textContent = night.next; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
-  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey };
+  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    if ($('map').open && e.code !== 'KeyM') return;
+    if (document.querySelector('dialog[open]') && !($('map').open && e.code === 'KeyM')) return;
     skip(); startEngine(); if (!e.repeat) taps[e.code]?.(); held.add(e.code);
   });
   addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); touch = aim = null; });
@@ -565,7 +612,7 @@ async function main() {
       if (foot.boat) sail(dt, ahead, right, touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight')); else walker.step(foot, [(s * ahead + c * right) / l, (c * ahead - s * right) / l], touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight'), b, dt); foot.cycle += foot.speed * dt / (1.069 + (STRIDE - 1.069) * runs(foot.speed)); if (Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
       if ((looked -= dt) < 0 && !aim && !(foot.sit && foot.level)) foot.yaw += Math.sin(foot.heading - foot.yaw) * Math.min(1, dt * (foot.sit ? 2 : foot.speed * .9));      // the view comes round behind, except when walking towards it
     } else {
-      const was = [b.x, b.y, b.heading], input = { throttle, brake, back: brake > 0 && !leaving, skid, steer: touch ? Math.sign(touch.steer) * Math.abs(touch.steer) ** 1.4 : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };      // a thumb steers finely near the middle
+      const was = [b.x, b.y, b.heading], input = { throttle, back: brake > 0 && !leaving, skid, brake: brake * (night.weather === 2 ? .7 : 1), steer: touch ? Math.sign(touch.steer) * Math.abs(touch.steer) ** 1.4 : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };      // a thumb steers finely near the middle
       if ((looked -= dt) < 0 && !aim && Math.abs(b.speed) > 1) peek *= Math.exp(-dt * 3);      // the view swings back behind by itself once you move on
       hit = b.car ? drive(b, input, walls, smooth, dt) : step(b, input, (b.level ?? 0) > 1.9 ? upper.walls : walls, smooth, dt);
       if (b.car && ENDS.some(o => upper.height(b.x + Math.sin(b.heading) * o * 1.7, b.y + Math.cos(b.heading) * o * 1.7, 0) > .02)) { hit = Math.max(hit, Math.abs(b.speed)); [b.x, b.y, b.heading] = was; b.speed = 0; }      // the ramps to the upper walk are too narrow for a car
@@ -576,12 +623,16 @@ async function main() {
     brim = hold(foot ?? b, dt) ? 1.5 : Math.max(0, brim - dt);
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: b.car ? 3.45 : 2, W: b.car ? 1.5 : .8, solid: true }] : [];
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked]);
-    crowd.update(dt, me); geese.update(dt, me, call); { const now = flight === 1 && task.update(dt, me); if (now === 'got') { sound?.play('ram1', me.x, me.y, .7); chime(1, me.x, me.y); } }
+    crowd.update(dt, me); geese.update(dt, me, call); if (flight === 1) {
+      const job = task, leg = job.leg, now = job.update(dt, me); if (leg?.who && !aboard) leg.who.follow = true;
+      if (now === 'got' || now === 'won') { if (leg?.pick) board1(leg); else if (leg?.drop) alight(b); else if (job.key === 'daan') sound?.play('ram1', me.x, me.y, .7); if (now === 'won') reward(job, me); else chime(1, me.x, me.y); } else if (now === 'late') { const { stage } = job; quit(); job.note = 12; job.stage = stage; }
+      if (chat && ((chat.left -= dt) < 0 || Math.hypot(chat.a.x - me.x, chat.a.y - me.y) > 14)) chat = null; if (chat && !chat.a.follow) chat.a.stare = Math.max(chat.a.stare, .5);
+    }
     const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : meet(me))); hop = false; rev(b, b.fall > 0 ? 0 : throttle, !foot); if (foot?.boat) rev({ gear: 0, shift: 0, speed: 1.6 + Math.abs(boat.power) * 3.6 }, Math.abs(boat.power) * .28, !boat.moored); hear(traffic, me);
     const dusty = !smooth; if (!foot && b.car && knock > 6) smash(); if (!foot && crash(b, knock)) { leaving = false; smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 && !foot ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
-    if (engine) { sound ??= ambience(audio); const w = walker.wade(me.x, me.y, 40); sound.update(dt, { x: me.x, y: me.y, face: foot?.yaw ?? b.heading }, { aarti: AARTI, temple: [36, 199], koop: KOOP, rath: RATH, jetty: PIER.at, stalls: life.stalls, carts }, { muted, dark: night.on, shore: foot?.boat ? 2 : w ? w.d : 99, folk: folkNear, sailing: !!foot?.boat, rite: night.lit, beasts: crowd.list }, crowd.cries); } else crowd.cries.length = 0;
-    const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.root.visible = !b.car; alto.root.visible = !!b.car; if (b.car) { const x = Math.sin(b.heading) * 1.18, y = Math.cos(b.heading) * 1.18, f = deck(b.x + x, b.y + y), r = deck(b.x - x, b.y - y); alto.pose(b, (f + r) / 2, Math.atan((f - r) / 2.36), { braking: !foot && (brake > 0 && b.speed > -.1 || skid), lit: night.lit && !(foot && !night.on), driver: !behind && !foot }); } else rider.pose(b, !foot && (brake > 0 || skid), !behind && !foot);
+    if (engine) { sound ??= ambience(audio); const w = walker.wade(me.x, me.y, 40); sound.update(dt, { x: me.x, y: me.y, face: foot?.yaw ?? b.heading }, { aarti: AARTI, temple: [36, 199], koop: KOOP, mela: mela.middle, rath: RATH, jetty: PIER.at, stalls: life.stalls, carts }, { muted, rain: night.weather === 2, shore: foot?.boat ? 2 : w ? w.d : 99, folk: folkNear, sailing: !!foot?.boat, rite: night.lit, beasts: crowd.list }, crowd.cries); } else crowd.cries.length = 0;
+    const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.root.visible = !b.car; alto.root.visible = !!b.car; if (b.car) { const x = Math.sin(b.heading) * 1.18, y = Math.cos(b.heading) * 1.18, f = deck(b.x + x, b.y + y), r = deck(b.x - x, b.y - y); alto.pose(b, (f + r) / 2, Math.atan((f - r) / 2.36), { braking: !foot && (brake > 0 && b.speed > -.1 || skid), lit: night.lit && !foot, driver: !behind && !foot }); } else rider.pose(b, !foot && (brake > 0 || skid), !behind && !foot);
     const face = foot?.yaw ?? b.heading, s = Math.sin(face), c = Math.cos(face), roof = me.level, up = foot ? foot.h : b.height + deck(b.x, b.y) + roof;
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * 7), late = b.speed / (7 + Math.abs(b.speed) * .15); if (snap) tick = 0; snap = false;
     trail += (late - trail) * (moved ? 1 : 1 - Math.exp(-dt * 3)); const turn = Math.atan2(Math.sin(b.heading - chase), Math.cos(b.heading - chase)); chase += turn * (moved ? 1 : 1 - Math.exp(-dt * 4.5));      // the camera hangs off the bike and only swings late, so the bike never jitters on screen
@@ -630,27 +681,31 @@ async function main() {
     }
     if ($('map').open) { if (tick % 2 === 0) drawMap(); } else if (tick % 2 === 0) drawMini();
     label('altokey', driving ? 'Ride the bike' : 'Drive the Alto'); document.body.classList.toggle('driving', driving); label('board', !foot ? driving ? 'Get out' : 'Get off' : foot.boat ? (boat.home < 12 ? 'Step ashore' : 'Back to jetty') : !byBike() && onPier(foot.x, foot.y, 3) ? 'Board boat' : byBike() ? driving ? 'Get in' : 'Get on' : driving ? 'Call the Alto' : 'Call bike'); document.body.classList.toggle('boating', !!foot?.boat); label('boatkey', foot?.boat ? 'End boat ride' : 'Boat tour'); label('rest', foot?.boat ? boat.leg < 0 ? 'Start tour' : 'Steer' : task.ready(foot) ? 'Float a diya' : foot?.sit ? 'Stand up' : 'Sit'); document.body.classList.toggle('walking', !!foot);
+    if (tick % 10 === 0) { close = foot?.boat || foot?.sit || !foot && Math.abs(b.speed) > 1 ? null : nearest(crowd.list.filter(a => !a.follow && !a.hail), me, reach()); $('talk').hidden = !close && !chat?.ask; label('talk', chat?.ask ? 'Give a lift' : 'Talk'); label('coinbox', `${purse.coins} coins`); }
+    $('chat').hidden = !chat; if (chat) { label('hindi', chat.hindi); label('english', chat.english); }
     if (tick % 5 === 0) {
-      const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !task.on && !task.note && !foot?.boat; label('missionkey', task.on ? 'End mission' : 'Mission');
-      label('what', foot?.boat ? 'Boat ride' : 'Deep Daan'); if (foot?.boat) { label('goal', told || (lite ? 'Left thumb steers the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', task.say(me, foot, !lite)); label('left', [task.stage > 0 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, 0)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
+      const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !task.on && !task.note && !foot?.boat; label('missionkey', task.on ? 'End mission' : 'Missions');
+      label('what', foot?.boat ? 'Boat ride' : task.name); if (foot?.boat) { label('goal', told || (lite ? 'Left thumb steers the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', !task.on && task.won ? task.result : task.say(me, foot, !lite)); label('left', [task.limit && task.stage > 0 ? `${clockText(t)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
     }
     if (tick % 5 === 0) { $('kmh').textContent = Math.round((foot?.boat ? boat.speed : Math.abs(b.speed)) * 3.6); label('gear', b.speed < 0 ? 'R' : b.speed < .3 ? 'N' : String(b.gear + 1)); }
     if (tick++ % 15 === 0) {
       const kept = []; for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); const { tall, wide } = m.userData; m.userData.seems = tall ? tall / Math.max(1, d - wide) : 9; m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)) && (m.userData.seems > .0035 || from); if ((m.visible || m.userData.inReach && from > 0) && away.has(m)) kept.push(m); }
       inRange.children = kept;
       refine(me.x, me.y); folkNear = [...crowd.list, ...stills].filter(a => Math.abs(a.x - me.x) < 28 && Math.abs(a.y - me.y) < 28).length; water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
-      let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - me.x, y - me.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
+      let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH], ['Gita Mahotsav', ...mela.middle]]) { const d = Math.hypot(x - me.x, y - me.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
       const text = brim ? 'The ride ends here, turn back' : near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
-    rite.update(dt, night.lit, me, folk.people.kurta.lamp, lamps, innerHeight * renderer.getPixelRatio() * .85, night.on, (k, x, y) => sound?.play(k, x, y, k === 'jai' ? .8 : .7, 22));
-    lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); crew(); { const at = foot?.boat ? boat : me; water.stir(dt, at.x, at.y); water.ripples.push('legs', foot && !foot.boat && foot.h < WATER + .02 ? [[foot.x, foot.y, .36, .24 + Math.sin(foot.cycle * 12.57) * .12 * Math.min(1, foot.speed)]] : []); } ship.draw(boat, dt, water.ripples); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
+    rite.update(dt, night.lit, me, folk.people.kurta.lamp, lamps, innerHeight * renderer.getPixelRatio() * .85, (k, x, y) => sound?.play(k, x, y, k === 'jai' ? .8 : .7, 22));
+    lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); crew(); if (aboard && !b.car) { const h = .8 * Math.cos(b.lean), out = Math.sin(b.lean) * .8, s = Math.sin(b.heading), c = Math.cos(b.heading), sari = aboard.kind === 'woman'; cars.riders.push({ ...aboard, clip: sari ? 'bench' : 'ride', lean: sari ? 0 : b.lean, h: h + b.height + deck(b.x, b.y) + (b.level ?? 0) + b.heave, x: b.x - s * .42 + c * out, y: b.y - c * .42 - s * out, heading: b.heading - (sari ? Math.PI / 2 : 0) }); }      // behind you, a woman side-saddle
+    for (const [, cloth] of flags) cloth.rotation.y = Math.sin(now / 170) * .22 + Math.sin(now / 71) * .08;
+    { const tall = innerHeight * renderer.getPixelRatio() * .85; mela.update(dt, night.lit, me, tall, (x, y) => sound?.play('boom', x, y, .9, 170)); drops.update(night.weather === 2, { x: me.x, y: me.y, up }, !roof && inside(me.x, me.y), !foot?.boat && !walker.wade(me.x, me.y, 6), night.lit, tall); } { const at = foot?.boat ? boat : me; water.stir(dt, at.x, at.y); water.ripples.push('legs', foot && !foot.boat && foot.h < WATER + .02 ? [[foot.x, foot.y, .36, .24 + Math.sin(foot.cycle * 12.57) * .12 * Math.min(1, foot.speed)]] : []); } ship.draw(boat, dt, water.ripples); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && !b.car && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
-    film.render(now / 1000, FAR * (1 + (1 - flight) * 5));
+    film.render(now / 1000, night.haze * (1 + (1 - flight) * 5)); if (shoot) { shoot = false; snapshot(renderer.domElement); }
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, task, lamps, rite, boat, embark, ashore, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, change, alto, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, change, alto, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });

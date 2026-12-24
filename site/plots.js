@@ -19,3 +19,7 @@ export const deck = (x, y) => {                                 // how high the 
   const { from: [ax, ay], to: [bx, by], half, rise } = BRIDGE, dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), t = ((x - ax) * dx + (y - ay) * dy) / l / l;
   return t <= 0 || t >= 1 || Math.abs((x - ax) * dy - (y - ay) * dx) / l > half + .5 ? 0 : rise * Math.sin(Math.PI * t) ** 2;
 };
+// The Gita Mahotsav ground: the open strip between the north walk and the road. u runs east along it, v north across it.
+export const FEST = { at: [303.7, 242.2], turn: Math.atan2(-167, 1060), long: [-72, 72], wide: [-14, 13.5] };
+export const fair = (u, v) => { const { at: [x, y], turn } = FEST, c = Math.cos(turn), s = Math.sin(turn); return [x + u * c - v * s, y + u * s + v * c]; };
+export const atFair = (x, y, more = 0) => { const { at: [a, b], turn, long, wide } = FEST, dx = x - a, dy = y - b, u = dx * Math.cos(turn) + dy * Math.sin(turn), v = dy * Math.cos(turn) - dx * Math.sin(turn); return u > long[0] - more && u < long[1] + more && v > wide[0] - more && v < wide[1] + more; };

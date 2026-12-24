@@ -48,7 +48,7 @@ export function aarti(scene, { join, box, rod, ball, lathe, scatter, walls, lite
   return {
     meshes: [smoke], place: here(0, 5.4), heading: facing, get on() { return !!on; }, get time() { return t; },
     // lit: evening or night; me: the player; track: where the hand of a priest is through one circle; lamps: the ones on the water; call: a sound, at a place
-    update(dt, lit, me, track, lamps, height, dark, call) {
+    update(dt, lit, me, track, lamps, height, call) {
       const d = Math.hypot(me.x - ox, me.y - oy);
       if (lit !== on) { on = lit; for (const a of mine) a.away = !on; brass.visible = flames.visible = smoke.visible = on; if (on) for (const i of range(lite ? 24 : 46)) float(lamps, -4.5 - rnd() * 18, 0); else for (const l of lamps.list) l.life = Math.min(l.life, l.age + 4); }
       if (!on) return; const before = t % ROUND; t += dt; const now = t % ROUND, { lap, turn, hail } = moment(t);
@@ -60,6 +60,6 @@ export function aarti(scene, { join, box, rod, ball, lathe, scatter, walls, lite
         a.beat = lap; a.heading = facing + turn; const [x, y, z] = [0, 1, 2].map(c => (track[i * 3 + c] * (1 - k) + track[i * 3 + 3 + c] * k) * a.size); q.setFromAxisAngle(Y, PI - a.heading); p.set(x, y, z).applyQuaternion(q); p.x += a.x; p.y += a.h; p.z -= a.y; brass.setMatrixAt(j, m.compose(p, q, one));
         const u = dt ? Math.max(-3, Math.min(3, (p.x - was[j].x) / dt)) : 0, v = dt ? Math.max(-3, Math.min(3, (p.z - was[j].z) / dt)) : 0; was[j].copy(p); wicks.forEach(([wx, wy, wz], w) => { const o = j * wicks.length + w; at.setXYZW(o, p.x + wx, p.y + wy, p.z + wz, .1); blow.setXY(o, u, v); });
       });
-      brass.instanceMatrix.needsUpdate = at.needsUpdate = blow.needsUpdate = true; tall.value = height; smoke.material.uniforms.hue.value.set(dark ? '#5a3a24' : '#d9a87c');
+      brass.instanceMatrix.needsUpdate = at.needsUpdate = blow.needsUpdate = true; tall.value = height; smoke.material.uniforms.hue.value.set('#d9a87c');
     } };
 }

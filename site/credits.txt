@@ -42,3 +42,5 @@ Evening: the lights at Brahma Sarovar follow photos the makers supplied; street,
 The Gita Mahotsav banners and the hazy sunset are drawn for this game after the same photos; the wheel on the banners is not the festival's own emblem.
 
 Sounds: the voices are computer-made with Kokoro-82M (hexgrad, Apache License 2.0); nobody real is speaking. The chant at the aarti is a traditional mantra sung by those voices to a tune made for this game. Bells, water, birds, geese and footsteps are computed by sounds.py. None of it is recorded at Brahma Sarovar.
+The Gita Mahotsav ground, with its stage, dancers, stalls, gate and big wheel, is invented; the festival itself is real. What people say, the missions and the shop are invented too. The drums, rain and fireworks are computed by sounds.py.
+Coins and best times are kept only in your own browser.
