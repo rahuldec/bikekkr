@@ -29,9 +29,9 @@ export class Foot {
   }
   // go: which way to walk on the map, up to 1 long; bike: the parked bike, which is solid
   step(p, go, run, bike, dt) {
-    const push = Math.min(1, Math.hypot(...go)); if (p.sit) { if (push < .3) return; p.sit = null; }
-    if (push > .1) { const want = Math.atan2(go[0], go[1]), turn = Math.atan2(Math.sin(want - p.heading), Math.cos(want - p.heading)); p.heading += Math.sign(turn) * Math.min(Math.abs(turn), dt * 9); }
-    p.speed += ((push > .1 ? push * (run ? RUN : WALK) * (p.h < -.8 ? .55 : 1) : 0) - p.speed) * Math.min(1, dt * 8); if (p.speed < .03) p.speed = 0;
+    const push = Math.min(1, Math.hypot(...go)); if (p.sit) { if (push < .3) { const k = 1 - Math.exp(-dt * 6), s = p.sit; for (const c of ['x', 'y', 'h']) p[c] += (s[c] - p[c]) * k; p.heading += Math.atan2(Math.sin(s.heading - p.heading), Math.cos(s.heading - p.heading)) * k; return; } p.sit = null; }
+    if (push > .1) { const want = Math.atan2(go[0], go[1]), turn = Math.atan2(Math.sin(want - p.heading), Math.cos(want - p.heading)); p.heading += Math.sign(turn) * Math.min(Math.abs(turn) * (1 - Math.exp(-dt * 11)), dt * 9); }
+    p.speed += ((push > .1 ? push * (run ? RUN : WALK) * (p.h < -.8 ? .55 : 1) : 0) - p.speed) * Math.min(1, dt * 6.5); if (p.speed < .03) p.speed = 0;
     const n = Math.max(1, Math.ceil(p.speed * dt / .15)), up = p.level > 1.9, walls = up ? this.upper.walls : this.walls;
     const clear = (x, y, gap) => { const d = Math.hypot(p.x - x, p.y - y); if (d < gap && d) { p.x = x + (p.x - x) / d * gap; p.y = y + (p.y - y) / d * gap; } };
     for (let i = 0; i < n; i++) {

@@ -1,5 +1,6 @@
 // The people: MakeHuman bodies dressed for Kurukshetra, moved by a recorded walk. The graphics card bends them, so a whole crowd costs a few draws.
 import * as THREE from 'three';
+import { finer } from './motion.js';
 
 // people who stay where they are: the ghats and shops add them here, people.js draws them. turn is about the upright axis, as in scatter()
 export const stills = [];
@@ -39,17 +40,37 @@ function running(joints, all, clips) {
   }
 }
 
+// clips are recorded a few poses a second; this fills in poses between them along a curve, so nobody moves in little jerks
+const FINER = { walk: 2, idle: 4, aarti: 4 };
+export const BREATH = 12;                                     // rows a second for idle and aarti
+
+// the aarti, joint by joint: a lamp swung round in the right hand and a bell shaken in the left; clapping; both arms thrown up. Returns where the lamp hand is, in the person's own frame
+const RITES = { arti: 48, clap: 12, jai: 1 };
+function rites(joints, all, clips) {
+  const { toHalfFloat } = THREE.DataUtils, w = BONES * 12, track = [], v = (x, y, z) => new THREE.Vector3(x, y, z);
+  for (const [clip, n] of Object.entries(RITES)) {
+    const body = poser({ joints }, true), { J, Q, X, joint, cells } = body, size = J[4].y / 1.581; if (clip !== 'clap') body.fist();
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * 2 * Math.PI, gap = .035 + .13 * (.5 + .5 * Math.cos(a)), hands = clip === 'arti' ? [v(-.24 + .03 * Math.sin(a * 10), 1.06 + .02 * Math.cos(a * 5), -.3), v(.1 - .25 * Math.sin(a), 1.42 - .24 * Math.cos(a), -.37)] : clip === 'clap' ? [v(-gap, 1.2, -.33), v(gap, 1.2, -.33)] : [v(-.3, 1.8, -.12), v(.3, 1.8, -.12)];
+      for (const h of hands) h.multiplyScalar(size); body.pose(v(J[0].x, J[0].y - .012, -J[0].z), clip === 'arti' ? .03 + .03 * Math.cos(a) : .02, hands, [11, 19].map(b => v(-J[b].x, J[b].y, -J[b].z)));
+      for (const b of [11, 19]) { Q[b].identity(); joint(b + 1); } body.write(); if (clip === 'arti') { const grip = v(0, 0, 0).subVectors(J[16], J[15]).normalize().multiplyScalar(.07).applyQuaternion(Q[16]).add(X[16]); track.push(grip.x, grip.y, grip.z); }
+      for (let c = 0; c < w; c++) all[(clips[clip][0] + i) * w + c] = toHalfFloat(cells[c]);
+    }
+  }
+  return track;
+}
+
 export async function loadFolk(base = './people/') {
   const got = async (f, as) => { const r = await fetch(base + f); if (!r.ok) throw Error(f + ' ' + r.status); return r[as](); };
   const [info, bin] = await Promise.all([got('people.json', 'json'), fetch(base + 'people.bin.gz').then(r => { if (!r.ok) throw Error('people.bin.gz ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })]), pics = new THREE.TextureLoader().setPath(base), clips = {}, people = {};
-  let row = 0; for (const [k, [, n]] of Object.entries(info.clips)) { clips[k] = [row, n]; row += n + 1; } clips.run = [row, RUNS]; row += RUNS + 1;            // one extra row: the first frame again, so clips loop smoothly
+  let row = 0; for (const [k, [, n]] of Object.entries(info.clips)) { const m = n * (FINER[k] ?? 1); clips[k] = [row, m]; row += m + 1; } clips.run = [row, RUNS]; row += RUNS + 1; for (const [k, n] of Object.entries(RITES)) { clips[k] = [row, n]; row += n + 1; }            // one extra row: the first frame again, so clips loop smoothly
   await Promise.all(Object.entries(info.people).map(async ([name, p]) => {
     const map = await pics.loadAsync(name + '.webp'); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
     const from = new Uint16Array(bin, p.anim, p.frames * BONES * 12), w = BONES * 12, all = new Uint16Array(row * w);
-    for (const [k, [at, n]] of Object.entries(info.clips)) for (let i = 0; i <= n; i++) all.set(from.subarray((at + i % n) * w, (at + i % n + 1) * w), (clips[k][0] + i) * w);
-    running(p.joints, all, clips);
+    for (const [k, [at, n]] of Object.entries(info.clips)) if (FINER[k]) finer(from.subarray(at * w), w, n, FINER[k], THREE.DataUtils.fromHalfFloat, (i, c, x) => { all[(clips[k][0] + i) * w + c] = THREE.DataUtils.toHalfFloat(x); }); else for (let i = 0; i <= n; i++) all.set(from.subarray((at + i % n) * w, (at + i % n + 1) * w), (clips[k][0] + i) * w);
+    running(p.joints, all, clips); const lamp = rites(p.joints, all, clips);
     const bones = new THREE.DataTexture(all, BONES * 3, row, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; bones.needsUpdate = true;
-    people[name] = { stride: p.stride, joints: p.joints, map, bones, rows: row, lods: p.lods.map(l => {
+    people[name] = { stride: p.stride, lamp, joints: p.joints, map, bones, rows: row, lods: p.lods.map(l => {
       const g = new THREE.BufferGeometry(), put = (k, A, at, size, norm) => g.setAttribute(k, new THREE.BufferAttribute(new A(bin, at, l.n * size), size, norm));
       put('position', Uint16Array, l.pos, 4, true); put('normal', Int8Array, l.nor, 4, true); put('uv', Uint16Array, l.uv, 2, true); put('boneAt', Uint8Array, l.si, 4, false); put('boneBy', Uint8Array, l.sw, 4, true);
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, l.ix, l.t * 3), 1)); return g;
@@ -77,20 +98,23 @@ const moved = (m, p, tint) => {
 };
 
 export function troupe(scene, { people }, most) {              // most: how many of each person at each level of detail
-  const cast = Object.fromEntries(Object.entries(people).map(([name, p]) => {
+  const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }), cast = Object.fromEntries(Object.entries(people).map(([name, p]) => {
     const skin = moved(new THREE.MeshStandardMaterial({ map: p.map, roughness: .82, alphaTest: .42, side: THREE.DoubleSide }), p, true), shade = moved(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), p, false);
     return [name, p.lods.map((g, k) => {
       const n = most[k], act = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage), mesh = new THREE.InstancedMesh(g, skin, n); g.setAttribute('act', act);
-      mesh.customDepthMaterial = shade; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.setColorAt(0, new THREE.Color()); mesh.count = 0; scene.add(mesh); return { mesh, act, n };
+      mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.setColorAt(0, new THREE.Color()); mesh.count = 0; scene.add(mesh);
+      // the shadow is that of the next simpler body: it looks the same on the ground for a third of the work. The stand-in itself leaves no mark on the picture
+      const h = new THREE.BufferGeometry(), low = p.lods[Math.min(k + 1, 2)]; for (const a of ['position', 'normal', 'uv', 'boneAt', 'boneBy']) h.setAttribute(a, low.attributes[a]); h.setIndex(low.index); h.setAttribute('act', act);
+      const cast = new THREE.InstancedMesh(h, ghost, n); cast.instanceMatrix = mesh.instanceMatrix; cast.customDepthMaterial = shade; cast.castShadow = true; cast.frustumCulled = false; cast.count = 0; scene.add(cast); return { mesh, cast, act, n };
     })];
   })), all = Object.values(cast).flat(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), big = new THREE.Vector3(), hue = new THREE.Color(), turn = new THREE.Euler(0, 0, 0, 'YXZ');
   return {
-    meshes: all.map(l => l.mesh), clear() { for (const l of all) l.mesh.count = 0; },
+    meshes: all.flatMap(l => [l.mesh, l.cast]), clear() { for (const l of all) l.mesh.count = 0; },
     add(name, level, x, h, y, heading, size, dye, a, b = 0, mix = 0, lean = 0) {       // map metres; heading 0 is north, clockwise
       const lods = cast[name]; let l = lods[level]; while (l && l.mesh.count >= l.n) l = lods[++level]; if (!l) return;
       const i = l.mesh.count++; l.mesh.setMatrixAt(i, M.compose(at.set(x, h, -y), lean ? q.setFromEuler(turn.set(0, Math.PI - heading, lean)) : q.setFromAxisAngle(Y, Math.PI - heading), big.setScalar(size))); l.mesh.setColorAt(i, hue.set(dye)); l.act.setXYZ(i, a, b, mix);
     },
-    done() { for (const { mesh, act } of all) { mesh.visible = mesh.count > 0; if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = act.needsUpdate = true; } },
+    done() { for (const { mesh, cast, act } of all) { cast.count = mesh.count; cast.visible = mesh.visible = mesh.count > 0; if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = act.needsUpdate = true; } },
   };
 }
 

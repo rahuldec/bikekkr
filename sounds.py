@@ -6,6 +6,7 @@ R = 24000; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'site/
 SHOUTS = {'man1': ('hm_psi', 'अरे भाई, देख के!'), 'man2': ('hm_omega', 'ओ भाई, धीरे चला!'), 'man3': ('hm_psi', 'अरे, संभल के!'), 'woman1': ('hf_beta', 'अरे भैया, देख के चलाओ!'), 'woman2': ('hf_alpha', 'हाय राम! धीरे चलाओ!'),
           'horn1': ('hm_omega', 'हॉर्न क्यों बजा रहा है भाई?'), 'horn2': ('hf_beta', 'अरे, इतना हॉर्न मत बजाओ!'), 'ram1': ('hm_psi', 'राम राम भाई!'), 'ram2': ('hf_beta', 'राम राम जी!'),
           'sell1': ('hm_omega', 'फूल ले लो! दीये ले लो!'), 'sell2': ('hf_alpha', 'ताज़े फूल! पूजा के फूल ले लो!')}
+JAI = 'हर हर महादेव!'
 CHANT = 'ॐ नमो भगवते वासुदेवाय।'
 band = lambda x, lo, hi: sosfilt(butter(2, [lo, hi], 'band', fs=R, output='sos'), x)
 low = lambda x, hz: sosfiltfilt(butter(2, hz, fs=R, output='sos'), x)
@@ -15,7 +16,7 @@ def voices():
     from mlx_audio.tts.models.kokoro.pipeline import KokoroPipeline
     name = 'mlx-community/Kokoro-82M-bf16'; pipe = KokoroPipeline(lang_code='h', model=load_model(name), repo_id=name)
     say = lambda text, voice, speed=1.: np.concatenate([np.asarray(r.audio).reshape(-1) for r in pipe(text, voice=voice, speed=speed)])
-    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')]
+    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')]
 
 def trim(x):
     on = np.where(np.abs(x) > .02 * np.abs(x).max())[0]; return x[max(0, on[0] - 400):on[-1] + 1800]
@@ -62,6 +63,20 @@ def flute():                                                 # for the boat: a b
             t = np.arange(int(5.5 * R)) / R; hz = sa / 2 * m; put(out, sum(np.sin(2 * np.pi * hz * p * t) * np.exp(-t * (.45 + p * .06)) * np.exp(-((t * 5 - p * .55) / 5) ** 2) / p ** .6 for p in range(1, 15)) * np.minimum(1, t * 60), i * 3 + k * .75, .05)
     wet = out.copy()
     for d, a in ((.13, .3), (.29, .24), (.47, .17), (.71, .12), (1.1, .07)): wet += np.roll(low(out, 3200), int(d * R)) * a      # across open water
+    return wet
+
+def together(raw):                                           # some sixty people shouting it, near and far, none quite at once
+    words = [shout(x) for x in raw]; out = np.zeros(int(4.2 * R)); m = max(len(x) for x in words)
+    for i in range(60): x = resample(words[i % 4], int(m / rng.uniform(.93, 1.12))); at = int(max(0, rng.normal(.16, .07)) * R); x = low(x, rng.uniform(1800, 6500))[:len(out) - at]; out[at:at + len(x)] += x * rng.uniform(.25, 1)
+    wet = out.copy()
+    for d, a in ((.08, .35), (.19, .25), (.34, .17), (.55, .1)): k = int(d * R); wet[k:] += low(out, 2600)[:-k] * a
+    return wet
+
+def shankh():                                                # a conch: a breathy start, the note swells and brightens, dips and is held, then falls away
+    d = 5.2; t = np.arange(int(d * R)) / R; f = 311 * (1 - .22 * np.exp(-t * 7)) * (1 + .035 * np.exp(-((t - 2.1) / .35) ** 2)) * (1 - .12 * np.clip((t - 4.4) / .8, 0, 1) ** 2) * (1 + .004 * np.sin(2 * np.pi * 5.5 * t) * np.clip(t - 1, 0, 1))
+    ph = 2 * np.pi * np.cumsum(f) / R; swell = np.clip(t / .5, 0, 1) ** 1.3 * (.75 + .25 * np.clip((t - 1.5) / 1.5, 0, 1)) * np.clip((d - .25 - t) / .7, 0, 1); x = sum(np.sin(k * ph + k * k * .3) * a * swell ** (1 + k * .22) for k, a in enumerate((1, .62, .42, .2, .14, .07, .05), 1)) + band(rng.normal(size=len(t)), 500, 2600) * .13 * swell
+    x = np.concatenate([x, np.zeros(R)]); wet = x.copy()
+    for s, a in ((.07, .3), (.16, .26), (.31, .2), (.52, .14), (.83, .08)): k = int(s * R); wet[k:] += low(x, 1900)[:-k] * a
     return wet
 
 def murmur(raw):                                             # many people talking at once, too far off to follow
@@ -123,7 +138,7 @@ def save(name, x, loop=False, peak=.8, rate='48k'):
     with tempfile.NamedTemporaryFile(suffix='.wav') as f: sf.write(f.name, x, R); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-ac', '1', '-b:a', rate, f'{OUT}/{name}.mp3'], check=True)
     print(f'{name:9} {len(x) / R:5.1f}s rms {np.sqrt(np.mean(x ** 2)):.3f} {os.path.getsize(f"{OUT}/{name}.mp3") // 1024} KB')
 
-os.makedirs(OUT, exist_ok=True); lines, raw = voices()
+os.makedirs(OUT, exist_ok=True); lines, raw, jai = voices(); save('jai', together(jai)); save('shankh', shankh())
 for k, x in lines.items(): save(k, shout(x))
 save('chant', chant(raw), True); save('murmur', murmur(list(lines.values())), True); save('water', water(), True); save('birds', birds(), True); save('crickets', crickets(), True); save('flute', flute(), True)
 save('bell', bell(196, 5)); save('goose', goose()); save('wings', wings()); save('bark1', bark(560)); save('bark2', np.concatenate([bark(520), bark(610, .15)])); save('step', foot(False)); save('splash', foot(True))

@@ -1,7 +1,7 @@
 // How people, cows and dogs look while they move. walk.js decides where they go; the graphics card swings the limbs.
 import * as THREE from 'three';
 import { cow, dog, tinted } from './street.js';
-import { MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
+import { BREATH, MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
 import { deck } from './plots.js';
 
 const COATS = ['#a67a4c', '#ac845a', '#96693f', '#b08d66', '#855d39', '#2e2724', '#a67a4c', '#c4b194'], HIDES = ['#efe8dc', '#d9cdbb', '#8f8a86', '#a8734a', '#f4f0e8'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
@@ -38,11 +38,14 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
   }); }, cows = herd(cow, MOVE, [[.045, 40], [.075, 130]]), dogs = herd(dog, TROT, [[lite ? .022 : .0135, 16], [.03, 60]], furry), beasts = [...cows, ...dogs], beast = a => a.kind === 'cow' || a.kind === 'dog';
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), hue = new THREE.Color(), eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
+  const seat = { k: 0, row: 0, at: 0 }, smooth = k => k * k * (3 - 2 * k);      // the player settling down or getting up
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;
   return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera, me) {                          // me: the player on foot, when to be seen
     camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); for (const l of beasts) l.mesh.count = 0; const seen = [];
-    if (me) { const pace = runs(me.speed); if (me.sit) look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', clips[me.sit.clip][0]); else if (me.speed > .55) look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', WALK + me.cycle % 1 * STEPS, clips.run[0] + me.cycle % 1 * clips.run[1], pace); else look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', WALK + me.cycle % 1 * STEPS, clips.idle[0] + crowd.clock * 3 % clips.idle[1], 1 - me.speed / .55); }
+    if (me) { const pace = runs(me.speed); const gone = Math.min(.1, crowd.clock - seat.at); seat.at = crowd.clock; if (me.sit) seat.row = clips[me.sit.clip][0]; seat.k = Math.max(0, Math.min(1, seat.k + gone / (me.sit ? .7 : -.45)));
+      if (seat.k) look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', me.speed > .3 ? WALK + me.cycle % 1 * STEPS : clips.idle[0] + crowd.clock * BREATH % clips.idle[1], seat.row, smooth(seat.k)); else if (me.speed > .55) look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', WALK + me.cycle % 1 * STEPS, clips.run[0] + me.cycle % 1 * clips.run[1], pace); else look.add('boy', 0, me.x, me.h, me.y, me.heading, 1, '#f08a24', WALK + me.cycle % 1 * STEPS, clips.idle[0] + crowd.clock * BREATH % clips.idle[1], 1 - me.speed / .55); }
     for (const list of [crowd.list, stills]) for (const a of list) {
+      if (a.away) continue;
       const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > (a.kind === 'cow' ? 1e9 : a.kind === 'dog' ? 90 : REACH) || d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;      // too far, or behind the camera
       if (!beast(a)) { seen.push([d, a]); continue; }
       const pack = a.kind === 'dog', [fine, plain] = pack ? dogs : cows, coats = pack ? COATS : HIDES, near = d < (pack ? 14 : 26) && fine.mesh.count < fine.n ? fine : plain, i = near.mesh.count; if (i >= near.n) continue;
@@ -55,11 +58,11 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
     }
     for (const [d, a] of seen.sort((a, b) => a[0] - b[0])) {                                          // the nearest get the most detail
       const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50;
-      if (a.clip) { const [at, n] = clips[a.clip]; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? (crowd.clock * 3 + sway) % n : 0)); continue; }
+      if (a.clip) { const [at, n] = clips[a.clip], to = a.mix?.[1] ? a.mix : null; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? a.beat !== undefined ? a.beat * n : (crowd.clock * BREATH + sway) % n : 0), to ? clips[to[0]][0] : 0, to ? to[1] : 0); continue; }
       const stride = folk.people[name].stride * a.size, [at, n] = clips.idle;                         // walk.js counts 1.366 m a cycle; the feet must not slide
       // a sari allows only short, quick steps
       const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, sari = name === 'mother' || name === 'granny', fast = runs(a.speed) * (sari ? .45 : 1), long = sari ? 1.9 : STRIDE; if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / long % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / long % 1 * clips.run[1], fast); continue; }
-      look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * 3 + sway) % n, 1 - Math.min(1, a.speed / .55));
+      look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * BREATH + sway) % n, 1 - Math.min(1, a.speed / .55));
     }
     look.done(); for (const { mesh, gait } of beasts) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = gait.needsUpdate = true; }
   } };

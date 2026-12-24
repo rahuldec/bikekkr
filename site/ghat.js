@@ -44,7 +44,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
       if (rnd() < .3) bowls.push([...at(d, 2.7 + rnd() * 4.6), WATER, rnd() * 6.28, .8 + rnd() * .5]);
     }
     if (l > 34) for (let d = 16; d < l - 14; d += 15) {
-      const n = last++ % 5; if (busy(at(d, 0), 5)) continue;
+      const n = last++ % 5; if (busy(at(d, 0), 5) || Math.hypot(at(d, 0)[0] - AARTI[0], at(d, 0)[1] - AARTI[1]) < 15) continue;
       if (n === 2 || n === 4) {                                 // someone selling flowers and lamps, or a priest at his seat, under a big umbrella
         const spot = at(d, -6.4); stalls.push([...spot, 0, face + PI, 1, pick(['#e8761e', '#d8a11e', '#b8322a', '#f0e6cf'])]); sit[n === 2 ? 'floorman' : 'floorwoman'].push([...at(d, -6.75), .36, face + PI, 1, n === 2 ? '#e9862a' : null]);
         for (const [p, q] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) walls.add(...at(d + p * .9, -6.4 + q * .7), ...at(d + p * .9 + .05, -6.4 + q * .7));
@@ -100,6 +100,6 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   for (const x of [-W, W]) walls.add(...here(x, 0), ...here(x + .05, 0)); walls.add(...here(-2.4, .3), ...here(-W, .3)); walls.add(...here(W, .3), ...here(2.4, .3)); walls.add(...here(-W, -.05), ...here(W, -.05));   // the platform is for the priests
   const flame = new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 8, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 3, .6) }), 9); range(9).forEach(i => { const a = i / 8 * 2 * PI, big = i === 8, [x, y] = here(.15 + (big ? 0 : Math.cos(a) * .19), -3.4 + (big ? 0 : Math.sin(a) * .19)); flame.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, big ? 1.8 : 1.43, -y), new THREE.Quaternion(), new THREE.Vector3(1, big ? 3 : 1.7, 1))); });
   flame.onBeforeRender = () => { flame.material.color.setRGB(7, 3, .6).multiplyScalar(.8 + Math.sin(clock.value * 13) * .12 + Math.sin(clock.value * 8.3) * .1); }; scene.add(flame);
-  return { geese, bench, stalls };
+  return { geese, bench, stalls, stage: { here, along } };
 }
 export const AARTI = [88, 232];                                 // on the north ghat, with the temple across the water

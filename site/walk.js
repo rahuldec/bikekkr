@@ -93,7 +93,7 @@ export class Crowd {
         a.fx = gx; a.fy = gy; a.moved += dt;
         if (a.moved > 1.6) { if (Math.hypot(a.x - a.mx, a.y - a.my) < .4 * want) { a.stuck++; a.turn *= -1; if (a.stuck > 3) { a.stuck = 0; if (a.home) a.goal = null; else { [a.from, a.to] = [a.to, a.from]; a.side *= -1; a.via = false; a.goal = this.spot(a); } } } else a.stuck = 0; a.mx = a.x; a.my = a.y; a.moved = 0; }
       }
-      const cross = a.hx * a.fy - a.hy * a.fx, dot = a.hx * a.fx + a.hy * a.fy, swing = Math.max(-1, Math.min(1, Math.atan2(cross, dot) / Math.max(dt, .001) / (cow ? 1.1 : a.run > 0 ? 14 : 5))) * (cow ? 1.1 : a.run > 0 ? 14 : 5) * dt, c = Math.cos(swing), s = Math.sin(swing);
+      const cross = a.hx * a.fy - a.hy * a.fx, dot = a.hx * a.fx + a.hy * a.fy, swing = Math.max(-1, Math.min(1, Math.atan2(cross, dot) * Math.min(a.run > 0 ? 25 : 6, 1 / Math.max(dt, .001)) / (cow ? 1.1 : a.run > 0 ? 14 : 5))) * (cow ? 1.1 : a.run > 0 ? 14 : 5) * dt, c = Math.cos(swing), s = Math.sin(swing);
       if (a.fx || a.fy) [a.hx, a.hy] = [a.hx * c - a.hy * s, a.hx * s + a.hy * c];
       a.speed += (want * Math.max(.15, Math.min(1, dot + .3)) - a.speed) * Math.min(1, dt * (a.run > 0 ? 14 : 5)); if (a.speed < .02) a.speed = 0;
       a.x += a.hx * a.speed * dt; a.y += a.hy * a.speed * dt; a.phase += a.speed * dt * (cow ? 4.2 : dog ? 7.5 / (1 + a.speed * .2) : 4.6 / a.size);

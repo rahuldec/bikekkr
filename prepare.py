@@ -52,7 +52,7 @@ for e in els:
     b = e.get('bounds')
     if name and (t.get('tourism') or t.get('historic') or t.get('amenity') == 'place_of_worship' or t.get('water')) and not name.endswith(('House', 'Asaram Kurukshetra')):
         lat, lon = ((b['minlat'] + b['maxlat']) / 2, (b['minlon'] + b['maxlon']) / 2) if b else (e['lat'], e['lon'])
-        places.append([name.replace('sarovar', 'Sarovar'), round((lon - LO) * KX), round((lat - LA) * KY), e['type'] == 'node' and t.get('amenity') == 'place_of_worship'])
+        places.append([name.replace('sarovar', 'Sarovar').replace('Draupdi Ka Kuan (well)', 'Draupadi Koop & Khatu Shyam Mandir'), round((lon - LO) * KX), round((lat - LA) * KY), e['type'] == 'node' and t.get('amenity') == 'place_of_worship'])
     if e['type'] == 'relation': parts = [proj(m['geometry']) for m in e['members'] if m['role'] == 'outer' and 'geometry' in m]
     elif 'geometry' in e: parts = [proj(e['geometry'])]
     else: continue

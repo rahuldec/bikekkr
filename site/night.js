@@ -58,7 +58,7 @@ export function evening(scene, { sun, hemi, sea, pond, film, day }, cars) {
     fragmentShader: 'varying vec4 l; varying float far; void main() { float r = length(gl_PointCoord - .5) * 2.; if (r > 1. || l.w < .02) discard; float core = smoothstep(mix(.16, .75, far), mix(.07, .1, far), r), halo = (1. - r) * (1. - r) * .32; gl_FragColor = vec4((l.rgb * halo + mix(l.rgb, vec3(1.), .55 * l.g) * core * 4.) * l.w, 1.); }' }));
   bulbs.frustumCulled = bulbs.visible = false; bulbs.renderOrder = 19; scene.add(bulbs);
   return {
-    get on() { return now === 2; }, get next() { return LOOKS[(now + 1) % 3].name; }, bulbs, turn() { this.set((now + 1) % 3); },
+    get on() { return now === 2; }, get lit() { return now > 0; }, get next() { return LOOKS[(now + 1) % 3].name; }, bulbs, turn() { this.set((now + 1) % 3); },
     set(which) {                                               // 0 day, 1 sunset, 2 night
       now = which; const l = LOOKS[now]; if (now === 1) sunDir.value.set(...LOW); else sunDir.value.copy(high);
       const sky = skies[now] ??= l.paint(); dark.value = +this.on; bulbs.visible = this.on; count = 0; lampHue.fill(0); scene.background = sky; film.sky(sky); pond(sky); scene.environmentIntensity = l.ambient;

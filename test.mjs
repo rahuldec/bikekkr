@@ -205,3 +205,9 @@ import { Ripples } from './site/ripples.js';
 }
 assert(!city.places.some(([n]) => /san+ihit|gurd?u?d?wara/i.test(n)) && !city.buildings.some(b => b[0] === 2) && city.water.length === 3);
 console.log('boat ok');
+{                                                             // clips filled in between their poses: the old poses stay, the loop closes, no jump is larger than before
+  const { finer, moment, ROUND } = await import('./site/motion.js'), out = []; finer([0, 1, 0, -1], 1, 4, 4, x => x, (i, c, x) => { out[i] = x; });
+  assert(out.length === 17 && [0, 1, 0, -1, 0].every((v, i) => Math.abs(out[i * 4] - v) < .01)); assert(Math.max(...out.slice(1).map((v, i) => Math.abs(v - out[i]))) < .35);
+  let was = moment(0); for (let t = .02; t < ROUND - .02; t += .02) { const m = moment(t); assert(m.lap >= 0 && m.lap < 1 && m.hail >= 0 && m.hail <= 1 && m.turn >= was.turn - 1e-9 && m.turn - was.turn < .06); was = m; } assert(Math.abs(was.turn - 2 * Math.PI) < .01);      // the priests turn once round to all four sides, smoothly
+  console.log('aarti and smooth clips ok');
+}
