@@ -17,7 +17,7 @@ Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vend
 Surfaces and sky: Poly Haven, https://polyhaven.com, CC0 (asphalt_02, grass_path_2, leafy_grass, red_sandstone_pavement, painted_plaster_wall, kloofendal_48d_partly_cloudy_puresky)
 The motorbike is a home-made model of a Hero Honda Splendor. This is a fan project, not connected with Hero MotoCorp or Honda.
 
-People: bodies, skins, hair, the striped shirt with trousers, and the recorded walk come from MakeHuman and its community asset packs, http://www.makehumancommunity.org, CC0. The kurtas, saris, salwar suits, dhotis, turbans and hairstyles were made for this game. The people are nobody in particular.
+People: bodies, skins, hair, the striped shirt with trousers, and the recorded walk come from MakeHuman and its community asset packs, http://www.makehumancommunity.org, CC0. The player's printed T-shirt and trainers, the kurtas, saris, salwar suits, dhotis, turbans and hairstyles were made for this game. The people are nobody in particular.
 The tall round tower and the great flag are modelled from photos the makers supplied; the flag's place, in the garden west of the Rath, was worked out from sightlines in two photos, and the tower's is an estimate. The walk on the roof of the arcade is modelled from the same photos; the ramps up to it are invented.
 
 Reference photos for Brahma Sarovar, from Wikimedia Commons. They were used to look at; no photo is included in the game.

@@ -20,9 +20,9 @@ import { Boat, DOCK, TOUR, berthed } from './boat.js';
 import { vessel } from './vessel.js';
 import { effects } from './effects.js';
 import { rath, temple, banks, tower, tricolour } from './sarovar.js';
-import { ghatLife, AARTI } from './ghat.js';
+import { ghatLife } from './ghat.js';
 import { splendor } from './splendor.js';
-import { plan, deck, onCauseway, onPier, BRIDGE, PIER } from './plots.js';
+import { AARTI, DAAN, plan, deck, onCauseway, onPier, BRIDGE, PIER } from './plots.js';
 import { bazaar } from './bazaar.js';
 
 const $ = id => document.getElementById(id);
@@ -202,7 +202,7 @@ async function build(city, market) {
         into.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [B[0], z, -B[1]], [A[0], z, -A[1]], [nx, 0, -ny], [0, 0, 1, 0, 1, 1, 0, 1], c);
         into.quad([A[0], z - .2, -A[1]], [B[0], z - .2, -B[1]], [C[0], z - .2, -C[1]], [D[0], z - .2, -D[1]], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], c);
       }
-      if (big && l > 19 && l < 32) chhatris.push([(ax + bx) / 2 - nx * 3.6, (ay + by) / 2 - ny * 3.6, 0, Math.atan2(ny, nx), 1]);
+      if (big && l > 19 && l < 32 && Math.hypot((ax + bx) / 2 - AARTI[0], (ay + by) / 2 - AARTI[1]) > 3) chhatris.push([(ax + bx) / 2 - nx * 3.6, (ay + by) / 2 - ny * 3.6, 0, Math.atan2(ny, nx), 1]);
     }
   }
   const stairs = steps.mesh(worn(photo('paving', 1.9, { side: THREE.DoubleSide }))); stairs.receiveShadow = true; scene.add(stairs);
@@ -253,7 +253,7 @@ async function build(city, market) {
   const planted = grown.filter(([x, y]) => covered(x, y, 18)), clear = (x, y) => { const r = roads.nearest(x, y, 8); return !(r && r.d < r.line[4] / 2 + 2.5) && !walls.nearest(x, y, 2.4) && !planted.some(([u, v]) => Math.hypot(u - x, v - y) < 1); };
   const { shores: ghatLine, upper } = banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island, clear), climbs = (x, y) => upper.runs.some(r => { const d = (x - r.ax) * r.dx + (y - r.ay) * r.dy, o = (x - r.ax) * r.dy - (y - r.ay) * r.dx; return r.ramp !== null && o > 5 && o < 13 && d > r.ramp - 8 && d < r.ramp + 32; });
   const species = trees(), stands = species.map(() => []);
-  for (const [x, y] of grown) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || atKoop(x, y, 3) || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
+  for (const [x, y] of grown) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || atKoop(x, y, 3) || Math.hypot(x - AARTI[0] + 6, y - AARTI[1]) < 17 || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
   species.forEach(({ leaf, bark, forms: [near, away] }, i) => {
     scatter(near.wood, stands[i], 60, NEAR, bark, -1); scatter(near.leaf, stands[i], 60, NEAR, leaf, -1);
     scatter(away.wood, stands[i], 60, 400, bark, NEAR); scatter(away.leaf, stands[i], 60, 400, leaf, NEAR);
@@ -265,7 +265,7 @@ async function build(city, market) {
   scatter(join([[box(5, .3, 5), '#cfa88c', 0, .15], ...[[-2, -2], [2, -2], [2, 2], [-2, 2]].map(([x, z]) => [rod(.22, 3.2, 8, .18), '#e2c3a0', x, 1.9, z]),
     [box(5.4, .3, 5.4), '#c98f78', 0, 3.6], [lathe([[2.2, 0], [2.3, .7], [1.7, 1.7], [.6, 2.5], [0, 3.1]], 16), '#e6c8a4', 0, 3.7]]), chhatris, 1500, 1500, stone);
   for (const [x, y] of chhatris) for (const [a, b] of [[-2, -2], [2, -2], [2, 2], [-2, 2]]) walls.add(x + a, y + b, x + a + .05, y + b);
-  const life = ghatLife({ ...kit(), Mesher, lay }, ghatLine, WATER);
+  const life = ghatLife({ ...kit(), Mesher, lay }, ghatLine, WATER, ponds.filter(p => Math.abs(area(p)) > 60000).flatMap(edges));
   for (const [i, j] of [[-11, -9], [11, -9], [11, 9], [-11, 9]]) shine(RATH[0] + i, RATH[1] + j, 1.5, '#ffc873', 1.5, 19, .8);
   for (const s of [-1, 1]) for (const k of [.2, .4, .6, .8]) shine(BRIDGE.from[0] + (BRIDGE.to[0] - BRIDGE.from[0]) * k + s * 4.4, BRIDGE.from[1] + (BRIDGE.to[1] - BRIDGE.from[1]) * k, 1.4, '#ff2a14', 1.24, 7, .8);      // the bridge is lit red
   market.plots.forEach((p, i) => { const [a, b, c] = p.outline, k = .12; shine((a[0] + b[0]) / 2 + (c[0] - b[0]) * k, (a[1] + b[1]) / 2 + (c[1] - b[1]) * k, 2.5, i % 3 ? '#ffd9a0' : '#e4efff', i % 2 ? 1 : 1.2, 9.5, .5); });
@@ -317,8 +317,8 @@ function makeRider(folk) {
   const rear = new THREE.WebGLRenderTarget(lite ? 256 : 640, lite ? 128 : 300, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 }), back2 = new THREE.PerspectiveCamera(34, 2.13, .3, 170), silver = new THREE.MeshBasicMaterial({ map: rear.texture });
   for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(.0535, 28), t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i) * .56 + (s < 0 ? 0 : .44); t.setXY(i, 1 - u, .12 + t.getY(i) * .76); } const m = new THREE.Mesh(g, silver); m.scale.set(1.12, .76, 1); m.position.set(s * .33, .4, .0165); bars.add(m); }
 
-  const SHIRT = '#f08a24', SKIN = '#8a5f47';
-  const who = posed(folk, 'boy', SHIRT), helmet = add(rider, join([[ball(.14), '#e9e9e6', 0, 0, 0, [.98, 1.08, 1.12]], [ball(.13), '#15181c', 0, .005, -.04, [1.03, .66, 1.06]], [box(.2, .015, .02), RED, 0, .105, .085]])); rider.add(who.mesh);
+  const SHIRT = '#1c1e23', SKIN = '#8a5f47';
+  const who = posed(folk, 'hero', SHIRT), helmet = add(rider, join([[ball(.14), '#e9e9e6', 0, 0, 0, [.98, 1.08, 1.12]], [ball(.13), '#15181c', 0, .005, -.04, [1.03, .66, 1.06]], [box(.2, .015, .02), RED, 0, .105, .085]])); rider.add(who.mesh);
   const limb = (r, hex, end = 1.15) => add(rider, join([[rod(r, 1, 14, r * end), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
   const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.041, SKIN, .64), hand: add(rider, sculpt([[SKIN, 0, .034, .1, .0255, 0, .04, .055, .026], ...[-.029, -.01, .01, .028].flatMap((x, i) => { const r = [.0112, .0118, .0112, .0096][i], z = [-.004, -.009, -.006, .002][i];     // a fist closed round the grip
       return [[SKIN, x * .55, .037, .06, .019, x, .036, .012 + z, .0135], [SKIN, x, .036, .012 + z, r + .0015, x * 1.04, .025, -.03 + z, r], [SKIN, x * 1.04, .025, -.03 + z, r, x * 1.04, -.008, -.036 + z, r - .0008], [SKIN, x * 1.04, -.008, -.036 + z, r - .0008, x, -.024, -.012, r - .0015]]; }),
@@ -432,7 +432,7 @@ async function main() {
   const night = evening(scene, { sun, hemi, sea: water.sea, pond: water.sky, film, day: light.sky }, traffic.count);
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
-    ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Khatu Shyam temple', ...front(1, 11), ...front(0, 0)], ['Sarveshwar temple', -27, 190, 36, 200], ['Evening aarti', AARTI[0] + 18, AARTI[1] + 7, AARTI[0] - 3, AARTI[1]],
+    ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Khatu Shyam temple', ...front(1, 11), ...front(0, 0)], ['Sarveshwar temple', -27, 190, 36, 200], ['Evening aarti', ...life.stage.here(0, 14), ...life.stage.here(0, 0)],
     ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite, cars.riders); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes, rider.root); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
@@ -454,12 +454,12 @@ async function main() {
   // the mission: a flower seller west of the aarti, a lamp seller east of it, and the steps beside the aarti itself
   const lamps = diyas(scene, { join, ball, lathe }, WATER); water.hidden.push(...lamps.meshes, ...rite.meshes); unseen.push(...lamps.meshes);
   const seller = (x, y) => { const [sx, sy] = life.stalls.reduce((p, q) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(q[0] - x, q[1] - y) ? p : q), w = walker.wade(sx, sy, 20); return [sx + w.nx * 2.8, sy + w.ny * 2.8]; };
-  const edge = walker.wade(...AARTI, 20), task = new Mission(seller(-195, 284), seller(439, 179), [edge.x + edge.ny * 10, edge.y - edge.nx * 10]);
+  const edge = walker.wade(...DAAN, 20), task = new Mission(seller(-195, 284), seller(439, 179), [edge.x + edge.ny * 10, edge.y - edge.nx * 10]);
   const mission = () => { if (task.on) task.stop(); else { if (foot?.boat) ashore(); task.start(); lamps.clear(); } }, chime = (n, x, y) => { for (let i = 0; i < n; i++) setTimeout(() => sound?.play('bell', x, y, .7, 20), i * 900); };
   const offer = () => {                                        // one lamp set down on the water in front of the walker
     const w = walker.wade(foot.x, foot.y, 6), aside = [-1.1, 1.1, -.65, .65, 1.6][task.lit]; lamps.float(foot.x + w.nx * .8 - w.ny * aside, foot.y + w.ny * .8 + w.nx * aside, [w.nx, w.ny]);      // to the sides, or your own back would hide them
     sound?.play('splash', foot.x, foot.y, .15);
-    if (task.float() !== 'won') return; chime(3, ...AARTI); while (!night.on) turnNight();      // night comes, and everyone else's lamps with it
+    if (task.float() !== 'won') return; chime(3, ...DAAN); while (!night.on) turnNight();      // night comes, and everyone else's lamps with it
     for (let i = 0; i < 48; i++) { const k = (Math.random() - .5) * 70, o = 5 + Math.random() * 20, x = edge.x - w.ny * k + w.nx * o, y = edge.y + w.nx * k + w.ny * o; if (Math.abs(k) > 4 || o > 7) lamps.float(x, y, [w.nx * .3, w.ny * .3], 1 + Math.random() * 7); }
   };
   VIEWS.push(['Boat jetty', PIER.at[0] - PIER.out[0] * 9, PIER.at[1] - PIER.out[1] * 9, ...PIER.at]);

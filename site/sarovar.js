@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sculpt, tinted } from './street.js';
 import { stay } from './folk.js';
-import { deck, onCauseway, onPier } from './plots.js';
+import { AARTI, deck, onCauseway, onPier } from './plots.js';
 import { shine, shineOn } from './night.js';
 import { clock, dark } from './look.js';
 import { railing, lamp, banners } from './causeway.js';
@@ -254,7 +254,7 @@ export function banks({ join, box, rod, ball, lathe, scatter, place, walls, road
   const near = (x, y) => Math.min(...outer.map(([ax, ay, bx, by]) => Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay)));
   for (const pond of ponds) pond.forEach(([ax, ay], i) => {
     const [bx, by] = pond[(i + 1) % pond.length], l = Math.hypot(bx - ax, by - ay); if (l < 1.5) return; const dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx, mx = (ax + bx) / 2, my = (ay + by) / 2, a = Math.atan2(dy, dx), bathing = near(mx, my) < 40 && !island(mx, my);
-    if (deck(mx + nx * -.6, my + ny * -.6) > 0) return; if (onCauseway(mx, my)) { const c = Math.round(l / 2.4); for (let q = 0; q < c; q++) { const t = (q + .5) / c; lattice.push([ax + (bx - ax) * t - nx * .25, ay + (by - ay) * t - ny * .25, 0, a, l / c / 2.4, HUES[Math.floor(q / 3 + i) % 6]]); } return; } if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
+    if (deck(mx + nx * -.6, my + ny * -.6) > 0) return; if (onCauseway(mx, my)) { const c = Math.round(l / 2.4); for (let q = 0; q < c; q++) { const t = (q + .5) / c; lattice.push([ax + (bx - ax) * t - nx * .25, ay + (by - ay) * t - ny * .25, 0, a, l / c / 2.4, HUES[Math.floor(q / 3 + i) % 6]]); } return; } if (Math.hypot(mx - AARTI[0], my - AARTI[1]) < 3) return; if (!bathing) { const c = Math.max(1, Math.round(l / 2)); for (let q = 0; q < c; q++) { const t = (q + .5) / c; rails.push([ax + (bx - ax) * t - nx * .35, ay + (by - ay) * t - ny * .35, 0, a, l / c / 2]); } return; }
     shores.push([ax, ay, bx, by]);
     for (let d = 6; d < l; d += 1) { if (k++ % 64 === 20) masts.push([ax + dx * d - nx * 5, ay + dy * d - ny * 5, 0, a, 1]); else if (k % 32 === 5) { const p = [ax + dx * d - nx * 1.5, ay + dy * d - ny * 1.5]; lamps.push([...p, 0, a + PI, 1]); walls.add(...p, p[0] + .05, p[1]); } if (rnd() < (lite ? .03 : .075)) { const s = Math.floor(rnd() * 5), o = s * .75 - .35, u = ax + dx * d + nx * o, v = ay + dy * d + ny * o, it = [u, v, s * -.2, rnd() * 6.28, .95 + rnd() * .12]; rnd() < .55 ? men.push([...it, ['#f4f0e6', '#e8e2d2', '#e9862a', '#f0c22e', '#b9c7d6'][Math.floor(rnd() * 5)]]) : women.push([...it, ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'][Math.floor(rnd() * 6)]]); } }
   });

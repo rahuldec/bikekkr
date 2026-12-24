@@ -1,4 +1,4 @@
-// The Deep Daan mission: marigolds, then lamps, then five diyas on the water before the aarti ends. No graphics here, so test.mjs can run it in Node.
+// The Deep Daan mission: marigolds, then lamps, then five diyas on the water before time runs out. No graphics here, so test.mjs can run it in Node.
 export const TIME = 150, LAMPS = 5, REACH = 3.5, GHAT = 14;     // seconds from the first stop; metres that count as being there
 
 export class Mission {
@@ -16,14 +16,14 @@ export class Mission {
     if (this.stage < 2 && !me.level && Math.abs(me.speed) < 1.5 && this.far(me) < REACH) { this.stage++; return 'got'; }
     return null;
   }
-  // standing in the water at the aarti ghat, a lamp in hand
+  // standing in the water at the north ghat, a lamp in hand
   ready(foot) { return this.stage === 2 && !!foot && !foot.sit && foot.h < -.7 && this.far(foot) < GHAT; }
   float() { return ++this.lit === LAMPS ? this.end(true) : 'lit'; }
   // me: the bike or the walker, foot: the walker or null, keys: whether there is a keyboard
   say(me, foot, keys) {
-    if (!this.on) return this.won ? 'Deep Daan complete. Your five diyas are on the water.' : 'The aarti is over. Press Mission to try again.';
+    if (!this.on) return this.won ? 'Deep Daan complete. Your five diyas are on the water.' : 'Time is up. Press Mission to try again.';
     if (this.stage < 2) return this.far(me) < 25 ? 'Stop at the golden light' : this.stage ? 'Collect five diyas from the lamp seller' : 'Collect marigolds from the flower seller';
     if (this.ready(foot)) return `Float a diya${keys ? ' (E)' : ''}: ${this.lit} of ${LAMPS} on the water`;
-    return this.far(me) > GHAT ? 'Take them to the aarti ghat' : foot ? 'Walk down the steps into the water' : `Get off${keys ? ' (F)' : ''} and walk down to the water`;
+    return this.far(me) > GHAT ? 'Take them to the north ghat' : foot ? 'Walk down the steps into the water' : `Get off${keys ? ' (F)' : ''} and walk down to the water`;
   }
 }

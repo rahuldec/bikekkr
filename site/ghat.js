@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sculpt, tinted } from './street.js';
 import { stay } from './folk.js';
-import { BRIDGE, deck, onPier } from './plots.js';
+import { AARTI, BRIDGE, deck, onPier } from './plots.js';
 import { clock } from './look.js';
 import { causeway, lamp } from './causeway.js';
 
@@ -24,7 +24,7 @@ const swimming = m => { const before = m.onBeforeCompile; m.onBeforeCompile = (s
     .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 ring = vec3(3.2 + sin(instanceMatrix[3].z) * 1.6, 0., 0.); transformed += ring; ${spin('transformed')} ${spin('ring')} vec2 gap = instanceMatrix[3].xz + ring.xz - afloat; float apart = length(gap) + .001; transformed.xz += gap / apart * max(0., 1. - apart / 7.) * 3.6; transformed.y += sin(clock * 2. + instanceMatrix[3].z) * .012;`);
 }; m.customProgramCacheKey = () => 'swimming'; return m; };
 
-export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lay, lite }, shores, WATER) {
+export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lay, lite }, shores, WATER, quays) {
   let seed = 137; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)], body = tinted(.85, 0);
   const SARIS = ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'], SHIRTS = ['#f4f0e6', '#e8e2d2', '#b9c7d6', '#e9862a', '#8b9a72'];
   const fence = [], boxes = [], line = [], awake = [], asleep = [], swim = [], bench = [], stalls = [], sellers = [], bathers = [], bowls = [], shoes = [], sit = { stepman: [], stepwoman: [], benchman: [], benchwoman: [], floorman: [], floorwoman: [] };
@@ -44,7 +44,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
       if (rnd() < .3) bowls.push([...at(d, 2.7 + rnd() * 4.6), WATER, rnd() * 6.28, .8 + rnd() * .5]);
     }
     if (l > 34) for (let d = 16; d < l - 14; d += 15) {
-      const n = last++ % 5; if (busy(at(d, 0), 5) || Math.hypot(at(d, 0)[0] - AARTI[0], at(d, 0)[1] - AARTI[1]) < 15) continue;
+      const n = last++ % 5; if (busy(at(d, 0), 5)) continue;
       if (n === 2 || n === 4) {                                 // someone selling flowers and lamps, or a priest at his seat, under a big umbrella
         const spot = at(d, -6.4); stalls.push([...spot, 0, face + PI, 1, pick(['#e8761e', '#d8a11e', '#b8322a', '#f0e6cf'])]); sit[n === 2 ? 'floorman' : 'floorwoman'].push([...at(d, -6.75), .36, face + PI, 1, n === 2 ? '#e9862a' : null]);
         for (const [p, q] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) walls.add(...at(d + p * .9, -6.4 + q * .7), ...at(d + p * .9 + .05, -6.4 + q * .7));
@@ -88,7 +88,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   const road = top.mesh(photo('paving', 2.4, { flat: true, roughness: .95 })); road.receiveShadow = true; scene.add(road);
 
   // ---------- the aarti: an iron gateway, a railed platform over the water, two priests and a brass lamp ----------
-  const [gx, gy, bx, by] = shores.reduce((best, e) => { const d = Math.hypot((e[0] + e[2]) / 2 - AARTI[0], (e[1] + e[3]) / 2 - AARTI[1]); return !best || d < best[4] ? [...e.slice(0, 4), d] : best; }, null), t = ((AARTI[0] - gx) * (bx - gx) + (AARTI[1] - gy) * (by - gy)) / ((bx - gx) ** 2 + (by - gy) ** 2), ox = gx + (bx - gx) * t, oy = gy + (by - gy) * t, along = Math.atan2(by - gy, bx - gx), c = Math.cos(along), s = Math.sin(along), here = (x, z) => [ox + x * c + z * s, oy + x * s - z * c], W = 1.75;   // -z is over the water
+  const [gx, gy, bx, by] = quays.reduce((best, e) => { const d = Math.hypot((e[0] + e[2]) / 2 - AARTI[0], (e[1] + e[3]) / 2 - AARTI[1]); return !best || d < best[4] ? [...e.slice(0, 4), d] : best; }, null), t = ((AARTI[0] - gx) * (bx - gx) + (AARTI[1] - gy) * (by - gy)) / ((bx - gx) ** 2 + (by - gy) ** 2), ox = gx + (bx - gx) * t, oy = gy + (by - gy) * t, along = Math.atan2(by - gy, bx - gx), c = Math.cos(along), s = Math.sin(along), here = (x, z) => [ox + x * c + z * s, oy + x * s - z * c], W = 1.75;   // -z is over the water
   const curl = (x, y, r, dir) => [new THREE.TorusGeometry(r, .016, 5, 16, PI * 1.6), IRON, x, y, 0, [dir, 1, 1]], bow = u => 2.95 + Math.sin(PI * (u / W + 1) / 2) * .55;
   const gate = [[box(5, .16, 4.4), RED, 0, .04, -2.3], [box(4.9, .02, 4.3), '#b9604e', 0, .13, -2.3], ...[-W, W].flatMap(x => [[box(.3, .3, .3), '#4b4a48', x, .15, 0], ...[-.09, .09].map(k => [box(.035, 2.9, .035), IRON, x + k, 1.6, 0]), ...range(6).map(i => [new THREE.TorusGeometry(.075, .012, 5, 12), IRON, x, .55 + i * .42, 0]), [box(.3, .05, .1), IRON, x, 3.05, 0], [lathe([[.05, 0], [.12, .08], [.1, .28], [0, .42]], 8), IRON, x, 3.08, 0]]),
     ...range(20).flatMap(i => { const a = -W + i * W / 10, b = a + W / 10; return [0, .34].map(k => tube(P(a, bow(a) + k * .8, 0), P(b, bow(b) + k * .8, 0), .02)(IRON)); }), ...range(9).map(i => { const x = -1.4 + i * .35; return curl(x, bow(x) + .14, .1, i % 2 ? 1 : -1); }), ...[-1, 1].flatMap(k => [curl(k * .22, 3.98, .17, k), curl(k * .5, 3.86, .12, k)]), [lathe([[.06, 0], [.02, .3], [.09, .42], [0, .66]], 8), GOLD, 0, 3.8, 0],
@@ -102,4 +102,3 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   flame.onBeforeRender = () => { flame.material.color.setRGB(7, 3, .6).multiplyScalar(.8 + Math.sin(clock.value * 13) * .12 + Math.sin(clock.value * 8.3) * .1); }; scene.add(flame);
   return { geese, bench, stalls, stage: { here, along } };
 }
-export const AARTI = [88, 232];                                 // on the north ghat, with the temple across the water
