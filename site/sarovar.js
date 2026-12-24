@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sculpt, tinted } from './street.js';
 import { stay } from './folk.js';
-import { deck, onCauseway } from './plots.js';
+import { deck, onCauseway, onPier } from './plots.js';
 import { shine, shineOn } from './night.js';
 import { clock, dark } from './look.js';
 import { railing, lamp, banners } from './causeway.js';
@@ -263,7 +263,7 @@ export function banks({ join, box, rod, ball, lathe, scatter, place, walls, road
   scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420); banners({ join, box, scatter }, lamps);
   scatter(railing({ join, box, rod }), lattice, 120, 300, tinted(.55, .15));
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
-  men.forEach((m, i) => stay('man', i % 3 ? 'idle' : 'pray', [m])); women.forEach((w, i) => stay('woman', i % 3 ? 'idle' : 'pray', [w]));
+  men.forEach((m, i) => onPier(m[0], m[1], 2) || stay('man', i % 3 ? 'idle' : 'pray', [m])); women.forEach((w, i) => onPier(w[0], w[1], 2) || stay('woman', i % 3 ? 'idle' : 'pray', [w]));
   return { shores, upper };
 }
 

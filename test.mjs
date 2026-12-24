@@ -184,3 +184,16 @@ import { Mission, TIME, LAMPS } from './site/mission.js';
   m.start(); assert(m.lit === 0 && !m.won); m.update(.1, at(0, 0)); assert.equal(m.update(TIME, at(9, 9)), 'late'); assert(!m.on && !m.won && m.note > 0);
 }
 console.log('mission ok');
+
+import { Boat, DOCK, TOUR } from './site/boat.js';
+{                                                             // the boat: gathers way slowly, glides on, slides outwards in a bend, bounces off the bank, and the tour gets round without touching anything
+  const none = { throttle: 0, steer: 0 }, go = (b, input, seconds) => { let knock = 0; for (let i = 0; i < seconds * 60; i++) knock = Math.max(knock, b.step(input, 1 / 60)); return knock; }, ahead = { throttle: 1, steer: 0 };
+  let b = new Boat([]); go(b, none, 5); assert(b.moored && b.home === 0 && Math.abs(b.roll) < .1, 'lies still at the jetty, rocking'); go(b, ahead, 1); assert(b.u > .2 && b.u < 1); go(b, ahead, 25); const cruise = b.u; assert(cruise > 3.8 && cruise < 4.8); go(b, { ...ahead, full: true }, 20); assert(b.u > 5.3 && b.u < 6.3);
+  go(b, none, 2); assert(b.u > 2.2, 'glides on without power'); go(b, none, 40); assert(b.u < .3); go(b, { throttle: -1, steer: 0 }, 10); assert(b.u < -1 && b.u > -4);
+  b = new Boat([]); go(b, ahead, 15); const h = b.heading; go(b, { throttle: 1, steer: 1 }, 5); assert(b.heading - h > .9 && b.v < -.15 && b.roll < -.02, 'turns right, slides and leans out to the left'); for (const dt of [.004, .05, .1]) { const q = new Boat([]); for (let i = 0; i < 20 / dt; i++) q.step({ throttle: 1, steer: Math.sin(i * dt), full: true }, dt); assert(Number.isFinite(q.x) && q.speed < 7 && Math.abs(q.pitch) < .3); }
+  b = new Boat([[-1000, 150, 1000, 150, 1.2]]); Object.assign(b, { x: 0, y: 190, heading: Math.PI - .5 }); let least = 1e9; for (let i = 0; i < 3000; i++) { b.step({ ...ahead, full: true }, 1 / 60); least = Math.min(least, b.y); } assert(least > 150.5, 'the bank holds');
+  const flat = city.water.map(w => w.reduce((p, v, i) => (i % 2 ? p.at(-1).push(v / 10) : p.push([v / 10]), p), [])).find(p => p.length > 50), banks = flat.map((p, i) => [...p, ...flat[(i + 1) % flat.length], 9.3]);
+  b = new Boat(banks.map(e => Math.hypot((e[0] + e[2]) / 2 - 36, (e[1] + e[3]) / 2 - 199) < 42 ? [...e.slice(0, 4), 1.2] : e)); b.leg = 0; let t = 0, hits = 0, top = 0; while (b.leg >= 0 && t < 900) { const input = b.guide(); if (!input) break; hits += b.step(input, 1 / 60) > 0; top = Math.max(top, b.speed); t += 1 / 60; }
+  console.log('boat tour:', { minutes: +(t / 60).toFixed(1), hits, top: +top.toFixed(1), 'from the jetty': +b.home.toFixed(1) }); assert(hits === 0 && b.home < 8 && t < 600 && t > 200);
+}
+console.log('boat ok');

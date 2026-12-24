@@ -1,6 +1,6 @@
 // Walking rules for the player off the bike: no graphics here, so test.mjs can run it in Node.
 import { Lines } from './bike.js';
-import { deck } from './plots.js';
+import { deck, onPier, PIER } from './plots.js';
 import { ROOF } from './upper.js';
 
 const TREAD = .75, DIP = 3.7, R = .3;                         // the bathing steps, as game.js builds them, and how far down them one may wade
@@ -19,7 +19,7 @@ export class Foot {
     return { ...n, nx, ny, o: (x - n.x) * nx + (y - n.y) * ny < 0 ? -n.d : n.d };
   }
   ground(x, y, level) {
-    if (level) return level; const bridge = deck(x, y); if (bridge) return bridge;
+    if (level) return level; const bridge = deck(x, y); if (bridge) return bridge; if (onPier(x, y)) return .13;
     const w = this.wade(x, y, DIP + 1); return !w || w.o <= 0 ? 0 : -.2 * Math.min(5, Math.floor(w.o / TREAD) + 1);
   }
   // where the player stands after getting off: beside the bike, on whichever side is free
@@ -38,7 +38,9 @@ export class Foot {
       p.x += Math.sin(p.heading) * p.speed * dt / n; p.y += Math.cos(p.heading) * p.speed * dt / n;
       if (bike && Math.abs((bike.level ?? 0) - p.level) < 1) for (const k of [-.55, 0, .55]) clear(bike.x + Math.sin(bike.heading) * k, bike.y + Math.cos(bike.heading) * k, .5);
       for (let k = 0; k < 3; k++) { const h = walls.nearest(p.x, p.y, R); if (!h || !h.d) break; clear(h.x, h.y, R); }
-      if (!up) { const w = this.wade(p.x, p.y); if (w && w.o > DIP) { p.x = w.x + w.nx * DIP; p.y = w.y + w.ny * DIP; } }
+      const { at: [ax, ay], out: [ox, oy], long, half } = PIER, o = (p.x - ax) * ox + (p.y - ay) * oy, t = (p.x - ax) * oy - (p.y - ay) * ox;
+      if (!up && o > 1 && o < long + 1 && Math.abs(t) < half + .3) { const s = Math.max(-half + .25, Math.min(half - .25, t)), l = Math.min(long - .3, o); p.x = ax + ox * l + oy * s; p.y = ay + oy * l - ox * s; }      // along the jetty, held by its rails
+      else if (!up) { const w = this.wade(p.x, p.y, 20); if (w && w.o > DIP) { p.x = w.x + w.nx * DIP; p.y = w.y + w.ny * DIP; } }
     }
     p.level = this.upper.height(p.x, p.y, p.level); const h = this.ground(p.x, p.y, p.level); p.h = p.h === null ? h : p.h + (h - p.h) * Math.min(1, dt * 12);
   }

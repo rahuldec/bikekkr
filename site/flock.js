@@ -23,7 +23,7 @@ export function flock(scene, made, lite) {                    // made: what scat
       for (const b of near) { if (up.length >= MOST) break; if (Math.random() < .15) continue; const dx = b.x - me.x, dy = b.y - me.y, d = Math.hypot(dx, dy) || 1; Object.assign(b, { t: 0, wait: Math.random() * .8, ax: dx / d, ay: dy / d, dir: Math.sin(me.heading) * dy - Math.cos(me.heading) * dx < 0 ? 1 : -1, R: 11 + Math.random() * 9, top: 5 + Math.random() * 6, long: 9 + Math.random() * 5 }); up.push(b); }
     },
     update(dt, me, call) {
-      if ((scan -= dt) < 0) { scan = .25; for (const b of birds) b.rest -= .25; if (me.speed > 4.5) this.fright(me, 13, call); else if (me.foot && me.h < -.3 && me.speed > .4) this.fright(me, 5.5, call); }
+      if ((scan -= dt) < 0) { scan = .25; for (const b of birds) b.rest -= .25; if (me.speed > (me.boat ? 2 : 4.5)) this.fright(me, 13, call); else if (me.foot && me.h < -.3 && me.speed > .4) this.fright(me, 5.5, call); }
       mesh.count = 0;
       for (let k = up.length - 1; k >= 0; k--) {
         const b = up[k]; if ((b.wait -= dt) > 0) continue; if (!b.home) { b.m.getMatrixAt(b.i, b.home = new THREE.Matrix4()); put(b, NONE); const r = Math.random(); if (r < .5) call(b, r < .2 ? 'goose' : 'wings'); }

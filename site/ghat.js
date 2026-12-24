@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sculpt, tinted } from './street.js';
 import { stay } from './folk.js';
-import { BRIDGE, deck } from './plots.js';
+import { BRIDGE, deck, onPier } from './plots.js';
 import { clock } from './look.js';
 import { causeway, lamp } from './causeway.js';
 
@@ -17,10 +17,11 @@ const goose = (neck, legs, cell) => sculpt([[T, 0, .36, .14, .13, 0, .38, -.12, 
   ...(neck === 'up' ? [...path(T, [0, .44, -.22, .075], [0, .62, -.27, .05], [0, .8, -.23, .043], [0, .86, -.27, .055]), ['#e08a2c', 0, .845, -.33, .028, 0, .825, -.41, .016]]
     : [...path(T, [0, .44, -.22, .075], [.03, .6, -.2, .055], [.06, .58, -.02, .05]), ['#e08a2c', .07, .55, .04, .022, .07, .52, .09, .014]]),   // asleep, beak tucked under the wing
   ...(legs ? both([['#d9772a', .06, .24, 0, .02, .06, .03, 0, .016], ['#d9772a', .06, .015, 0, .02, .07, .012, -.09, .026]]) : [])], cell, .05);
+export const afloat = { value: new THREE.Vector2(1e6, 0) };      // where the boat is: swimming geese make way for it
 const swimming = m => { const before = m.onBeforeCompile; m.onBeforeCompile = (s, r) => {   // the graphics card leads them round in slow circles
-  before.call(m, s, r); s.uniforms.clock = clock; const spin = v => `${v}.xz = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * ${v}.xz;`;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nfloat turn = clock * .07 + instanceMatrix[3].x; ${spin('objectNormal')}`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.x += 3.2 + sin(instanceMatrix[3].z) * 1.6; ${spin('transformed')} transformed.y += sin(clock * 2. + instanceMatrix[3].z) * .012;`);
+  before.call(m, s, r); s.uniforms.clock = clock; s.uniforms.afloat = afloat; const spin = v => `${v}.xz = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * ${v}.xz;`;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock; uniform vec2 afloat;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nfloat turn = clock * .07 + instanceMatrix[3].x; ${spin('objectNormal')}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 ring = vec3(3.2 + sin(instanceMatrix[3].z) * 1.6, 0., 0.); transformed += ring; ${spin('transformed')} ${spin('ring')} vec2 gap = instanceMatrix[3].xz + ring.xz - afloat; float apart = length(gap) + .001; transformed.xz += gap / apart * max(0., 1. - apart / 7.) * 3.6; transformed.y += sin(clock * 2. + instanceMatrix[3].z) * .012;`);
 }; m.customProgramCacheKey = () => 'swimming'; return m; };
 
 export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lay, lite }, shores, WATER) {
@@ -50,6 +51,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
       } else { bench.push([...at(d, -2.6), 0, face, 1]); walls.add(...at(d - .9, -2.6), ...at(d + .9, -2.6)); for (const s of [-.5, .4]) if (rnd() < .45) sit[rnd() < .55 ? 'benchman' : 'benchwoman'].push([...at(d + s, -2.62), 0, face + (rnd() - .5) * .3, 1, null]); }
     }
   }
+  for (const list of [line, awake, asleep, bathers, bowls, shoes, bench, sit.stepman, sit.stepwoman, sit.benchman, sit.benchwoman]) list.splice(0, list.length, ...list.filter(([x, y]) => !onPier(x, y, 2.4)));      // room for the jetty
   scatter(join([[box(3.02, .14, .2), '#8d8676', 0, 0], [rod(.1, .5, 10), '#7d7568', 0, .02], [rod(.105, .17, 10, .09), '#c4512a', 0, .2]]), line, 200, 420);
   scatter(join([[box(.2, 1.1, .2), '#5d5040', -1.5, .1], [box(3, .13, .1), '#6d5f4c', 0, .5], [box(3, .08, .08), '#5d5040', 0, .12]]), fence, 200, 420);
   scatter(join([[box(.16, .95, .16), RED, 0, .47], [box(.62, .4, .4), '#b04a30', 0, 1.1]]), boxes, 150, 200);
