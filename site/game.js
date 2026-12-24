@@ -608,11 +608,11 @@ async function main() {
     const onRoad = !!road && road.d < road.line[4] / 2 + .3, smooth = !!foot || onRoad || b.level > 0 || paved(b.x, b.y), brake = leaving ? 1 : on('KeyS', 'ArrowDown'), skid = !foot && !leaving && !!on('Space');
     const throttle = foot || leaving ? 0 : on('KeyW', 'ArrowUp'); let hit = 0;
     if (foot) {
-      const ahead = touch ? touch.up : on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = touch ? touch.steer : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), l = Math.max(1, Math.hypot(ahead, right)), s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), was = Math.floor(foot.cycle * 2);
+      const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') || (touch ? touch.up : 0), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') || (touch ? touch.steer : 0), l = Math.max(1, Math.hypot(ahead, right)), s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), was = Math.floor(foot.cycle * 2);
       if (foot.boat) sail(dt, ahead, right, touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight')); else walker.step(foot, [(s * ahead + c * right) / l, (c * ahead - s * right) / l], touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight'), b, dt); foot.cycle += foot.speed * dt / (1.069 + (STRIDE - 1.069) * runs(foot.speed)); if (Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
       if ((looked -= dt) < 0 && !aim && !(foot.sit && foot.level)) foot.yaw += Math.sin(foot.heading - foot.yaw) * Math.min(1, dt * (foot.sit ? 2 : foot.speed * .9));      // the view comes round behind, except when walking towards it
     } else {
-      const was = [b.x, b.y, b.heading], input = { throttle, back: brake > 0 && !leaving, skid, brake: brake * (night.weather === 2 ? .7 : 1), steer: touch ? Math.sign(touch.steer) * Math.abs(touch.steer) ** 1.4 : on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };      // a thumb steers finely near the middle
+      const was = [b.x, b.y, b.heading], input = { throttle, back: brake > 0 && !leaving, skid, brake: brake * (night.weather === 2 ? .7 : 1), steer: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') || (touch ? Math.sign(touch.steer) * Math.abs(touch.steer) ** 1.4 : 0), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };      // a thumb steers finely near the middle
       if ((looked -= dt) < 0 && !aim && Math.abs(b.speed) > 1) peek *= Math.exp(-dt * 3);      // the view swings back behind by itself once you move on
       hit = b.car ? drive(b, input, walls, smooth, dt) : step(b, input, (b.level ?? 0) > 1.9 ? upper.walls : walls, smooth, dt);
       if (b.car && ENDS.some(o => upper.height(b.x + Math.sin(b.heading) * o * 1.7, b.y + Math.cos(b.heading) * o * 1.7, 0) > .02)) { hit = Math.max(hit, Math.abs(b.speed)); [b.x, b.y, b.heading] = was; b.speed = 0; }      // the ramps to the upper walk are too narrow for a car
@@ -685,7 +685,7 @@ async function main() {
     $('chat').hidden = !chat; if (chat) { label('hindi', chat.hindi); label('english', chat.english); }
     if (tick % 5 === 0) {
       const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !task.on && !task.note && !foot?.boat; label('missionkey', task.on ? 'End mission' : 'Missions');
-      label('what', foot?.boat ? 'Boat ride' : task.name); if (foot?.boat) { label('goal', told || (lite ? 'Left thumb steers the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', !task.on && task.won ? task.result : task.say(me, foot, !lite)); label('left', [task.limit && task.stage > 0 ? `${clockText(t)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
+      label('what', foot?.boat ? 'Boat ride' : task.name); if (foot?.boat) { label('goal', told || (lite ? 'The arrows steer the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', !task.on && task.won ? task.result : task.say(me, foot, !lite)); label('left', [task.limit && task.stage > 0 ? `${clockText(t)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
     }
     if (tick % 5 === 0) { $('kmh').textContent = Math.round((foot?.boat ? boat.speed : Math.abs(b.speed)) * 3.6); label('gear', b.speed < 0 ? 'R' : b.speed < .3 ? 'N' : String(b.gear + 1)); }
     if (tick++ % 15 === 0) {
