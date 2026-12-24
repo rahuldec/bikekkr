@@ -25,7 +25,7 @@ export function effects(scene) {
           if (was && Math.hypot(was[0] - a[0], was[1] - a[1]) > .12) { const i = mark++ % M; mp.set([was[0], .012, -was[1], was[2], .012, -was[3], a[0], .012, -a[1], a[2], .012, -a[3]], i * 12); mg.attributes.position.needsUpdate = true; last[k] = a; } else last[k] ??= a;
         }
       } else last.length = 0;
-      for (let i = 0; i < N; i++) { const p = born[i]; if (p.life <= 0) { look[i * 4 + 1] = 0; continue; } p.life -= dt; const t = 1 - p.life / p.full, slow = Math.exp(-dt * 2.2); p.vx *= slow; p.vy *= slow; p.x += p.vx * dt; p.y += p.vy * dt; p.up += p.vu * dt; pos.set([p.x, p.up, -p.y], i * 3); look[i * 4] = p.size * (1 + t * 4.2); look[i * 4 + 1] = Math.max(0, p.strength * Math.min(1, t * 9) * (1 - t) ** 1.4); look[i * 4 + 2] = p.smoke; }
+      for (let i = 0; i < N; i++) { const p = born[i]; if (p.life <= 0) { look[i * 4 + 1] = 0; continue; } p.life -= dt; const t = 1 - p.life / p.full, slow = Math.exp(-dt * 2.2); p.vx *= slow; p.vy *= slow; p.x += p.vx * dt; p.y += p.vy * dt; p.up += p.vu * dt; pos.set([p.x, p.up, -p.y], i * 3); look[i * 4] = p.size * (1 + t * 4.2); look[i * 4 + 1] = Math.max(0, p.strength * Math.min(1, t * 9) * Math.max(0, 1 - t) ** 1.4); look[i * 4 + 2] = p.smoke; }
       g.attributes.position.needsUpdate = g.attributes.look.needsUpdate = true;
     } };
 }
