@@ -244,6 +244,32 @@ places = [p for p in places if 'Sannihit' not in p[0] and not p[0].startswith(('
 real -= sum(b[0] == GURDWARA for b in buildings[:real])
 buildings = [b for b in buildings if b[0] != GURDWARA]
 
+# the game is Brahma Sarovar and the streets round it. Cut last too, so that what stays is where it always was
+EAST, NORTH = (-830, 830), (-600, 680)
+near = lambda x, y: EAST[0] <= x <= EAST[1] and NORTH[0] <= y <= NORTH[1]
+def cut(p):                                   # the parts of a line that lie inside
+    runs = []
+    for (ax, ay), (bx, by) in zip(p, p[1:]):
+        t, u = 0, 1
+        for a, d, (lo, hi) in ((ax, bx - ax, EAST), (ay, by - ay, NORTH)):
+            if d: s, e = sorted(((lo - a) / d, (hi - a) / d)); t, u = max(t, s), min(u, e)
+            elif not lo <= a <= hi: u = -1
+        if t >= u: continue
+        a, b = [(ax + (bx - ax) * k, ay + (by - ay) * k) if 0 < k < 1 else (ax, ay) if k == 0 else (bx, by) for k in (t, u)]
+        if runs and runs[-1][-1] == a: runs[-1].append(b)
+        else: runs.append([a, b])
+    return runs
+tenth = lambda l: [v for v in l if near(v[0] / 10, v[1] / 10)]
+roads = [(w, r, c) for w, p, c in roads for r in cut(p)]
+rails = [r for p in rails for r in cut(p)]
+water, green = ([p for p in l if any(near(*v) for v in p)] for l in (water, green))
+kept = [near(b[2] / 10, b[3] / 10) for b in buildings]
+real, buildings = sum(kept[:real]), [b for b, k in zip(buildings, kept) if k]
+life = {k: tenth(v) for k, v in life.items()}
+signs, lamps, trees = tenth(signs), tenth(lamps), [t for t in trees if near(*t)]
+poles = [q(r) for p in poles for r in cut([(p[i] / 10, p[i + 1] / 10) for i in range(0, len(p), 2)])]
+places = [p for p in places if near(p[1], p[2])]
+
 out = dict(roads=[[round(w * 10), *q(p)] for w, p, _ in roads], rails=[q(p) for p in rails], water=[q(p) for p in water if p not in gone], green=[q(p) for p in green],
            buildings=buildings, real=real, life=life, signs=signs, poles=poles, trees=q(trees), lamps=lamps, places=[p[:3] for p in places])
 f = here / 'site/city.json'
@@ -251,4 +277,4 @@ f.write_text(json.dumps(out, separators=(',', ':'), ensure_ascii=False))
 wet = sum(at(x, y) == WATER for w, p, c in roads for x, y, *_ in along(p, 2))
 print(dict(roads=len(roads), real=real, shrines=shrines, invented=len(buildings) - real, trees=len(trees), lamps=len(lamps), signs=len(signs), poles=sum(len(r) // 2 for r in poles), **{k: len(v) for k, v in life.items()}, kb=f.stat().st_size // 1024, wet_road_samples=wet))
 assert all(at(x / 10, y / 10) not in (BUILT, WATER, ROAD) for v in life.values() for x, y, _ in v), 'something stands in a wall, the water or the middle of a road'
-assert real > 5000 and len(water) >= 5 and wet < 30, 'map data looks wrong'
+assert 20 < real < 5000 and len(water) == 2 and wet < 30, 'map data looks wrong'

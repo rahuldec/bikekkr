@@ -4,13 +4,13 @@ Map: streets, water, parks, railway and mapped buildings (c) OpenStreetMap contr
 city.json is a database derived from OpenStreetMap and is available under the same licence.
 
 What is real and what is not
-Real: streets, sarovars, parks, railway, and about 5,100 building outlines.
-Invented: about 20,000 houses that fill streets where the map has no buildings, almost all building heights, trees and lamps.
+The game covers Brahma Sarovar and the streets around it, about 1.7 by 1.3 km.
+Real: streets, the sarovar, parks, and 30 building outlines.
+Invented: about 850 houses that fill streets where the map has no buildings, almost all building heights, trees and lamps.
 Also invented: every shop name, and where all vehicles, carts, cows, people, poles and wires stand.
 Modelled by eye from photos: the Krishna-Arjuna rath, Sarveshwar temple, the white arcade and the ghats at Brahma Sarovar. Sizes are estimates, and the temple's inside is not built.
 Also modelled by eye, from photos and 360-degree photos taken by the makers of this game: the arched bridge, the road over the water with its railings, lamps and gate, the arcade with its copper reliefs, the stone pavilion, the two-storey building, the float line with its geese, the benches and the aarti gateway. The scenes on the copper reliefs are made up. No photo is included. Where geese, benches, sellers, bathers and the aarti stand is invented.
-The old bazaar beside Sheikh Chilli's tomb is an invented street, typical of bazaars in this region, on a real road: its shops, names, posters and goods copy no real place.
-Simplified: Sheikh Chilli's tomb, other temples and the colonnade are plain models, not copies. The ground is flat.
+Simplified: other temples and the colonnade are plain models, not copies. The ground is flat.
 
 Code library: three.js, MIT, https://github.com/mrdoob/three.js (licence in vendor/three-LICENSE.txt)
 
@@ -35,18 +35,6 @@ Reference photos for Brahma Sarovar, from Wikimedia Commons. They were used to l
 - Brahma Sarovar.JPG, by Ratnadeep Chaskar, Public domain
 - Temple in Brahma Sarovar.jpg, by Dr GSB, CC BY-SA 4.0
 - Bheem Ghat, Kurukshetra, Haryana.jpg, by Wikirapra, CC BY-SA 3.0
-
-Reference photos for the old bazaar, from Wikimedia Commons. They were used to look at; no photo is included in the game.
-- An old haveli in Main Bazar, Paharganj.jpg, by Christopher John SSF from Stroud, NSW, Australia, CC BY 2.0
-- Badapur Main Market.jpeg, by Wikicurator, Public domain
-- Batala city.jpg, by Atulnayyar, CC BY-SA 4.0
-- Cooler Wala Chowk, Moti Bazaar, Malerkotla.jpg, by Khalid G A, CC BY-SA 4.0
-- Loha Bazaar, Malerkotla 02.jpg, by Khalid G A, CC BY-SA 4.0
-- Loha Bazaar, Malerkotla 03.jpg, by Khalid G A, CC BY-SA 4.0
-- NP oldbazaar.JPG, by Tjpannu, CC BY-SA 4.0
-- Naushehra Pannuan Bazaar.JPG, by Tjpannu, CC BY-SA 4.0
-- Street Scene - Amritsar - Punjab - India - 01 (12675309103).jpg, by Adam Jones from Kelowna, BC, Canada, CC BY-SA 2.0
-- Tarn Taran Market.jpg, by Gjjhshjj, CC BY-SA 4.0
 
 The motorbike is modelled by eye from side and front photos the maker supplied. Hero and Splendor are names of Hero MotoCorp, which has nothing to do with this game.
 

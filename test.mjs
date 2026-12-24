@@ -34,18 +34,17 @@ console.log('ok');
 // ---------- traffic, on the real map ----------
 import { readFileSync } from 'node:fs';
 import { Traffic, KINDS } from './site/drive.js';
-import { plan, deck, BRIDGE } from './site/plots.js';
+import { LIMIT, hold, deck, BRIDGE } from './site/plots.js';
 const city = JSON.parse(readFileSync(new URL('./site/city.json', import.meta.url)));
-{                                                             // the bazaar: shops line the street, leave side roads open, and replace no mapped building
-  const mapped = JSON.stringify(city.buildings.slice(0, city.real)), all = city.buildings.length, { plots, length } = plan(city), roads = new Lines(40);
-  for (const r of city.roads) for (let i = 1; i + 3 < r.length; i += 2) roads.add(r[i] / 10, r[i + 1] / 10, r[i + 2] / 10, r[i + 3] / 10, r[0] / 20);
-  assert(plots.length > 80 && plots.reduce((s, p) => s + p.w, 0) > length * 1.4, 'shops fill both sides'); assert(JSON.stringify(city.buildings.slice(0, city.real)) === mapped && all - city.buildings.length < 80);
-  for (const p of plots) for (const [x, y] of [...p.outline, [p.x, p.y]]) { const n = roads.nearest(x, y, 12); assert(!n || n.d > n.line[4] + .5, 'a shop stands in a road'); }
-  city.buildings.push(...plots.map(p => [0, p.floors, ...p.outline.flat().map(v => v * 10)]));       // solid for the people tests below
-  console.log('bazaar ok:', plots.length, 'shops on', Math.round(length), 'm');
+const STREET = [[70, 13520, -5000, 13520, 2000]];             // one straight made-up road, for the tests of a single person or dog
+{                                                             // the map is the sarovar and what is round it, and the player stops softly inside it
+  const inside = (x, y) => Math.abs(x) <= 8300 && y >= -6000 && y <= 6800; for (const r of city.roads) for (let i = 1; i < r.length; i += 2) assert(inside(r[i], r[i + 1]), 'a road leaves the map');
+  assert(LIMIT[0] > -830 && LIMIT[1] > -600 && LIMIT[2] < 830 && LIMIT[3] < 680); for (const [, x, y] of city.places) if (Math.hypot(x, y) < 450) assert(!hold({ x, y, speed: 9 }, 1 / 60), 'a sight is out of reach');
+  const b = { x: LIMIT[2] - 5, y: 0, speed: 28 }; let leant = 0; for (let i = 0; i < 120; i++) { b.x += b.speed / 60; if (hold(b, 1 / 60)) leant++; } assert(b.x === LIMIT[2] && leant > 90 && b.speed === 2.5);
+  console.log('edge ok');
 }
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (const [x, y] of [[1352, -160], [300, 1100], [1889, 450]]) {
+for (const [x, y] of [[40, 420], [580, -60], [100, -310]]) {
   const t = new Traffic(city.roads, 64, rnd), me = { x: x + 9000, y, heading: 0, speed: 0 }, eye = { ...me, x }; t.fill(eye);
   const crowd = t.list.length; assert(crowd > 40, `only ${crowd} vehicles near ${x},${y}`);
   let hits = 0, looks = 0, left = 0, off = 0, moving = 0;
@@ -65,7 +64,7 @@ for (const [x, y] of [[1352, -160], [300, 1100], [1889, 450]]) {
 {                                                             // someone parked in the lane is never driven into
   const t = new Traffic(city.roads, 1, rnd); let met = 0;
   for (let n = 0; n < 60; n++) {
-    t.fill({ x: 300, y: 1100 }); const v = t.list[0]; if (!v) continue; const [x, y] = t.at(v, v.s + 32), me = { x, y, heading: 0, speed: 0 };
+    t.fill({ x: 40, y: 420 }); const v = t.list[0]; if (!v) continue; const [x, y] = t.at(v, v.s + 32), me = { x, y, heading: 0, speed: 0 };
     for (let i = 0; i < 900 && t.list[0] === v; i++) { t.update(1 / 60, me); const rx = x - v.x, ry = y - v.y, f = Math.abs(rx * v.hx + ry * v.hy), s = Math.abs(rx * v.hy - ry * v.hx); if (f < 12) met = Math.max(met, 1); assert(!(f < KINDS[v.kind].L / 2 + .1 && s < KINDS[v.kind].W / 2 + .1 && v.speed > .5), `${v.kind} drove into the player`); }
   }
   assert(met);
@@ -85,7 +84,7 @@ for (const [, , ...v] of city.buildings) { poly(v); houses.add(v[0] / 10, v[1] /
 for (const [x, y, a] of city.life.scooter) { const t = a * Math.PI / 180, f = [-Math.sin(t), Math.cos(t)], c = [[-1, -1], [-1, 1], [1, 1], [1, -1]].flatMap(([p, q]) => [x + f[0] * p * 9 + f[1] * q * 3.5, y + f[1] * p * 9 - f[0] * q * 3.5]); poly(c); }
 for (const r of city.poles) for (let i = 0; i < r.length; i += 2) walls.add(r[i] / 10 - .1, r[i + 1] / 10, r[i] / 10 + .1, r[i + 1] / 10);
 const within = (x, y, v) => { let r = false; for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2) if (v[i + 1] > y !== v[j + 1] > y && x < (v[j] - v[i]) * (y - v[i + 1]) / (v[j + 1] - v[i + 1]) + v[i]) r = !r; return r; };
-for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450], [27, 1385]]) {
+for (const [x, y] of [[50, 420], [590, -60], [110, -310], [-10, 300]]) {
   const t = new Traffic(city.roads, 64, rnd), c = new Crowd(city.life, walls, t, 60, 1, rnd), me = { x, y, heading: 0, speed: 0 }; t.fill(me); c.fill(me);
   let looks = 0, going = 0, indoors = 0, onRoad = 0, crossed = new Set(), struck = 0, cars = 0, moving = 0;
   for (let i = 0; i < 60 * 60; i++) {
@@ -98,14 +97,14 @@ for (const [x, y] of [[1362, -160], [312, 1100], [1899, 450], [27, 1385]]) {
   assert(pc(going, looks) > 60 && pc(indoors, looks) < 1 && crossed.size > 5 && struck / cars < .001 && pc(moving, cars) > 60);
 }
 {                                                             // ride straight at someone: they jump clear
-  let hit = 0, n = 0; const none = new Traffic(city.roads, 0, rnd);
+  let hit = 0, n = 0; const none = new Traffic(STREET, 0, rnd);
   for (let k = 0; k < 40; k++) for (const v of [6, 13, 21, 28]) { const c = new Crowd({ man: [[13520, -1600, k * 9]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352 + (k % 5 - 2) * .2, y: -190, heading: 0, speed: v }; n++; for (let i = 0; i < 60 * 60 / v; i++) { me.y += v / 60; me.speed = v; c.update(1 / 60, me); if (c.bump(me)) { hit++; break; } } }
   console.log('ridden at', n, 'people, touched', hit); assert(hit === 0);
 }
 {                                                             // a cow planted in the lane: traffic stops or goes round, and she moves on in the end
   let struck = 0, waited = 0, longest = 0;
   for (let n = 0; n < 25; n++) {
-    const t = new Traffic(city.roads, 1, rnd), at = { x: 1352, y: -160, heading: 0, speed: 0 }; t.fill(at); const v = t.list[0]; if (!v) continue;
+    const t = new Traffic(city.roads, 1, rnd), at = { x: 40, y: 420, heading: 0, speed: 0 }; t.fill(at); const v = t.list[0]; if (!v) continue;
     const [x, y] = t.at(v, v.s + 30), c = new Crowd({ man: [], woman: [], cow: [[x * 10, y * 10, rnd() * 360]] }, new Lines(20), t, 0, 1, rnd), me = { ...at, x: x + 60 }; c.update(1 / 60, me); const cow = c.list[0]; if (!cow) continue;
     cow.timer = 1e9; cow.home = [x + v.hy * 6, y - v.hx * 6, 1, 0]; let still = 0;
     for (let i = 0; i < 3600 && t.list[0] === v; i++) { c.update(1 / 60, me); cow.road = c.lane(cow.x, cow.y); c.onRoad = cow.road ? [cow] : []; t.update(1 / 60, me, c.onRoad); const rx = cow.x - v.x, ry = cow.y - v.y, K = KINDS[v.kind]; if (v.speed < .3) { still += 1 / 60; longest = Math.max(longest, still); } else still = 0; if (Math.abs(rx * v.hx + ry * v.hy) < K.L / 2 + .2 && Math.abs(rx * v.hy - ry * v.hx) < K.W / 2 + .2 && v.speed > .6) struck++; }
@@ -163,13 +162,13 @@ import { Foot, WALK, RUN } from './site/foot.js';
   p = stand(10, -8); p.sit = s; go(p, [0, 0], false, 60); assert(p.sit); go(p, [0, -1], false, 5); assert(!p.sit, 'a step stands you up');
 }
 {                                                             // people: they look round at the horn, shout after a near miss, and greet someone on foot
-  const none = new Traffic(city.roads, 0, rnd), one = (dx, dy) => new Crowd({ man: [[13520 + dx * 10, -1600 + dy * 10, 0]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -160, heading: 0, speed: 0 };
+  const none = new Traffic(STREET, 0, rnd), one = (dx, dy) => new Crowd({ man: [[13520 + dx * 10, -1600 + dy * 10, 0]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -160, heading: 0, speed: 0 };
   let c = one(6, 5); c.update(1 / 60, me); c.honked(me); for (let i = 0; i < 60; i++) c.update(1 / 60, me); const a = c.list[0], d = Math.hypot(me.x - a.x, me.y - a.y); assert((a.hx * (me.x - a.x) + a.hy * (me.y - a.y)) / d > .95, 'turns to look');
   c = one(0, 9); const run = { ...me, speed: 12 }; for (let i = 0; i < 150; i++) { run.y += .2; c.update(1 / 60, run); } assert(c.cries.some(x => x.why === 'near'), 'shouts after jumping aside');
   let met = 0; for (let k = 0; k < 40; k++) { c = one(1, 2); for (let i = 0; i < 400; i++) c.update(1 / 60, { ...me, foot: true }); met += c.cries.filter(x => x.why === 'ram').length; } assert(met > 8 && met < 36, 'some say Ram Ram');
 }
 {                                                             // dogs: some run barking beside a passing bike, never under it, and end up at home again
-  const none = new Traffic(city.roads, 0, rnd); let chases = 0, barks = 0, near = 9;
+  const none = new Traffic(STREET, 0, rnd); let chases = 0, barks = 0, near = 9;
   for (let k = 0; k < 40; k++) { const c = new Crowd({ man: [], woman: [], cow: [], dog: [[13520 + 45, -1600, k * 20]] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -185, heading: 0, speed: 8 }; let ran = false; for (let i = 0; i < 2700; i++) { c.update(1 / 60, me); if (i < 420) me.y += me.speed / 60; else me.speed = 0; const a = c.list[0]; if (!a) break; a.rest = Math.min(a.rest, ran ? 99 : 0); if (a.chase > 0) { ran = true; near = Math.min(near, Math.hypot(a.x - me.x, a.y - me.y)); } } if (ran) { chases++; const [a] = [...c.cells.values()].flat(); assert(Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 12, 'goes home'); } barks += c.cries.filter(x => x.why === 'bark').length; }
   console.log('dogs:', { chases, barks, near: +near.toFixed(2) }); assert(chases > 5 && barks > chases && near > .9);
 }
@@ -203,7 +202,7 @@ import { Ripples } from './site/ripples.js';
   let wake = 0, wide = 0; for (let x = 1.5; x < 5; x += .2) wake = Math.max(wake, at(x, y - 8)); for (let x = 7; x < 15; x += .2) wide = Math.max(wide, at(x, y - 8), at(x - 7, y + 6)); assert(wake > .015 && wake < .3 && wide < wake / 5, 'a V behind, calm outside it'); assert(r.foam[(Math.floor((y - 5) / r.cell) & 255) * 256] > .2);
   r.push('boat', []); for (let i = 0; i < 1000; i++) { r.quiet = 0; r.update(1 / 60); } assert(most() < .01, 'settles'); r.move(500, 500); assert(most() === 0); r.push('far', [[0, 0, 1, 1]]); assert(most() === 0, 'nothing outside the square');
 }
-assert(!city.places.some(([n]) => /san+ihit|gurd?u?d?wara/i.test(n)) && !city.buildings.some(b => b[0] === 2) && city.water.length === 3);
+assert(!city.places.some(([n]) => /san+ihit|gurd?u?d?wara/i.test(n)) && !city.buildings.some(b => b[0] === 2) && city.water.length === 2);
 console.log('boat ok');
 {                                                             // clips filled in between their poses: the old poses stay, the loop closes, no jump is larger than before
   const { finer, moment, ROUND } = await import('./site/motion.js'), out = []; finer([0, 1, 0, -1], 1, 4, 4, x => x, (i, c, x) => { out[i] = x; });

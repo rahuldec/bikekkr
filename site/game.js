@@ -22,8 +22,7 @@ import { effects } from './effects.js';
 import { rath, temple, banks, tower, tricolour } from './sarovar.js';
 import { ghatLife } from './ghat.js';
 import { splendor } from './splendor.js';
-import { AARTI, DAAN, plan, deck, onCauseway, onPier, BRIDGE, PIER } from './plots.js';
-import { bazaar } from './bazaar.js';
+import { AARTI, DAAN, hold, deck, onCauseway, onPier, BRIDGE, PIER } from './plots.js';
 
 const $ = id => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +39,7 @@ const middle = p => [p.reduce((s, a) => s + a[0], 0) / p.length, p.reduce((s, a)
 const progress = f => { $('bar').style.transform = `scaleX(${f})`; $('track').setAttribute('aria-valuenow', Math.round(f * 100)); };
 
 const FLOOR = 3.2, WATER = -0.74, FAR = 850, NEAR = lite ? 40 : 75;
-const HOUSE = 0, TEMPLE = 1, TOMB = 3, BIG = 4;
+const HOUSE = 0, TEMPLE = 1, BIG = 4;
 const SARVAR = [[-490, 343], [-570, -159], [490, -326], [570, 176]];   // the mapped outer edge of Brahma Sarovar
 const RATH = [-5, 58], FLAG = [-70, 32];
 
@@ -131,7 +130,7 @@ function scatter(geometry, items, size, reach, material = paint, from = 0) {   /
   return made;
 }
 
-async function build(city, market) {
+async function build(city) {
   const walls = new Lines(20), roads = new Lines(40);
   const block = p => { for (const e of edges(p)) walls.add(...e); };
 
@@ -223,7 +222,7 @@ async function build(city, market) {
     block(p);
     const key = Math.floor(mx / S) + ',' + Math.floor(my / S);
     if (!cells.has(key)) cells.set(key, { holy: new Mesher(), up: new Mesher(), low: new Mesher(), roof: new Mesher(), x: mx, y: my });
-    const cell = cells.get(key), h = kind === TOMB ? 4 : kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE || kind === TOMB;
+    const cell = cells.get(key), h = kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE;
     const tint = plain ? sand : kind === BIG ? (rnd() < .5 ? brick : tints[1]) : pick(tints), shift = Math.floor(rnd() * 4) / 4;
     for (const [ax, ay, bx, by] of edges(p)) {
       const l = Math.hypot(bx - ax, by - ay); if (l < .05) continue;
@@ -236,7 +235,6 @@ async function build(city, market) {
     cell.roof.flat(p, h, plain ? tint : slab);
     if (kind === HOUSE && rnd() < .6) tanks.push([mx, my, h, 0, 1]);
     if (kind === TEMPLE) towers.push([mx, my, h, 0, Math.min(1.7, size / 9)]);
-    if (kind === TOMB) tomb(mx, my, h);
   }
   for (const c of cells.values()) for (const [m, mat] of [[c.holy, carvedMat], [c.up, upperMat], [c.low, streetMat], [c.roof, roofMat]]) if (m.i.length) {
     const mesh = m.mesh(mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, c.x, c.y, FAR + S, 0]);
@@ -268,13 +266,11 @@ async function build(city, market) {
   const life = ghatLife({ ...kit(), Mesher, lay }, ghatLine, WATER, ponds.filter(p => Math.abs(area(p)) > 60000).flatMap(edges));
   for (const [i, j] of [[-11, -9], [11, -9], [11, 9], [-11, 9]]) shine(RATH[0] + i, RATH[1] + j, 1.5, '#ffc873', 1.5, 19, .8);
   for (const s of [-1, 1]) for (const k of [.2, .4, .6, .8]) shine(BRIDGE.from[0] + (BRIDGE.to[0] - BRIDGE.from[0]) * k + s * 4.4, BRIDGE.from[1] + (BRIDGE.to[1] - BRIDGE.from[1]) * k, 1.4, '#ff2a14', 1.24, 7, .8);      // the bridge is lit red
-  market.plots.forEach((p, i) => { const [a, b, c] = p.outline, k = .12; shine((a[0] + b[0]) / 2 + (c[0] - b[0]) * k, (a[1] + b[1]) / 2 + (c[1] - b[1]) * k, 2.5, i % 3 ? '#ffd9a0' : '#e4efff', i % 2 ? 1 : 1.2, 9.5, .5); });
   const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0'));
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
   koop(kit(), yard, rgb); lay(yard, 3, 'paving', 2.4);
   tower(kit(), 678, 150); tricolour(kit(), ...FLAG);
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
-  const strip = new Mesher(); for (const p of bazaar({ ...kit(), Mesher, far }, market)) strip.flat(ccw(p), .035, rgb('#a29a8c')); lay(strip, 5, 'paving', 1.6);
   progress(.95); await pause();
   litter(kit(), ghatLine, upper.runs, clear);
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
@@ -286,12 +282,6 @@ async function build(city, market) {
 
 function place(geometry, x, y, h = 0, turn = 0, material = paint) {
   const m = new THREE.Mesh(geometry, material); m.position.copy(V(x, h, y)); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; scene.add(m); return m;
-}
-function tomb(x, y, h) {                                      // Sheikh Chilli: an octagon in sandstone and marble with a pale dome
-  const niche = i => { const a = i * Math.PI / 4 + Math.PI / 8; return [box(3.4, 5, .3), '#8a5f48', Math.sin(a) * 8.35, 3, Math.cos(a) * 8.35, [1, 1, 1], [0, a, 0]]; };
-  const kiosk = i => { const a = i * Math.PI / 4; return [lathe([[.8, 0], [.8, 1.4], [.95, 1.9], [.6, 2.6], [0, 3.1]], 8), '#efe6d6', Math.sin(a) * 8.2, 8, Math.cos(a) * 8.2]; };
-  place(join([[rod(9, 8, 8), '#dcb08c', 0, 4], [rod(9.4, .5, 8), '#f3ebdc', 0, 8], [rod(5, 3, 16), '#efe6d6', 0, 9.5], [lathe([[5, 11], [5.7, 12.4], [5.5, 14.4], [4, 16.6], [1.6, 18.2], [.3, 19], [0, 20.6]], 32), '#fbf7ef'],
-    ...[...Array(8).keys()].flatMap(i => [niche(i), kiosk(i)])]), x, y, h, 0, stone);
 }
 // ---------- Hero Honda Splendor and rider, facing -z ----------
 function makeRider(folk) {
@@ -417,10 +407,9 @@ async function main() {
 
   const people3d = loadFolk(); people3d.catch(() => {});      // comes down alongside the map
   const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
-  const city = await res.json(), market = plan(city); progress(.2);
+  const city = await res.json(); progress(.2);
   const folk = await people3d; progress(.3);
-  const { walls, roads, water, turf, inside, covered, upper, life, bathing, shores, tank } = await build(city, market), rider = makeRider(folk); scene.add(rider.root);
-  for (const p of market.plots) city.buildings.push([HOUSE, p.floors, ...p.outline.flat().map(v => v * 10)]);     // so that the maps show the shops
+  const { walls, roads, water, turf, inside, covered, upper, life, bathing, shores, tank } = await build(city), rider = makeRider(folk); scene.add(rider.root);
   const traffic = new Traffic(city.roads, lite ? 24 : 64), cars = fleet({ join, box, rod, ball, tube }, scene, traffic, text => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#15161a'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#ffc93c'; g.font = '700 104px Mukta, "Kohinoor Devanagari", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 88);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return { geometry: new THREE.PlaneGeometry(1.7, .27).rotateY(Math.PI), material: new THREE.MeshStandardMaterial({ map, roughness: .5 }) };
@@ -433,7 +422,7 @@ async function main() {
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
     ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Khatu Shyam temple', ...front(1, 11), ...front(0, 0)], ['Sarveshwar temple', -27, 190, 36, 200], ['Evening aarti', ...life.stage.here(0, 14), ...life.stage.here(0, 0)],
-    ["Sheikh Chilli's tomb", 5, 1668, 68, 1713], ['Old bazaar', ...market.at(market.length * .08).slice(0, 2), ...market.at(market.length * .2).slice(0, 2)], ['Birla temple', -25, 475, -8, 508]];
+    ['Birla temple', -25, 475, -8, 508]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite, cars.riders); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); water.hidden.push(...fx.meshes, rider.root); fit(); const unseen = [rider.root, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
   const start = upper.runs.filter(r => r.ramp !== null).sort((p, q) => Math.hypot(...upper.spot(p, p.ramp, 0).map((v, i) => v - [40, 250][i])) - Math.hypot(...upper.spot(q, q.ramp, 0).map((v, i) => v - [40, 250][i])))[0]; if (start) VIEWS.splice(1, 0, ['Upper walkway', ...upper.spot(start, start.ramp - 3, 8), ...upper.spot(start, start.ramp + 20, 8)]);      // at the foot of its ramp
@@ -480,7 +469,7 @@ async function main() {
     el.onclick = () => { skip(); b = visit(v); snap = true; if (v[0] === 'Evening aarti') { if (!night.lit) turnNight(); const [x, y] = rite.place; foot = Object.assign(walker.off(b), { x, y, heading: rite.heading, yaw: rite.heading, tilt: .2 }); } $('view').focus(); };      // among the people, on the way down the middle
   }
   // city map: click to land on the nearest street
-  const chart = $('chart'), M = { x: 400, y: 450, w: 5600, h: 4700 }; let drawn = null;
+  const chart = $('chart'), M = { x: 0, y: 40, w: 1660, h: 1393 }; let drawn = null;
   const spot = (x, y) => [(x - M.x) / M.w * chart.width + chart.width / 2, chart.height / 2 - (y - M.y) / M.w * chart.width];
   // px: pixels per metre; near leaves out what the picture will not show
   function paintCity(g, at, px, near = () => true) {
@@ -497,8 +486,8 @@ async function main() {
     const g = chart.getContext('2d');
     if (!drawn) {
       chart.width = 2000; chart.height = 2000 * M.h / M.w; drawn = document.createElement('canvas'); drawn.width = chart.width; drawn.height = chart.height; const d = drawn.getContext('2d');
-      paintCity(d, spot, chart.width / M.w); d.font = '700 34px Mukta, sans-serif'; d.textAlign = 'center'; d.lineWidth = 7;
-      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, 9, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; d.strokeText(name, a, c - 18); d.fillStyle = '#3a1d12'; d.fillText(name, a, c - 18); }
+      paintCity(d, spot, chart.width / M.w); d.font = '700 30px Mukta, sans-serif'; d.textAlign = 'center'; d.lineWidth = 7;
+      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, 9, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; const side = x > 20 ? 1 : x < -15 ? -1 : 0, at = [name, a + side * 18, side ? c + 10 : c - 18]; d.textAlign = ['right', 'center', 'left'][side + 1]; d.strokeText(...at); d.fillStyle = '#3a1d12'; d.fillText(...at); }
     }
     g.drawImage(drawn, 0, 0);
     const me = foot ?? b, k = chart.width / (chart.clientWidth || 1000); if (task.on) { g.fillStyle = '#ffc93c'; g.strokeStyle = '#2b1a14'; g.lineWidth = 3 * k; g.beginPath(); g.arc(...spot(...task.to), 9 * k, 0, 7); g.fill(); g.stroke(); }
@@ -554,7 +543,7 @@ async function main() {
 
   const eye = new THREE.Vector3(), look = new THREE.Vector3(); let last = performance.now(), tick = 0;
   const high = V(-250, 620, -1150), centre = V(-10, 0, 250);
-  let pace = 1 / 60, trail = 0, chase = 0;
+  let pace = 1 / 60, trail = 0, chase = 0, brim = 0;
   function frame(now) {
     const raw = Math.min(.1, Math.max(0, (now - last) / 1000)), dt = pace = raw > .05 || raw < .004 ? raw : pace + (raw - pace) * .2; last = now;      // screens deliver frames a little unevenly; the ride should not
     const road = roads.nearest(b.x, b.y, 8);
@@ -570,6 +559,7 @@ async function main() {
       if (leaving && Math.abs(b.speed) < .4 && !b.fall && !b.height) { leaving = false; Object.assign(b, { speed: 0, steer: .25, hand: 0, slide: 0, lean: -.15, pitch: 0, heave: 0, skidding: false }); foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); touch = null; swap = true; }      // on its side stand
     }
     if (!foot?.boat) { if (!boat.moored) boat.moor(); boat.step({ throttle: 0, steer: 0 }, dt); }
+    brim = hold(foot ?? b, dt) ? 1.5 : Math.max(0, brim - dt);
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: 2, W: .8, solid: true }] : [];
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked]);
     crowd.update(dt, me); geese.update(dt, me, call); { const now = flight === 1 && task.update(dt, me); if (now === 'got') { sound?.play('ram1', me.x, me.y, .7); chime(1, me.x, me.y); } }
@@ -636,7 +626,7 @@ async function main() {
       inRange.children = kept;
       refine(me.x, me.y); folkNear = [...crowd.list, ...stills].filter(a => Math.abs(a.x - me.x) < 28 && Math.abs(a.y - me.y) < 28).length; water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH]]) { const d = Math.hypot(x - me.x, y - me.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
-      const text = near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
+      const text = brim ? 'The ride ends here, turn back' : near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
     }
     rite.update(dt, night.lit, me, folk.people.kurta.lamp, lamps, innerHeight * renderer.getPixelRatio() * .85, night.on, (k, x, y) => sound?.play(k, x, y, k === 'jai' ? .8 : .7, 22));
     lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); crew(); { const at = foot?.boat ? boat : me; water.stir(dt, at.x, at.y); water.ripples.push('legs', foot && !foot.boat && foot.h < WATER + .02 ? [[foot.x, foot.y, .36, .24 + Math.sin(foot.cycle * 12.57) * .12 * Math.min(1, foot.speed)]] : []); } ship.draw(boat, dt, water.ripples); people.draw(camera, behind ? foot : null); night.draw(camera, { x: me.x, y: me.y, heading: face, up }, traffic.list, innerHeight * renderer.getPixelRatio() * .85); count++;
