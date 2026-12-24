@@ -1,6 +1,6 @@
 // Walking rules for the player off the bike: no graphics here, so test.mjs can run it in Node.
 import { Lines } from './bike.js';
-import { deck, onPier, PIER } from './plots.js';
+import { deck, onCauseway, onPier, PIER } from './plots.js';
 import { ROOF } from './upper.js';
 
 const TREAD = .75, DIP = 3.7, R = .3;                         // the bathing steps, as game.js builds them, and how far down them one may wade
@@ -15,6 +15,7 @@ export class Foot {
     for (const l of new Set([...walls.map.values()].flat())) if (!open.has(key(l))) this.walls.add(...l);
   }
   wade(x, y, reach = 12) {                                    // how far out past the edge, and that edge; negative on the bank
+    if (onCauseway(x, y, 8.6, -4)) return null;               // the road over the water is dry, however near the steps are
     const n = this.shore.nearest(x, y, reach); if (!n) return null; const [ax, ay, bx, by] = n.line, l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l;
     return { ...n, nx, ny, o: (x - n.x) * nx + (y - n.y) * ny < 0 ? -n.d : n.d };
   }

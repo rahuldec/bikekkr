@@ -181,6 +181,10 @@ import { Foot, WALK, RUN } from './site/foot.js';
   for (let k = 0; k < 40; k++) { const c = new Crowd({ man: [], woman: [], cow: [], dog: [[13520 + 45, -1600, k * 20]] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -185, heading: 0, speed: 8 }; let ran = false; for (let i = 0; i < 2700; i++) { c.update(1 / 60, me); if (i < 420) me.y += me.speed / 60; else me.speed = 0; const a = c.list[0]; if (!a) break; a.rest = Math.min(a.rest, ran ? 99 : 0); if (a.chase > 0) { ran = true; near = Math.min(near, Math.hypot(a.x - me.x, a.y - me.y)); } } if (ran) { chases++; const [a] = [...c.cells.values()].flat(); assert(Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 12, 'goes home'); } barks += c.cries.filter(x => x.why === 'bark').length; }
   console.log('dogs:', { chases, barks, near: +near.toFixed(2) }); assert(chases > 5 && barks > chases && near > .9);
 }
+{                                                             // walking the road over the water, past a bank with steps, never throws anyone back to the bank
+  const { CAUSEWAY } = await import('./site/plots.js'), [[ax, ay], [bx, by]] = CAUSEWAY[0], walls = new Lines(20), f = new Foot(walls, new Upper([], walls), [[-70, 121, -10, 121]]), p = { x: ax, y: ay, h: 0, level: 0, heading: 0, speed: 0, cycle: 0, sit: null }, l = Math.hypot(bx - ax, by - ay), go = [(bx - ax) / l, (by - ay) / l];
+  for (let i = 0; i < 2600 && p.y > by; i++) { const x = p.x, y = p.y; f.step(p, go, true, null, 1 / 60); assert(Math.hypot(p.x - x, p.y - y) < .2, `thrown at ${x}, ${y}`); } assert(p.y <= by, 'walked across');
+}
 console.log('on foot ok');
 
 import { Mission, TIME, LAMPS } from './site/mission.js';

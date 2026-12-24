@@ -44,7 +44,7 @@ export class Run {
   update(dt, me) {                                            // the clock starts at the first place, so where you begin does not matter
     if (!this.on) { this.note = Math.max(0, this.note - dt); return null; }
     if (this.limit && this.stage && (this.left -= dt) <= 0) return this.end(false);
-    const { pass, pick, drop } = this.leg; if (me.level || (pick || drop) && me.foot || this.far(me) > (pass ? 14 : pick ? 3 : 6) || !pass && Math.abs(me.speed) > 1.5) return null;
+    const { pass, pick, drop } = this.leg; if (me.level || (pick || drop) && me.foot || this.far(me) > (pass ? 14 : pick ? 4.5 : 7) || !pass && Math.abs(me.speed) > 1.5) return null;
     return ++this.stage === this.legs.length ? this.end(true) : 'got';
   }
   ready() { return false; }

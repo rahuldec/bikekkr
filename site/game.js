@@ -441,7 +441,7 @@ async function main() {
   let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0, drone = false, orbit = 0, shots = false, since = 0; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
   // the boat: rides on the eastern tank, steered by the player or by the boatman on his round
   const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
-  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) quit(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; touch = aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
+  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) quit(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
   const ashore = () => { boat.moor(); shots = false; if (drone) fly(false); const l = PIER.long - 1.6; Object.assign(foot, { boat: false, sit: null, x: PIER.at[0] + PIER.out[0] * l, y: PIER.at[1] + PIER.out[1] * l, h: .13, speed: 0, heading: DOCK.heading + Math.PI / 2, yaw: DOCK.heading + Math.PI / 2 }); snap = true; };
   const sail = (dt, ahead, right, full) => {
     if (ahead || right) boat.leg = -1; const round = boat.leg >= 0, input = round ? boat.guide() : { throttle: ahead, steer: right, full }; if (round && !input) { boat.moor(); told = 'Back at the jetty. Take the tiller yourself, or step ashore.'; } if (round && TOUR[boat.leg - 1]?.[2]) told = TOUR[boat.leg - 1][2];
@@ -458,7 +458,7 @@ async function main() {
   const curb = (x, y, name, more) => { const n = traffic.lines.nearest(x, y, 150), w = n.line[4].w, d = n.d || 1, off = o => [n.x + (x - n.x) / d * o, n.y + (y - n.y) / d * o]; return { at: off(w / 2 - .9), side: off(w / 2 + 1.3), name, ...more }; };
   const TEMPLES = [[-27, 98, 'Katyayani Devi temple'], [-99, 38, 'Khatu Shyam temple'], [-106, 344, 'Hanuman temple'], [-33, 429, 'Geeta Birla Mandir'], [310, 318, 'Jairam Vidyapeeth'], [36, 199, 'the road by Sarveshwar temple'], [657, 326, 'Kali Kamli temple']], temple = (i, more) => curb(...TEMPLES[i], more);
   const gate = (x, y, name) => ({ ...curb(x, y, name), at: (n => [n.x, n.y])(traffic.lines.nearest(x, y, 150)), pass: true });
-  const jobs = [daan, new Run('lap', 'Parikrama', 'One full lap round the sarovar by road, against the clock', [gate(-90, 361, 'the Hanuman temple road'), gate(-351, 400, 'the north-west road'), gate(-550, 276, 'the west side'), gate(-600, -165, 'the south-west corner'), gate(-96, -271, 'the south crossing'), gate(300, -336, 'the south road'), gate(605, 9, 'the east side'), gate(586, 214, 'the north-east corner'), gate(170, 284, 'the museum road'), gate(-15, 320, 'the roundabout')], 330, 80),
+  const jobs = [daan, new Run('lap', 'Parikrama', 'One full lap round the sarovar by road, against the clock', [gate(-90, 361, 'the Hanuman temple road'), gate(-351, 400, 'the north-west road'), gate(-550, 276, 'the west side'), gate(-600, -165, 'the south-west corner'), gate(-96, -271, 'the south crossing'), gate(300, -336, 'the south road'), gate(605, 9, 'the east side'), gate(586, 214, 'the north-east corner'), gate(170, 284, 'the museum road'), gate(-15, 320, 'the roundabout')], 420, 80),
     new Run('savari', 'Savari', 'Three pilgrims, three temples. Take each one to the right door', [curb(-154, 390, 'the Hanuman temple road', { pick: true }), temple(3, { drop: true }), curb(113, 285, 'the park', { pick: true }), temple(1, { drop: true }), curb(-85, -230, 'the south crossing', { pick: true }), temple(5, { drop: true })], 420, 90),
     new Run('prasad', 'Prasad', 'Collect prasad from five temples and bring it to the Rath', [temple(0), temple(1), temple(2), temple(3), temple(4), curb(...RATH, 'the Rath')], 330, 70)];
   let task = daan, aboard = null, chat = null, close = null; const purse = new Purse((() => { try { return localStorage; } catch { return null; } })());      // aboard: who is riding with you; close: who could be spoken to
@@ -510,7 +510,7 @@ async function main() {
   }, byBike = () => Math.hypot(foot.x - b.x, foot.y - b.y) < 2.6 && Math.abs(foot.level - (b.level ?? 0)) < 1;
   const rest = () => { if (!foot) return; if (foot.boat) { if (boat.leg < 0) embark(true); else { boat.leg = -1; told = ''; } return; } if (task.ready(foot)) return offer(); if (foot.sit) { foot.sit = null; return; } const sit = walker.seat(foot, life.bench, [...stills, ...crowd.list]); Object.assign(foot, { sit, speed: 0 }); };
   const label = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['altokey', change], ['talk', speak], ['weatherkey', () => turnWeather()], ['photokey', () => { shoot = true; }], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
+  for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['altokey', change], ['talk', speak], ['weatherkey', () => turnWeather()], ['photokey', () => { shoot = true; }], ['soundkey', () => hush()], ['roadkey', () => reset()], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
   let b = null; visit(VIEWS[0]); let third = true, snap = true, hop = false;
   for (const v of VIEWS) {
     const el = document.createElement('button'); el.textContent = v[0]; $('go').append(el);
@@ -532,10 +532,11 @@ async function main() {
   const arrow = (g, size) => { g.beginPath(); g.moveTo(0, -size); g.lineTo(size * .72, size * .8); g.lineTo(0, size * .42); g.lineTo(-size * .72, size * .8); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = size * .38; g.stroke(); g.fillStyle = '#1463ff'; g.fill(); };
   function drawMap() {
     const g = chart.getContext('2d');
-    if (!drawn) {
+    const wide = chart.clientWidth || 1000; if (drawn?.wide !== wide) {
       chart.width = 2000; chart.height = 2000 * M.h / M.w; drawn = document.createElement('canvas'); drawn.width = chart.width; drawn.height = chart.height; const d = drawn.getContext('2d');
-      paintCity(d, spot, chart.width / M.w); d.font = '700 30px Mukta, sans-serif'; d.textAlign = 'center'; d.lineWidth = 7;
-      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, 9, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; const side = x > 20 ? 1 : x < -15 ? -1 : 0, at = [name, a + side * 18, side ? c + 10 : c - 18]; d.textAlign = ['right', 'center', 'left'][side + 1]; d.strokeText(...at); d.fillStyle = '#3a1d12'; d.fillText(...at); }
+      paintCity(d, spot, chart.width / M.w); drawn.wide = wide; const px = Math.max(30, 11.5 * chart.width / wide), taken = []; d.font = `700 ${px}px Mukta, sans-serif`; d.textAlign = 'center'; d.lineWidth = px * .23;
+      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, px * .3, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; const side = x > 20 ? 1 : x < -15 ? -1 : 0, at = [name, a + side * px * .6, side ? c + px / 3 : c - px * .6], long = d.measureText(name).width, left = at[1] - long * (1 - side) / 2; if (left < 0 || left + long > chart.width || taken.some(([l, r, y]) => left < r && left + long > l && Math.abs(at[2] - y) < px)) continue; taken.push([left, left + long, at[2]]);      // on a small screen the first names win; the rest keep their dots
+        d.textAlign = ['right', 'center', 'left'][side + 1]; d.strokeText(...at); d.fillStyle = '#3a1d12'; d.fillText(...at); }
     }
     g.drawImage(drawn, 0, 0);
     const me = foot ?? b, k = chart.width / (chart.clientWidth || 1000); if (task.on) { g.fillStyle = '#ffc93c'; g.strokeStyle = '#2b1a14'; g.lineWidth = 3 * k; g.beginPath(); g.arc(...spot(...task.to), 9 * k, 0, 7); g.fill(); g.stroke(); }
@@ -566,9 +567,10 @@ async function main() {
     foot = null; b = fresh(((e.clientX - r.left) / r.width - .5) * M.w + M.x, (.5 - (e.clientY - r.top) / r.height) * M.h + M.y, 0);
     reset(); $('map').close();
   };
-  const reset = () => { if (foot) { b.x = foot.x; b.y = foot.y; foot = null; } for (const r of [40, 200, 3000]) { const n = roads.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by] = n.line; b = fresh(n.x, n.y, facing(ax, ay, bx, by)); snap = true; return; } } };
+  const reset = () => { if (foot) { b.x = foot.x; b.y = foot.y; foot = null; } for (const r of [40, 200, 3000]) { const n = traffic.lines.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by, { w }] = n.line, away = (bx - ax) * n.x + (by - ay) * n.y > 0, h = away ? facing(bx, by, ax, ay) : facing(ax, ay, bx, by), side = Math.min(2, w / 4); b = fresh(n.x - Math.cos(h) * side, n.y + Math.sin(h) * side, h);      // the left lane of a street, not a footpath against a wall, and facing the sarovar
+      snap = true; return; } } };
 
-  const held = new Set(); let touch = null, aim = null, flight = calm ? 1 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
+  const held = new Set(); let aim = null, flight = calm ? 1 : lite ? .5 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
   const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
   const fly = on => { drone = on; if (on) third = true; swap = true; $('dronekey').setAttribute('aria-pressed', on); $('viewkey').textContent = 'Inside view'; $('viewkey').setAttribute('aria-pressed', 'false'); }, droneKey = () => { shots = false; fly(!drone); };
@@ -576,25 +578,27 @@ async function main() {
   const turnWeather = () => { night.set(+night.lit, (night.weather + 1) % 3); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('weatherkey').textContent = ['Weather: clear', 'Weather: fog', 'Weather: rain'][night.weather]; };
   let shoot = false; const snapshot = photographer($, () => 'Brahma Sarovar, Kurukshetra');
   const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').textContent = night.next; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
-  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: () => { muted = !muted; }, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
+  const hush = () => { muted = !muted; label('soundkey', muted ? 'Sound: off' : 'Sound: on'); };
+  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (document.querySelector('dialog[open]') && !($('map').open && e.code === 'KeyM')) return;
     skip(); startEngine(); if (!e.repeat) taps[e.code]?.(); held.add(e.code);
   });
-  addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); touch = aim = null; });
+  addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); aim = null; });
   const view = $('view');
-  view.addEventListener('pointerdown', e => { skip(); startEngine(); view.setPointerCapture(e.pointerId); if (e.pointerType === 'mouse' || e.clientX > innerWidth / 2) aim = { id: e.pointerId, x: e.clientX, y: e.clientY }; else touch = { id: e.pointerId, x: e.clientX, y: e.clientY, up: 0, steer: 0 }; });
-  view.addEventListener('pointermove', e => { if (touch?.id === e.pointerId) { touch.steer = Math.max(-1, Math.min(1, (e.clientX - touch.x) / (foot ? 60 : 90))); touch.up = Math.max(-1, Math.min(1, (touch.y - e.clientY) / 60)); touch.far = Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 85; }
-    if (aim?.id === e.pointerId) { const turn = (e.clientX - aim.x) * .006; if (foot) { foot.yaw += turn; foot.tilt = Math.max(-.3, Math.min(1.1, foot.tilt + (e.clientY - aim.y) * .004)); } else peek = Math.max(-Math.PI, Math.min(Math.PI, peek + turn)); aim.x = e.clientX; aim.y = e.clientY; looked = 1.5; } });
-  for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { if (touch?.id === e.pointerId) touch = null; if (aim?.id === e.pointerId) aim = null; });
-  // the pedals on a touch screen press the same keys as a keyboard does
+  view.addEventListener('pointerdown', e => { skip(); startEngine(); view.setPointerCapture(e.pointerId); aim = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  view.addEventListener('pointermove', e => { if (aim?.id === e.pointerId) { const turn = (e.clientX - aim.x) * .006; if (foot) { foot.yaw += turn; foot.tilt = Math.max(-.3, Math.min(1.1, foot.tilt + (e.clientY - aim.y) * .004)); } else peek = Math.max(-Math.PI, Math.min(Math.PI, peek + turn)); aim.x = e.clientX; aim.y = e.clientY; looked = 1.5; } });
+  for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { if (aim?.id === e.pointerId) aim = null; });
+  // the pedals on a touch screen press the same keys as a keyboard does; a thumb may slide from one to the next
   for (const el of document.querySelectorAll('[data-key]')) {
-    const up = () => { held.delete(el.dataset.key); el.classList.remove('down'); }; el.oncontextmenu = e => e.preventDefault();
-    el.addEventListener('pointerdown', e => { e.preventDefault(); skip(); startEngine(); el.setPointerCapture(e.pointerId); el.classList.add('down'); taps[el.dataset.key]?.(); held.add(el.dataset.key); });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
+    let down = null; const press = to => { if (down) { held.delete(down.dataset.key); down.classList.remove('down'); } down = to; if (to) { to.classList.add('down'); taps[to.dataset.key]?.(); held.add(to.dataset.key); } }; el.oncontextmenu = e => e.preventDefault();
+    el.addEventListener('pointerdown', e => { e.preventDefault(); skip(); startEngine(); el.setPointerCapture(e.pointerId); press(el); });
+    el.addEventListener('pointermove', e => { const to = down && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]'); if (to && to !== down && to.parentNode === el.parentNode && to.dataset.key !== 'KeyB') press(to); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => press(null));
   }
+  let quickly = false; $('run').onclick = () => { quickly = !quickly; $('run').setAttribute('aria-pressed', quickly); };      // a thumb cannot hold Run and Go together
   const call = (o, k) => sound?.play(k, o.x, o.y, k === 'goose' ? .5 : .35, 12, .92 + Math.random() * .16), on = (...k) => +k.some(c => held.has(c));
 
   const eye = new THREE.Vector3(), look = new THREE.Vector3(); let last = performance.now(), tick = 0;
@@ -608,16 +612,16 @@ async function main() {
     const onRoad = !!road && road.d < road.line[4] / 2 + .3, smooth = !!foot || onRoad || b.level > 0 || paved(b.x, b.y), brake = leaving ? 1 : on('KeyS', 'ArrowDown'), skid = !foot && !leaving && !!on('Space');
     const throttle = foot || leaving ? 0 : on('KeyW', 'ArrowUp'); let hit = 0;
     if (foot) {
-      const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') || (touch ? touch.up : 0), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') || (touch ? touch.steer : 0), l = Math.max(1, Math.hypot(ahead, right)), s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), was = Math.floor(foot.cycle * 2);
-      if (foot.boat) sail(dt, ahead, right, touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight')); else walker.step(foot, [(s * ahead + c * right) / l, (c * ahead - s * right) / l], touch ? !!touch.far : !!on('ShiftLeft', 'ShiftRight'), b, dt); foot.cycle += foot.speed * dt / (1.069 + (STRIDE - 1.069) * runs(foot.speed)); if (Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
+      const ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), l = Math.max(1, Math.hypot(ahead, right)), s = Math.sin(foot.yaw), c = Math.cos(foot.yaw), was = Math.floor(foot.cycle * 2);
+      if (foot.boat) sail(dt, ahead, right, quickly || !!on('ShiftLeft', 'ShiftRight')); else walker.step(foot, [(s * ahead + c * right) / l, (c * ahead - s * right) / l], quickly || !!on('ShiftLeft', 'ShiftRight'), b, dt); foot.cycle += foot.speed * dt / (1.069 + (STRIDE - 1.069) * runs(foot.speed)); if (Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
       if ((looked -= dt) < 0 && !aim && !(foot.sit && foot.level)) foot.yaw += Math.sin(foot.heading - foot.yaw) * Math.min(1, dt * (foot.sit ? 2 : foot.speed * .9));      // the view comes round behind, except when walking towards it
     } else {
-      const was = [b.x, b.y, b.heading], input = { throttle, back: brake > 0 && !leaving, skid, brake: brake * (night.weather === 2 ? .7 : 1), steer: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') || (touch ? Math.sign(touch.steer) * Math.abs(touch.steer) ** 1.4 : 0), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };      // a thumb steers finely near the middle
+      const was = [b.x, b.y, b.heading], input = { throttle, back: brake > 0 && !leaving, skid, brake: brake * (night.weather === 2 ? .7 : 1), steer: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };
       if ((looked -= dt) < 0 && !aim && Math.abs(b.speed) > 1) peek *= Math.exp(-dt * 3);      // the view swings back behind by itself once you move on
       hit = b.car ? drive(b, input, walls, smooth, dt) : step(b, input, (b.level ?? 0) > 1.9 ? upper.walls : walls, smooth, dt);
       if (b.car && ENDS.some(o => upper.height(b.x + Math.sin(b.heading) * o * 1.7, b.y + Math.cos(b.heading) * o * 1.7, 0) > .02)) { hit = Math.max(hit, Math.abs(b.speed)); [b.x, b.y, b.heading] = was; b.speed = 0; }      // the ramps to the upper walk are too narrow for a car
       b.level = b.car ? 0 : upper.height(b.x, b.y, b.level ?? 0); { const x = Math.sin(b.heading) * .6, y = Math.cos(b.heading) * .6, rise = b.level && upper.height(b.x + x, b.y + y, b.level) - upper.height(b.x - x, b.y - y, b.level); b.slope = Math.abs(rise) < .4 ? rise : 0; }
-      if (leaving && Math.abs(b.speed) < .4 && !b.fall && !b.height) { leaving = false; Object.assign(b, { speed: 0, steer: .25, hand: 0, slide: 0, lean: -.15, pitch: 0, heave: 0, skidding: false }); foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); touch = null; swap = true; }      // on its side stand
+      if (leaving && Math.abs(b.speed) < .4 && !b.fall && !b.height) { leaving = false; Object.assign(b, { speed: 0, steer: .25, hand: 0, slide: 0, lean: -.15, pitch: 0, heave: 0, skidding: false }); foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); swap = true; }      // on its side stand
     }
     if (!foot?.boat) { if (!boat.moored) boat.moor(); boat.step({ throttle: 0, steer: 0 }, dt); }
     brim = hold(foot ?? b, dt) ? 1.5 : Math.max(0, brim - dt);
