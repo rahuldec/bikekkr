@@ -1,6 +1,6 @@
 import { worn, litter } from './wear.js';
 import * as THREE from 'three';
-import { Lines, newBike, step, crash, FALL } from './bike.js';
+import { Lines, newBike, step, crash, FALL, GEARS } from './bike.js';
 import { shine, shineOn, evening } from './night.js';
 import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
@@ -328,7 +328,7 @@ function makeRider(folk) {
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
   const stop = new THREE.Mesh(box(.11, .05, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .738, .972); body.add(stop);
-  let gone = 0, was = null, count = 0;
+  let gone = 0, was = null, count = 0, rested = 0;
   return { root, rider, shade, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
     const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y) + (b.level ?? 0); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
     hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
@@ -347,7 +347,9 @@ function makeRider(folk) {
       m.hand.position.copy(hand); m.hand.rotation.set(0, m.s * -.5 - b.steer, 0); const wrist = P(0, .036, .1).applyEuler(m.hand.rotation).add(hand); wrists.push(wrist); const elbow = bend(sh, wrist, .3, .3, -1);
       stretch(m.top, sh, elbow); stretch(m.low, elbow, wrist); if (m === arms[0]) watch.quaternion.copy(m.hand.quaternion).invert().multiply(turned.setFromUnitVectors(AWAY, d.subVectors(elbow, wrist).normalize()));     // the strap goes round the forearm, not the hand
     }
-    if (!inside) { who.pose(P(0, .87, .22), .3, wrists, [-1, 1].map(s => P(s * .17, .355, .09))); helmet.position.copy(who.head).add(P(0, .06, -.02)); }
+    // stopped, the left foot goes down; at speed the rider crouches, and in a bend moves over to the inside
+    rested += ((Math.abs(b.speed) < .7 && !b.fall ? 1 : 0) - rested) * .14; const crouch = Math.min(1, Math.max(0, b.speed - 9) / 16), over = b.fall > 0 ? 0 : Math.max(-.09, Math.min(.09, b.lean * .17));
+    if (!inside) { who.pose(P(over - rested * .03, .87 - crouch * .015, .22 + crouch * .05), .3 + crouch * .26, wrists, [-1, 1].map(s => s < 0 ? P(-.17 - rested * .2, .355 - rested * .26 + Math.sin(rested * Math.PI) * .05, .09 - rested * .06) : P(.17, .355, .09))); helmet.position.copy(who.head).add(P(0, .06, -.02)); }
   } };
 }
 
@@ -383,9 +385,9 @@ function hear(traffic, b) {
   engine.others.forEach((o, i) => { const n = near[i], loud = muted || !n || n.d > 60 ? 0 : (n.v.kind === 'rick' ? .05 : n.v.kind === 'bus' || n.v.kind === 'tractor' ? .32 : .15) / (1 + n.d * n.d / 60); o.gain.gain.setTargetAtTime(loud, t, .12); if (n) { o.src.playbackRate.setTargetAtTime(PITCH[n.v.kind] * (.55 + n.v.speed / 14) / 14, t, .15); o.side.pan.setTargetAtTime(n.pan, t, .1); } });
   if (!muted && audio.state === 'running') for (const v of traffic.honks) { const { d, pan } = place(v); if (d < 120) for (const f of HORN[v.kind]) if (f) for (const at of Math.random() < .5 ? [0] : [0, .24]) tone('square', f, f * .99, .07 / (1 + d / 12), .2, at, pan); }
 }
-function rev(speed, throttle, on) {
+function rev(b, throttle, on) {
   if (!engine) return;
-  const gears = [0, 5, 10, 15.5, 40], g = gears.findIndex((v, i) => speed < gears[i + 1]), hz = Math.max(12 + throttle * 5, speed / [5, 10, 15.5, 28][g] * 46), t = audio.currentTime;
+  if (b.shift > 0) throttle *= .2; const hz = Math.max(12 + throttle * 5, Math.max(0, b.speed) / GEARS[b.gear] * 46), t = audio.currentTime;
   engine.src.playbackRate.setTargetAtTime(hz / 14, t, .09); engine.low.frequency.setTargetAtTime(700 + throttle * 1500, t, .1); engine.gain.gain.setTargetAtTime(muted || !on ? 0 : .16 + throttle * .16, t, .08);
 }
 function ground(b, dusty, onRoad) {                          // tyres, wind and loose earth
@@ -553,7 +555,7 @@ async function main() {
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: 2, W: .8, solid: true }] : [];
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked]);
     crowd.update(dt, me); geese.update(dt, me, call); { const now = flight === 1 && task.update(dt, me); if (now === 'got') { sound?.play('ram1', me.x, me.y, .7); chime(1, me.x, me.y); } }
-    const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : [traffic.bump(me), crowd.bump(me)])); hop = false; rev(Math.max(0, b.speed), b.fall > 0 ? 0 : throttle, !foot); hear(traffic, me);
+    const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : [traffic.bump(me), crowd.bump(me)])); hop = false; rev(b, b.fall > 0 ? 0 : throttle, !foot); hear(traffic, me);
     const dusty = !smooth; if (!foot && crash(b, knock)) { leaving = false; smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 && !foot ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     if (engine) { sound ??= ambience(audio); const w = walker.wade(me.x, me.y, 40); sound.update(dt, { x: me.x, y: me.y, face: foot?.yaw ?? b.heading }, { aarti: AARTI, temple: [36, 199], stalls: life.stalls }, { muted, dark: night.on, shore: w ? w.d : 99, folk: folkNear }, crowd.cries); } else crowd.cries.length = 0;
@@ -561,14 +563,14 @@ async function main() {
     const face = foot?.yaw ?? b.heading, s = Math.sin(face), c = Math.cos(face), roof = me.level, up = foot ? foot.h : b.height + deck(b.x, b.y) + roof;
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * 7), late = b.speed / (7 + Math.abs(b.speed) * .15); if (snap) tick = 0; snap = false;
     trail += (late - trail) * (moved ? 1 : 1 - Math.exp(-dt * 3)); const turn = Math.atan2(Math.sin(b.heading - chase), Math.cos(b.heading - chase)); chase += turn * (moved ? 1 : 1 - Math.exp(-dt * 4.5));      // the camera hangs off the bike and only swings late, so the bike never jitters on screen
-    const cs = Math.sin(chase), cc = Math.cos(chase), back = 4.4 + trail, ahead = 5 - trail; let wantEye, wantLook;
+    const cs = Math.sin(chase), cc = Math.cos(chase), back = 4.4 + trail, ahead = 5 - trail, bend = b.fall ? 0 : b.lean * 1.5; let wantEye, wantLook;
     if (foot) {
       const low = Math.cos(foot.tilt), high = Math.sin(foot.tilt), D = !roof && inside(me.x, me.y) ? 2.3 : 3.3, tall = foot.sit ? (foot.sit.clip === 'pray' ? 1.6 : .75) : 1.6;
       wantEye = behind ? V(me.x - s * low * D, Math.max(up + 1.45 + high * D, roof + .35 + (roof ? 0 : deck(me.x - s * low * D, me.y - c * low * D))), me.y - c * low * D) : V(me.x + s * .14, up + tall, me.y + c * .14);
       wantLook = behind ? V(me.x + s * .8, up + (foot.sit ? 1 : 1.4), me.y + c * .8) : V(me.x + s * (.14 + low * 5), up + tall - high * 5 + .5, me.y + c * (.14 + low * 5));
     } else {
       wantEye = behind ? V(b.x - cs * back, (!roof && inside(b.x, b.y) ? 1.85 : 2.1) + roof + Math.max((up - roof) * .6, deck(b.x - cs * back, b.y - cc * back)), b.y - cc * back) : V(b.x - s * .4 + c * Math.sin(b.lean) * 1.5, 1.52 + up + b.heave, b.y - c * .4 - s * Math.sin(b.lean) * 1.5);
-      wantLook = behind ? V(b.x + (s + cs) / 2 * ahead, 1.5 + roof + (up - roof) * .6, b.y + (c + cc) / 2 * ahead) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
+      wantLook = behind ? V(b.x + (s + cs) / 2 * ahead + c * bend, 1.5 + roof + (up - roof) * .6, b.y + (c + cc) / 2 * ahead - s * bend) : V(b.x + s * 10, .02 + up + b.pitch * 9, b.y + c * 10);
     }
     if (swap) { swap = false; slide.subVectors(camera.position, wantEye); slideTo.subVectors(look, wantLook); if (slide.length() > 12) { slide.setScalar(0); slideTo.setScalar(0); } } else { const f = Math.exp(-dt * 6); slide.multiplyScalar(f); slideTo.multiplyScalar(f); }      // getting on and off glides from one view to the other
     const ey = eye.y + (wantEye.y - eye.y) * k, ly = look.y + (wantLook.y - look.y) * k; eye.copy(wantEye).add(slide).setY(ey); look.copy(wantLook).add(slideTo).setY(ly);
@@ -589,7 +591,7 @@ async function main() {
     }
     camera.lookAt(look);
     if (!calm) {                                              // speed widens the view and rattles it a little; people who asked for less motion get none of this
-      camera.rotateZ(-(b.fall > 0 || foot ? 0 : b.lean) * (third ? .15 : .5));
+      camera.rotateZ(-(b.fall > 0 || foot ? 0 : b.lean) * (third ? .24 : .5));
       const t = now / 1000, j = shake * .09 + (smooth ? .00025 : .0016) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
       const wide = 62 + Math.min(16, Math.max(0, me.speed - 5) * .7); if (shown === 1 && Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     }
@@ -606,7 +608,7 @@ async function main() {
       const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !task.on && !task.note; label('missionkey', task.on ? 'End mission' : 'Mission');
       if (!$('task').hidden) { label('goal', task.say(me, foot, !lite)); label('left', [task.stage > 0 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, 0)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
     }
-    if (tick % 5 === 0) $('kmh').textContent = Math.round(Math.abs(b.speed) * 3.6);
+    if (tick % 5 === 0) { $('kmh').textContent = Math.round(Math.abs(b.speed) * 3.6); label('gear', b.speed < 0 ? 'R' : b.speed < .3 ? 'N' : String(b.gear + 1)); }
     if (tick++ % 15 === 0) {
       const kept = []; for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); const { tall, wide } = m.userData; m.userData.seems = tall ? tall / Math.max(1, d - wide) : 9; m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)) && (m.userData.seems > .0035 || from); if ((m.visible || m.userData.inReach && from > 0) && away.has(m)) kept.push(m); }
       inRange.children = kept;

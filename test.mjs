@@ -142,6 +142,11 @@ console.log('upper walk and people file ok');
   const rail = new Lines(20); rail.add(2, -50, 2, 500); const r = newBike(0, 0, .2); r.speed = 8; for (let i = 0; i < 180; i++) step(r, { throttle: .5, brake: 0, steer: 0 }, rail, true, 1 / 60); assert(r.speed > 6 && Math.abs(r.heading) < .06, 'a rail is followed, not ground against');
   const h = newBike(0, 0, 0); let top = 0; for (let i = 0; i < 90; i++) { step(h, { throttle: 0, brake: 0, steer: 0, hop: i === 0 }, open, true, 1 / 60); top = Math.max(top, h.height); } assert(top > .4 && h.height === 0, 'a hop leaves the ground and lands');
 }
+{                                                             // four gears: each change up lets the power go for a moment, and a closed throttle slows the bike
+  const b = newBike(0, 0, 0), open = new Lines(20); let ups = 0, was = 0, cut = 0; for (let i = 0; i < 1500; i++) { const v = b.speed; step(b, { throttle: 1, brake: 0, steer: 0, sprint: true }, open, true, 1 / 60); if (b.gear > was) { ups++; was = b.gear; } if (b.shift > .02 && b.shift < .18 && b.speed - v < .02) cut++; } assert(ups === 3 && b.gear === 3 && cut > 15);
+  const v = b.speed; for (let i = 0; i < 60; i++) step(b, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert(v - b.speed > 1.2 && v - b.speed < 2.4, 'engine braking'); for (let i = 0; i < 400; i++) step(b, { throttle: 0, brake: 1, steer: 0 }, open, true, 1 / 60); assert(b.gear === 0 && b.speed === 0);
+  const lean = brake => { const c = newBike(0, 0, 0); c.speed = 15; for (let i = 0; i < 40; i++) step(c, { throttle: 0, brake, steer: 1 }, open, true, 1 / 60); return c.lean; }; assert(lean(0) > .4 && lean(0) < .7 && lean(1) < lean(0), 'leans into a bend');
+}
 console.log('ride ok');
 
 // ---------- off the bike ----------

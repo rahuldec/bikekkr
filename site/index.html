@@ -13,6 +13,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8c3b22;color:#fff;fon
 .hud{position:fixed;z-index:1;pointer-events:none;text-shadow:0 1px 3px #0009}
 #sign{left:16px;top:16px;background:#0b6b3a;border:2px solid #fff;border-radius:6px;padding:6px 14px;font-weight:700;font-size:18px;text-shadow:none;max-width:calc(100vw - 32px)}
 #speed{left:20px;bottom:44px;font-size:56px;font-weight:700;line-height:1}
+#gear{font-size:20px;background:#0008;border-radius:5px;padding:3px 10px;vertical-align:12px;color:#ffc93c}
 #speed small{font-size:16px;font-weight:500}
 #minimap{left:16px;bottom:114px;width:164px;height:164px;padding:0;border:3px solid #fff;border-radius:50%;overflow:hidden;pointer-events:auto;background:#efe6d2;box-shadow:0 2px 10px #0007}#mini{display:block;width:100%;height:100%}
 @media (max-width:600px),(max-height:520px){#minimap{width:104px;height:104px}}
@@ -47,7 +48,7 @@ h1{margin:0;font-size:clamp(34px,8vw,52px);line-height:1.05}
 <nav id="go" class="hud" aria-label="Jump to a place"><button id="mapkey" style="background:#f07818;color:#2b1a14;font-weight:700">City map</button><button id="missionkey" type="button" title="Deep Daan: float five diyas before the aarti ends">Mission</button><button id="viewkey" type="button" aria-pressed="false">Rider's view</button><button id="nightkey" type="button" title="Change the time of day">Night</button></nav>
 <div id="task" class="hud" hidden><b>Deep Daan</b> <span id="left"></span><p id="goal" role="status"></p></div>
 <button id="minimap" class="hud" aria-label="Open the city map"><canvas id="mini"></canvas></button>
-<div id="speed" class="hud"><span id="kmh">0</span> <small>km/h</small></div>
+<div id="speed" class="hud"><span id="kmh">0</span> <small>km/h</small> <b id="gear" aria-label="Gear">N</b></div>
 <div id="keys" class="hud"><div id="acts"><button id="rest" type="button">Sit</button><button id="board" type="button" style="background:#f07818;color:#2b1a14;font-weight:700">Get off</button></div><div class="k w"><b>W</b> <b style="margin:0">A</b> <b style="margin:0">S</b> <b style="margin:0">D</b> walk<b>Shift</b> run<b>Drag</b> look around<br><b>E</b> sit, stand up<b>F</b> bike<b>V</b> view<b>M</b> map<b>N</b> sound<b>L</b> time of day<b>G</b> mission<b>H</b> hide</div><div class="k r"><b>W</b> ride<b>A</b> <b style="margin:0">D</b> steer<b>S</b> brake, reverse<br><b>Shift</b> faster<b>Space</b> skid<b>V</b> view<b>M</b> map<br><b>F</b> get off<b>B</b> horn<b>N</b> sound<b>L</b> evening, night, day<b>R</b> back to street<b>J</b> hop<b>G</b> mission<b>H</b> hide</div><div class="t r">Hold to ride, drag to steer<br>Hold near the bottom to brake or reverse</div><div class="t w">Left thumb: walk, push further to run<br>Right thumb: look around</div></div>
 <dialog id="map" aria-label="City map"><p>Click anywhere to land on the nearest street <button id="shut">Close</button></p><canvas id="chart"></canvas></dialog>
 <div id="ready" class="hud">Hero Splendor. Press any key or tap to ride</div>
