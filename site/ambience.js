@@ -1,6 +1,6 @@
 // The sounds of Brahma Sarovar: loops that swell as you come near, and single sounds from where they happen. sounds.py makes the files.
-const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2'];
-const WORDS = { near: { man: ['man1', 'man2', 'man3'], woman: ['woman1', 'woman2'] }, horn: { man: ['horn1'], woman: ['horn2'] }, ram: { man: ['ram1'], woman: ['ram2'] } }, any = l => l[Math.floor(Math.random() * l.length)];
+const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2'];
+const WORDS = { near: { man: ['man1', 'man2', 'man3'], woman: ['woman1', 'woman2'] }, horn: { man: ['horn1'], woman: ['horn2'] }, ram: { man: ['ram1'], woman: ['ram2'] }, bark: { dog: ['bark1', 'bark2'] } }, any = l => l[Math.floor(Math.random() * l.length)];
 
 export function ambience(ctx) {
   const all = ctx.createGain(), tins = {}, beds = {}; all.connect(ctx.destination); let me = { x: 0, y: 0, face: 0 }, ring = 2, sell = 4, hush = 0;
@@ -18,6 +18,6 @@ export function ambience(ctx) {
       set('water', .5 / (1 + (around.shore / 7) ** 2)); set('murmur', Math.min(.3, around.folk * .013)); set('birds', around.dark ? 0 : .16); set('crickets', around.dark ? .09 : 0);
       if ((ring -= dt) < 0) { ring = 3 + Math.random() * 6; play('bell', ...spots.temple, .8, 26, any([1, 1, 1.12, .89])); if (Math.random() < .4) ring = .7; }      // pilgrims ring it on the way in, sometimes twice
       if ((sell -= dt) < 0) { sell = 7 + Math.random() * 7; const s = spots.stalls.map(p => [Math.hypot(p[0] - me.x, p[1] - me.y), p]).filter(p => p[0] < 45).sort((p, q) => p[0] - q[0])[0]; if (s) play(any(['sell1', 'sell2']), s[1][0], s[1][1], .6, 8); }
-      hush -= dt; for (const { a, why } of cries.splice(0)) if (hush < 0 || why === 'near' && hush < 1) { hush = 1.5; play(any(WORDS[why][a.kind]), a.x, a.y, why === 'ram' ? .5 : .75, 9, .95 + a.look * .1); }      // one voice at a time
+      hush -= dt; for (const { a, why } of cries.splice(0)) if (why === 'bark') play(any(WORDS.bark.dog), a.x, a.y, .6, 9, 1.15 - a.look * .3); else if (hush < 0 || why === 'near' && hush < 1) { hush = 1.5; play(any(WORDS[why][a.kind]), a.x, a.y, why === 'ram' ? .5 : .75, 9, .95 + a.look * .1); }      // one voice at a time
     } };
 }

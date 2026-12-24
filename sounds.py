@@ -90,6 +90,10 @@ def goose():
         s = np.arange(int(d * R)) / R; ph = np.cumsum(f * (1 + .35 * np.sin(np.pi * s / d))) / R; x = 2 * (ph % 1) - 1 + rng.normal(0, .25, len(s)); put(out, (band(x, 700, 1500) + .7 * band(x, 2000, 3200)) * np.sin(np.pi * s / d) ** .6, at)
     return out
 
+def bark(hz):                                                # a short throaty burst: the pitch jumps up and falls, over a rasp
+    d = .2; s = np.arange(int(d * R)) / R; ph = np.cumsum(hz * (1 + .55 * np.exp(-((s - .045) / .035) ** 2) - .8 * s)) / R; x = 2 * (ph % 1) - 1 + rng.normal(0, .5, len(s)); x = band(x, 450, 1100) + .8 * band(x, 1300, 2400) + .25 * band(x, 200, 500)
+    return np.tanh(x * 2.2) * np.minimum(1, s * 140) * np.exp(-(s / .115) ** 3)
+
 def wings():
     t = np.arange(int(2.2 * R)) / R; return band(rng.normal(size=len(t)), 200, 1500) * np.maximum(0, np.sin(2 * np.pi * 5.2 * t)) ** 3 * np.exp(-t * 1.3)
 
@@ -105,4 +109,4 @@ def save(name, x, loop=False, peak=.8, rate='48k'):
 os.makedirs(OUT, exist_ok=True); lines, raw = voices()
 for k, x in lines.items(): save(k, shout(x))
 save('chant', chant(raw), True); save('murmur', murmur(list(lines.values())), True); save('water', water(), True); save('birds', birds(), True); save('crickets', crickets(), True)
-save('bell', bell(196, 5)); save('goose', goose()); save('wings', wings()); save('step', foot(False)); save('splash', foot(True))
+save('bell', bell(196, 5)); save('goose', goose()); save('wings', wings()); save('bark1', bark(330)); save('bark2', np.concatenate([bark(300), np.zeros(int(.09 * R)), bark(345)])); save('step', foot(False)); save('splash', foot(True))

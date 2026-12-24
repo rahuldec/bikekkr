@@ -24,7 +24,7 @@ function curvy(geo, warp, most = .17) {
 
 export function fleet(kit, scene, traffic, badge) {
   const { join, box, rod, ball, tube } = kit, P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2];
-  const { scooter, rick } = rides(kit, false), gloss = mirrored(tinted(.3, .15), 'mix(.05, .42, 1. - step(.004, distance(vColor.rgb, vec3(' + new THREE.Color(GLASS).toArray().map(v => v.toFixed(5)) + '))))'), cloth = tinted(.85, 0);
+  const { scooter, rick, pane } = rides(kit, false), clear = Object.assign(tinted(.06, 0), { transparent: true, opacity: .26, depthWrite: false }), gloss = mirrored(tinted(.3, .15), 'mix(.05, .42, 1. - step(.004, distance(vColor.rgb, vec3(' + new THREE.Color(GLASS).toArray().map(v => v.toFixed(5)) + '))))'), cloth = tinted(.85, 0);
   const wire = join([[new THREE.TorusGeometry(.87, .13, 6, 20), '#17171a', 0, 0, 0, one, [0, Math.PI / 2, 0]], [new THREE.TorusGeometry(.74, .04, 5, 20), CHROME, 0, 0, 0, one, [0, Math.PI / 2, 0]], [rod(.17, .4, 10), '#a3a7a9', 0, 0, 0, one, AX], ...[...Array(8).keys()].map(i => [rod(.012, 1.5, 3), CHROME, 0, 0, 0, one, [i * Math.PI / 8, 0, 0]])]);
   const disc = join([[rod(1, 1, 20), '#19191b', 0, 0, 0, one, AX], [rod(.62, 1.04, 14), '#a9adb0', 0, 0, 0, one, AX], ...[...Array(5).keys()].map(i => [box(1.08, .16, .2), '#3a3c3f', 0, Math.cos(i * 1.2566) * .42, Math.sin(i * 1.2566) * .42, one, [i * 1.2566, 0, 0]]), [rod(.17, 1.12, 8), '#5b5e61', 0, 0, 0, one, AX]]);
   const skin = (secs, o) => loft(secs, { round: 3, around: 14, steps: 2, ...o });
@@ -50,15 +50,15 @@ export function fleet(kit, scene, traffic, badge) {
   const cane = []; let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) cane.push([rod(.03, 3.3 + rnd() * .5, 4), ['#8f9a45', '#7c8a3c', '#a69a52', '#6f7d38'][i % 4], (rnd() - .5) * 1.5, 1.35 + rnd() * .85, (rnd() - .5) * .3, one, [Math.PI / 2 + (rnd() - .5) * .06, 0, (rnd() - .5) * .06]]);
   const trolley = join([[box(1.75, .08, 3.3), '#4a3a2c', 0, .92, 0], ...both(s => [[box(.05, .55, 3.3), '#2f6f8f', s * .87, 1.2, 0], [box(1.75, .55, .05), '#2f6f8f', 0, 1.2, s * 1.64], ...[-1.1, 0, 1.1].map(z => [box(.06, .6, .07), '#d9a51e', s * .9, 1.2, z])]), [box(.12, .12, 3.4), '#33363a', 0, .8, -.2], ...cane]);
 
-  const PAINTS = { car: ['#f1f1ee', '#c9ccce', '#7d8388', '#a31f24', '#274b7a', '#e9e6df', '#2a2c2f'], jeep: ['#f1f1ee', '#e9e6df', '#2a2c2f', '#7d8388'], bus: ['#f0ede4'], tractor: ['#c1272d', '#1f5fae', '#c1272d'], bike: ['#16171a', '#16171a', '#7a1a20', '#1c2f55'], scooter: ['#d9d9d6', '#b3202a', '#23344f', '#8a8f94', '#1f6f7a'], rick: ['#c4262c', '#1f7a4a', '#1f5fae', '#d9a51e'] };
+  const PAINTS = { car: ['#f1f1ee', '#c9ccce', '#7d8388', '#a31f24', '#274b7a', '#e9e6df', '#2a2c2f'], jeep: ['#f1f1ee', '#e9e6df', '#2a2c2f', '#7d8388'], bus: ['#f0ede4'], tractor: ['#c1272d', '#1f5fae', '#c1272d'], bike: ['#16171a', '#16171a', '#7a1a20', '#1c2f55'], scooter: ['#d9d9d6', '#b3202a', '#23344f', '#8a8f94', '#1f6f7a'], rick: ['#b5121b', '#b5121b', '#b5121b', '#1f7a4a', '#1f5fae'] };
   // each piece: model, material, how far ahead of the vehicle's middle, wheelbase, colour list, wheels [disc?, x, z, radius, width]
   const four = (x, a, b, r, w) => both(s => [[1, s * x, a, r, w], [1, s * x, b, r, w]]);
   // who sits where: pose, height of the seat, how far behind the middle
-  const SEATS = { bike: [['ride', .8, .24]], scooter: [['drive', .78, .3]], rick: [['drive', .8, -.36], ['bench', .8, .9]], tractor: [['drive', 1.16, .66, 2.1, 1.8]] }, riders = [];
+  const SEATS = { bike: [['ride', .8, .24]], scooter: [['drive', .78, .3]], rick: [['drive', .83, -.38], ['bench', .855, .92]], tractor: [['drive', 1.16, .66, 2.1, 1.8]] }, riders = [];
   const LOOK = {
     bike: [{ g: bike, m: gloss, off: 0, base: 1.25, hues: PAINTS.bike, wheels: [[0, 0, -.66, .3, .3], [0, 0, .6, .3, .3]] }],
     scooter: [{ g: scooter, m: gloss, off: 0, base: 1.15, hues: PAINTS.scooter, wheels: [[1, 0, -.62, .24, .1], [1, 0, .52, .24, .1]] }],
-    rick: [{ g: rick, m: gloss, off: 0, base: 1.9, hues: PAINTS.rick, wheels: [[1, 0, -1.08, .25, .1], [1, -.44, .86, .25, .1], [1, .44, .86, .25, .1]] }],
+    rick: [{ g: rick, m: gloss, off: 0, base: 1.9, hues: PAINTS.rick, wheels: [[1, 0, -1.08, .25, .1], [1, -.44, .86, .25, .1], [1, .44, .86, .25, .1]] }, { g: pane, m: clear, off: 0, base: 1.9, hues: [T] }],
     car: [{ g: hatch, m: gloss, off: 0, base: 2.3, hues: PAINTS.car, wheels: four(.68, -1.15, 1.15, .28, .18) }], jeep: [{ g: jeep, m: gloss, off: 0, base: 2.6, hues: PAINTS.jeep, wheels: four(.74, -1.3, 1.3, .36, .22) }], bus: [{ g: bus, m: gloss, off: 0, base: 5.2, hues: PAINTS.bus, wheels: four(1.02, -2.7, 2.5, .48, .28) }],
     tractor: [{ g: tractor, m: gloss, off: 2.1, base: 1.8, hues: PAINTS.tractor, wheels: [...both(s => [[1, s * .68, .62, .68, .34], [1, s * .6, -1.1, .36, .18]])] }, { g: trolley, m: cloth, off: -1.9, base: 1.2, hues: [T], wheels: [[1, -.72, .1, .42, .2], [1, .72, .1, .42, .2]] }],
   };

@@ -163,6 +163,11 @@ import { Foot, WALK, RUN } from './site/foot.js';
   c = one(0, 9); const run = { ...me, speed: 12 }; for (let i = 0; i < 150; i++) { run.y += .2; c.update(1 / 60, run); } assert(c.cries.some(x => x.why === 'near'), 'shouts after jumping aside');
   let met = 0; for (let k = 0; k < 40; k++) { c = one(1, 2); for (let i = 0; i < 400; i++) c.update(1 / 60, { ...me, foot: true }); met += c.cries.filter(x => x.why === 'ram').length; } assert(met > 8 && met < 36, 'some say Ram Ram');
 }
+{                                                             // dogs: some run barking beside a passing bike, never under it, and end up at home again
+  const none = new Traffic(city.roads, 0, rnd); let chases = 0, barks = 0, near = 9;
+  for (let k = 0; k < 40; k++) { const c = new Crowd({ man: [], woman: [], cow: [], dog: [[13520 + 45, -1600, k * 20]] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -185, heading: 0, speed: 8 }; let ran = false; for (let i = 0; i < 1500; i++) { c.update(1 / 60, me); if (i < 420) me.y += me.speed / 60; else me.speed = 0; const a = c.list[0]; if (!a) break; a.rest = Math.min(a.rest, ran ? 99 : 0); if (a.chase > 0) { ran = true; near = Math.min(near, Math.hypot(a.x - me.x, a.y - me.y)); } } if (ran) { chases++; const [a] = [...c.cells.values()].flat(); assert(Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 12, 'goes home'); } barks += c.cries.filter(x => x.why === 'bark').length; }
+  console.log('dogs:', { chases, barks, near: +near.toFixed(2) }); assert(chases > 5 && barks > chases && near > .9);
+}
 console.log('on foot ok');
 
 import { Mission, TIME, LAMPS } from './site/mission.js';

@@ -1,10 +1,10 @@
-// People and cows: no graphics here, so test.mjs can run it in Node. They keep off walls, look before crossing and get out of the way.
+// People, cows and dogs: no graphics here, so test.mjs can run it in Node. They keep off walls, look before crossing and get out of the way.
 const PEOPLE = 150, COWS = 200;
 
 export class Crowd {
   constructor(life, walls, traffic, count, reach = 1, rnd = Math.random) {
     Object.assign(this, { walls, traffic, count, reach, rnd, list: [], walkers: [], onRoad: [], cries: [], cells: new Map(), clock: 0, scan: 0 });      // cries: who called out and why; the sound takes them away
-    for (const kind of ['man', 'woman', 'cow']) for (const [x, y, a] of life[kind]) {
+    for (const kind of ['man', 'woman', 'cow', 'dog']) for (const [x, y, a] of life[kind] ?? []) {
       const t = a * Math.PI / 180, o = this.make(kind, x / 10, y / 10, -Math.sin(t), Math.cos(t)); o.home = [o.x, o.y, o.hx, o.hy]; o.timer = rnd() * 12;
       this.keep(o);
     }
@@ -12,8 +12,8 @@ export class Crowd {
   keep(o) { const k = Math.floor(o.x / 100) + ',' + Math.floor(o.y / 100); (this.cells.get(k) ?? this.cells.set(k, []).get(k)).push(o); }
   settle({ kind, x, y, heading, size, dye }) { const o = this.make(kind, x, y, Math.sin(heading), Math.cos(heading)); Object.assign(o, { size, dye, home: [x, y, o.hx, o.hy] }); this.keep(o); }
   make(kind, x, y, hx, hy) {
-    const cow = kind === 'cow', r = this.rnd;
-    return { kind, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : .5, W: cow ? .7 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0, stare: 0, met: r() * 6, scare: false };
+    const cow = kind === 'cow', dog = kind === 'dog', r = this.rnd;
+    return { kind, chase: 0, rest: r() * 12, yap: 0, down: 0, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : dog ? .9 : .5, W: cow ? .7 : dog ? .3 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow || dog ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0, stare: 0, met: r() * 6, scare: false };
   }
   lane(x, y) { const n = this.traffic.lines.nearest(x, y, 7); return !!n && n.d < n.line[4].w / 2 - .1; }      // on the carriageway?
   spot(a) { const t = this.traffic, [dx, dy] = t.dir(a.from, a.to), o = a.side * (a.w / 2 + 1); return [t.X[a.to] - dy * o, t.Y[a.to] + dx * o]; }
@@ -40,7 +40,7 @@ export class Crowd {
   flee(a, hx, hy, x, y, time = .9) { if (a.run <= 0) a.leap = .36; const s = Math.sign((a.x - x) * hy - (a.y - y) * hx) || 1; a.run = time; a.rx = hy * s + hx * .25; a.ry = -hx * s + hy * .25; }
   honked(b) {                                                 // the horn clears people ahead; cows think about it first
     const hx = Math.sin(b.heading), hy = Math.cos(b.heading);
-    for (const a of this.list) { const rx = a.x - b.x, ry = a.y - b.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx); if (f < 0 || f > 16 || s > 2.2) { if (a.kind !== 'cow' && Math.hypot(rx, ry) < 18) { a.stare = 1.6 + this.rnd() * 1.6; if (this.rnd() < .12) this.cries.push({ a, why: 'horn' }); } continue; } if (a.kind === 'cow') a.nag += 2.6; else this.flee(a, hx, hy, b.x, b.y, .7); }
+    for (const a of this.list) { const rx = a.x - b.x, ry = a.y - b.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx); if (f < 0 || f > 16 || s > 2.2) { if (a.kind !== 'cow' && Math.hypot(rx, ry) < 18) { a.stare = 1.6 + this.rnd() * 1.6; if (this.rnd() < .12) this.cries.push({ a, why: a.kind === 'dog' ? 'bark' : 'horn' }); } continue; } if (a.kind === 'cow') a.nag += 2.6; else this.flee(a, hx, hy, b.x, b.y, .7); }
   }
   update(dt, me) {
     this.clock += dt;
@@ -52,21 +52,25 @@ export class Crowd {
     if (this.walkers.length < this.count) this.spawn(me, 95 * this.reach, 160 * this.reach);
     const mx = Math.sin(me.heading), my = Math.cos(me.heading);
     for (const a of this.list) {
-      const cow = a.kind === 'cow'; a.timer -= dt; a.run -= dt; a.stare -= dt; a.met -= dt; a.leap = Math.max(0, (a.leap ?? 0) - dt); a.nag = Math.max(0, a.nag - dt * .4); if (++a.tick % 8 === 0) a.road = this.lane(a.x, a.y);
+      const cow = a.kind === 'cow', dog = a.kind === 'dog'; a.timer -= dt; a.run -= dt; a.stare -= dt; a.met -= dt; a.leap = Math.max(0, (a.leap ?? 0) - dt); a.nag = Math.max(0, a.nag - dt * .4); if (++a.tick % 8 === 0) a.road = this.lane(a.x, a.y);
       // about to be run into? jump aside
       if (!cow && a.run <= 0) for (const v of [me, ...(a.road ? this.traffic.list : [])]) {
         if (v.speed < 2.2) continue; const hx = v === me ? mx : v.hx, hy = v === me ? my : v.hy, rx = a.x - v.x, ry = a.y - v.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx);
         if (f > -.5 && f < v.speed * (v === me ? 1.3 : .75) + 1.5 && s < (v === me ? 1.15 : 1.3)) { this.flee(a, hx, hy, v.x, v.y); a.scare = v === me; break; }
       }
-      if (!cow && a.scare && a.run <= 0) { a.scare = false; a.stare = 2.2; this.cries.push({ a, why: 'near' }); }      // safe again: a hard look, and a word about it
-      if (!cow && me.foot && a.met < 0 && Math.abs(a.x - me.x) < 3.2 && Math.abs(a.y - me.y) < 3.2) { a.met = 45; a.stare = 2.4; if (this.rnd() < .5) this.cries.push({ a, why: 'ram' }); }
+      if (!cow && a.scare && a.run <= 0) { a.scare = false; a.stare = 2.2; this.cries.push({ a, why: dog ? 'bark' : 'near' }); }      // safe again: a hard look, and a word about it
+      if (!cow && me.foot && a.met < 0 && Math.abs(a.x - me.x) < 3.2 && Math.abs(a.y - me.y) < 3.2) { a.met = 45; a.stare = 2.4; if (!dog && this.rnd() < .5) this.cries.push({ a, why: 'ram' }); }
+      if (dog) this.after(a, me, dt);
       let gx = 0, gy = 0, want = 0;
       if (a.run > 0) { gx = a.rx; gy = a.ry; want = 3.6; }
+      else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; gx = me.x + my * s - a.x; gy = me.y - mx * s - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(7.5, me.speed + d); gx /= d; gy /= d; }      // beside the bike, never under it
       else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
         if (cow) {
           if (a.nag > 5) { a.goal = [a.home[0], a.home[1]]; a.timer = 14; a.nag = 0; a.hurry = 1.7; if (Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 2) a.goal = [a.x + (a.y - me.y) * .6 + a.turn * 3, a.y - (a.x - me.x) * .6]; }
           else if (a.timer < 0) { const go = !a.goal && this.rnd() < .6, t = this.rnd() * 6.283, r = 3 + this.rnd() * 11; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 16 : 6 + this.rnd() * 16; a.hurry = 1; }
+        } else if (dog) {
+          if (a.timer < 0) { const go = !a.goal && this.rnd() < .5, t = this.rnd() * 6.283, r = 2 + this.rnd() * 9; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 14 : 8 + this.rnd() * 20; }
         } else if (a.home) {
           const away = Math.hypot(a.x - a.home[0], a.y - a.home[1]);
           if (!a.goal && away > 3) a.goal = [a.home[0], a.home[1]];
@@ -92,14 +96,22 @@ export class Crowd {
       const cross = a.hx * a.fy - a.hy * a.fx, dot = a.hx * a.fx + a.hy * a.fy, swing = Math.max(-1, Math.min(1, Math.atan2(cross, dot) / Math.max(dt, .001) / (cow ? 1.1 : a.run > 0 ? 14 : 5))) * (cow ? 1.1 : a.run > 0 ? 14 : 5) * dt, c = Math.cos(swing), s = Math.sin(swing);
       if (a.fx || a.fy) [a.hx, a.hy] = [a.hx * c - a.hy * s, a.hx * s + a.hy * c];
       a.speed += (want * Math.max(.15, Math.min(1, dot + .3)) - a.speed) * Math.min(1, dt * (a.run > 0 ? 14 : 5)); if (a.speed < .02) a.speed = 0;
-      a.x += a.hx * a.speed * dt; a.y += a.hy * a.speed * dt; a.phase += a.speed * dt * (cow ? 4.2 : 4.6 / a.size);
-      if (a.speed) this.unstick(a);
+      a.x += a.hx * a.speed * dt; a.y += a.hy * a.speed * dt; a.phase += a.speed * dt * (cow ? 4.2 : dog ? 7.5 / (1 + a.speed * .2) : 4.6 / a.size);
+      if (a.speed) this.unstick(a); if (dog) a.down += ((a.speed || a.goal || a.stare > 0 || a.look % .1 > .07 ? 0 : 1) - a.down) * Math.min(1, dt * 3);      // most lie down when there is nothing to do
     }
     for (let i = 0; i < this.list.length; i++) for (let j = i + 1; j < this.list.length; j++) {     // nobody stands inside anybody
       const a = this.list[i], b = this.list[j], x = b.x - a.x, y = b.y - a.y, gap = a.r + b.r; if (Math.abs(x) > gap || Math.abs(y) > gap) continue; const d = Math.hypot(x, y); if (d >= gap || !d) continue;
       const k = (gap - d) / d / 2; if (a.speed) { a.x -= x * k; a.y -= y * k; this.unstick(a); } if (b.speed) { b.x += x * k; b.y += y * k; this.unstick(b); }
     }
     this.onRoad = this.list.filter(a => a.road);
+  }
+  // now and then a dog runs barking beside a passing bike, two at most, and trots home again
+  after(a, me, dt) {
+    a.rest -= dt; const d = Math.hypot(a.x - me.x, a.y - me.y);
+    if (a.chase > 0) {
+      a.chase -= dt; if ((a.yap -= dt) < 0) { a.yap = .45 + this.rnd() * .5; this.cries.push({ a, why: 'bark' }); }
+      if (a.chase <= 0 || me.foot || me.fall > 0 || me.speed < 2 || d > 16 || Math.hypot(a.x - a.home[0], a.y - a.home[1]) > 45) { a.chase = 0; a.rest = 25; a.goal = [a.home[0], a.home[1]]; a.timer = 40; }
+    } else if (a.rest < 0 && !me.foot && !me.level && me.speed > 4 && me.speed < 15 && d < 13 && this.rnd() < dt * .5 && this.list.filter(o => o.chase > 0).length < 2) { a.chase = 4 + this.rnd() * 3; a.yap = 0; }
   }
   unstick(a) { for (let k = 0; k < 2; k++) { const h = this.walls.nearest(a.x, a.y, a.r); if (!h || !h.d) return; a.x = h.x + (a.x - h.x) / h.d * a.r; a.y = h.y + (a.y - h.y) / h.d * a.r; } }
   bump(b) {                                                   // the player is stopped by a cow and slowed by a person, who steps back
