@@ -13,9 +13,10 @@ import { STRIDE, loadFolk, posed, stills } from './folk.js';
 import { Foot } from './foot.js';
 import { ambience } from './ambience.js';
 import { flock } from './flock.js';
-import { Mission, Run, GHAT } from './mission.js';
+import { Mission, Run, GHAT, dare, link } from './mission.js';
+import { t as tr, label as put, speak as translate, inHindi, HI } from './lang.js';
 import { Purse, SHOP, clockText } from './save.js';
-import { LINES, ASK, THANKS, say, nearest } from './talk.js';
+import { LINES, ASK, THANKS, GUIDE, say, nearest } from './talk.js';
 import { fest } from './fest.js';
 import { rain } from './weather.js';
 import { camera as photographer } from './photo.js';
@@ -399,6 +400,9 @@ function smash() { if (!engine || muted || audio.state !== 'running') return; co
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else if (engine) audio.resume(); });
 
 // ---------- run ----------
+const buzz = n => { if (lite && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(n); };
+const LANG = 'bikekkr-lang', setHindi = yes => { translate(yes, document); $('langkey').textContent = yes ? 'English' : 'हिन्दी'; try { localStorage.setItem(LANG, yes ? 'hi' : 'en'); } catch { /* private window: asked again next time */ } };
+{ let saved = null; try { saved = localStorage.getItem(LANG); } catch { /* as above */ } translate((saved ?? navigator.language).startsWith('hi'), document); $('langkey').textContent = inHindi() ? 'English' : 'हिन्दी'; }
 async function main() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -406,14 +410,14 @@ async function main() {
   let sharp = 1, quick = 0, mean = 1 / 60, wait = 120, before = 0;      // image resolution, lowered when the computer cannot keep up
   const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); fx?.size(innerHeight * renderer.getPixelRatio() * .85); };
   let film, fx; addEventListener('resize', fit); fit();
+  const people3d = loadFolk(), plan = fetch('city.json'); people3d.catch(() => {}); plan.catch(() => {});      // all of it comes down together
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = photo('plaster', 1.3, { bump: 1.2 }); progress(.12);
   scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; const hemi = new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45); scene.add(hemi);   // the second colour is sunlight bounced up off the ground
   const sun = new THREE.DirectionalLight('#ffd9a6', 4.6), toSun = light.sun;
   sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
-  const people3d = loadFolk(); people3d.catch(() => {});      // comes down alongside the map
-  const res = await fetch('city.json'); if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
+  const res = await plan; if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
   const city = await res.json(); progress(.2);
   const folk = await people3d; progress(.3);
   const { walls, roads, water, turf, inside, covered, upper, life, bathing, shores, tank } = await build(city), rider = makeRider(folk); scene.add(rider.root);
@@ -441,10 +445,10 @@ async function main() {
   let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0, drone = false, orbit = 0, shots = false, since = 0; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
   // the boat: rides on the eastern tank, steered by the player or by the boatman on his round
   const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
-  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) quit(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; };
+  const embark = tour => { if (foot?.boat && !tour) return; if (task.on) quit(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; narrate(told); };
   const ashore = () => { boat.moor(); shots = false; if (drone) fly(false); const l = PIER.long - 1.6; Object.assign(foot, { boat: false, sit: null, x: PIER.at[0] + PIER.out[0] * l, y: PIER.at[1] + PIER.out[1] * l, h: .13, speed: 0, heading: DOCK.heading + Math.PI / 2, yaw: DOCK.heading + Math.PI / 2 }); snap = true; };
   const sail = (dt, ahead, right, full) => {
-    if (ahead || right) boat.leg = -1; const round = boat.leg >= 0, input = round ? boat.guide() : { throttle: ahead, steer: right, full }; if (round && !input) { boat.moor(); told = 'Back at the jetty. Take the tiller yourself, or step ashore.'; } if (round && TOUR[boat.leg - 1]?.[2]) told = TOUR[boat.leg - 1][2];
+    if (ahead || right) boat.leg = -1; const round = boat.leg >= 0, input = round ? boat.guide() : { throttle: ahead, steer: right, full }; if (round && !input) { boat.moor(); told = 'Back at the jetty. Take the tiller yourself, or step ashore.'; narrate(told); } { const now = round && TOUR[boat.leg - 1]?.[2]; if (now && now !== told) narrate(told = now); }
     if (shots) { if (boat.leg < 0) { shots = false; if (drone) fly(false); } else if (((since += dt) % 40 > 22) !== drone) fly(!drone); }      // the tour cuts to the drone and back by itself, until a view is chosen
     const knock = boat.step(input ?? { throttle: 0, steer: 0 }, dt), [x, y, h] = boat.at(-.45, 0, .425); Object.assign(foot, { x, y, h: WATER + h, heading: boat.heading, speed: boat.speed }); if (knock > .7 && !muted && audio?.state === 'running') tone('triangle', 95, 40, Math.min(.35, knock * .1), .22);
   };
@@ -461,14 +465,22 @@ async function main() {
   const jobs = [daan, new Run('lap', 'Parikrama', 'One full lap round the sarovar by road, against the clock', [gate(-90, 361, 'the Hanuman temple road'), gate(-351, 400, 'the north-west road'), gate(-550, 276, 'the west side'), gate(-600, -165, 'the south-west corner'), gate(-96, -271, 'the south crossing'), gate(300, -336, 'the south road'), gate(605, 9, 'the east side'), gate(586, 214, 'the north-east corner'), gate(170, 284, 'the museum road'), gate(-15, 320, 'the roundabout')], 420, 80),
     new Run('savari', 'Savari', 'Three pilgrims, three temples. Take each one to the right door', [curb(-154, 390, 'the Hanuman temple road', { pick: true }), temple(3, { drop: true }), curb(113, 285, 'the park', { pick: true }), temple(1, { drop: true }), curb(-85, -230, 'the south crossing', { pick: true }), temple(5, { drop: true })], 420, 90),
     new Run('prasad', 'Prasad', 'Collect prasad from five temples and bring it to the Rath', [temple(0), temple(1), temple(2), temple(3), temple(4), curb(...RATH, 'the Rath')], 330, 70)];
-  let task = daan, aboard = null, chat = null, close = null; const purse = new Purse((() => { try { return localStorage; } catch { return null; } })());      // aboard: who is riding with you; close: who could be spoken to
+  const rival = dare(location.search, jobs); let task = daan, aboard = null, chat = null, close = null; const purse = new Purse((() => { try { return localStorage; } catch { return null; } })());      // aboard: who is riding with you; close: who could be spoken to
   const quit = () => { for (const { who } of task.legs ?? []) if (who) { if (task.key === 'lift') who.follow = false; else crowd.leave(who); } for (const l of task.legs ?? []) l.who = null; aboard = null; task.stop(); };
+  // the guide's voice waits until its sound has come down; the card is what there is to decide: a result, or a friend's challenge
+  let spoken = null, hurried = false, asked = []; const tell = k => { if (GUIDE[k]) spoken = k; }, narrate = english => tell(Object.keys(GUIDE).find(k => GUIDE[k][2] === english));
+  const card = (title, text, ...acts) => {
+    asked = [title, text, ...acts];     $('card').hidden = !title; if (!title) return; put($('cardtitle'), title); $('cardtext').textContent = typeof text === 'function' ? text() : text;
+    $('cardacts').replaceChildren(...[...acts, ['Close', () => {}]].map(([name, does], i) => { const web = typeof does === 'string', el = document.createElement(web ? 'a' : 'button'); if (!i) el.className = 'main'; put(el, name); if (web) Object.assign(el, { href: does, target: '_blank', rel: 'noopener' }); else { el.type = 'button'; el.onclick = () => { card(); startEngine(); does(); $('view').focus(); }; } return el; }));
+  };
   const begin = job => {
-    if (task.on) quit(); if (foot?.boat) ashore(); task = job; chat = null; lamps.clear();
+    if (task.on) quit(); if (foot?.boat) ashore(); task = job; chat = null; lamps.clear(); card(); tell('go_' + job.key); hurried = false;
     for (const [i, l] of (job.legs ?? []).entries()) if (l.pick && !l.who) l.who = crowd.settle({ kind: i % 4 ? 'woman' : 'man', x: l.side[0], y: l.side[1], heading: facing(...l.side, ...l.at), hail: true }); job.start();
   };
   const pays = job => Math.round(job.pay * (job.limit ? 1 + job.left / job.limit : 1)), reward = (job, me) => {
-    const coins = purse.earn(pays(job)), best = job.limit && purse.beat(job.key, job.time); job.result = `Done${job.limit ? ` in ${clockText(Math.ceil(job.time))}` : ''}. ${coins} coins.${best ? ' Your best time!' : ''}`; sound?.play('coin', me.x, me.y, .8); mela.fireworks(job.limit ? 6 : 2, me.x, me.y + 75, 60);
+    const coins = purse.earn(pays(job)), best = job.limit && purse.beat(job.key, job.time); const took = Math.max(1, Math.ceil(job.time)), gap = rival?.job === job ? rival.seconds - took : null;
+    job.result = [job.limit ? tr('Done in {0}. {1} coins.', clockText(took), coins) : tr('Done. {0} coins.', coins), best ? tr('Your best time!') : '', gap === null ? '' : gap ? tr(gap > 0 ? 'You beat your friend by {0}!' : 'Your friend is still {0} ahead.', clockText(Math.abs(gap))) : tr('The same time as your friend!')].filter(Boolean).join(' ');
+    if (job.limit) { tell(gap > 0 ? 'ahead' : 'won'); card(job.name, job.result, ['Challenge on WhatsApp', `https://wa.me/?text=${encodeURIComponent(`${tr('I finished {0} at Brahma Sarovar, Kurukshetra in {1}. Can you beat me?', job.name, clockText(took))} ${link(location.origin + location.pathname, job, took)}`)}`], ['Try again', () => begin(job)]); } buzz([60, 60, 60]); sound?.play('coin', me.x, me.y, .8); mela.fireworks(job.limit ? 6 : 2, me.x, me.y + 75, 60);
   };
   const board1 = leg => { aboard = leg.who; aboard.hail = aboard.follow = false; crowd.leave(aboard); };
   const alight = me => {                                       // they get down on the left and say thank you
@@ -477,16 +489,16 @@ async function main() {
   };
   const reach = () => foot ? 2.6 : b.car ? 4.4 : 3.6;
   const speak = () => {
-    if (chat?.ask) { const { a, to } = chat; begin(new Run('lift', 'Lift', '', [{ pick: true, who: a, name: 'your side' }, { ...to, drop: true }], 0, 10 + Math.round(to.far / 20))); chat = { a, hindi: 'चलिए!', english: foot ? 'They will come along. Get on the bike or into the car.' : 'They are getting in.', left: 4 }; return; }
+    if (chat?.ask) { const { a, to } = chat; begin(new Run('lift', 'Lift', '', [{ pick: true, who: a, name: 'your side' }, { ...to, drop: true }], 0, 10 + Math.round(to.far / 20))); chat = { a, hindi: 'चलिए!', extra: foot ? 'बाइक या कार में बैठें।' : '', english: foot ? 'They will come along. Get on the bike or into the car.' : 'They are getting in.', left: 4 }; return; }
     const a = close; if (!a) return; a.said = (a.said ?? 0) + 1; a.stare = 7; a.goal = a.home ? null : a.goal;
     const ask = a.said % 2 === 0 && !task.on, line = say(ask ? ASK : LINES, a.kind); chat = { a, ...line, left: ask ? 12 : 7 }; sound?.play(line.sound, a.x, a.y, .9, 12);
-    if (ask) { const ways = TEMPLES.map((_, i) => temple(i)).map(t => ({ ...t, far: Math.hypot(t.at[0] - a.x, t.at[1] - a.y) })).filter(t => t.far > 150 && t.far < 700), to = ways[Math.floor(Math.random() * ways.length)]; Object.assign(chat, { ask: !!to, to }); if (to) chat.english += ` (${to.name}, ${Math.round(to.far / 10) * 10} m)`; }
+    if (ask) { const ways = TEMPLES.map((_, i) => temple(i)).map(t => ({ ...t, far: Math.hypot(t.at[0] - a.x, t.at[1] - a.y) })).filter(t => t.far > 150 && t.far < 700), to = ways[Math.floor(Math.random() * ways.length)]; Object.assign(chat, { ask: !!to, to }); if (to) { const m = Math.round(to.far / 10) * 10; chat.english += ` (${to.name}, ${m} m)`; chat.extra = `${HI[to.name]}, ${m} मी`; } }
   };
   const mission = () => { if (task.on) quit(); else { drawJobs(); $('jobs').showModal(); } };
   const drawJobs = () => {
-    const row = (title, text, button, act, off) => { const li = document.createElement('li'), d = document.createElement('div'), h = document.createElement('b'), p = document.createElement('span'), el = document.createElement('button'); h.textContent = title; p.textContent = text; d.append(h, p); el.textContent = button; el.type = 'button'; el.disabled = !!off; el.onclick = act; li.append(d, el); return li; };
-    $('joblist').replaceChildren(...jobs.map(j => row(j.name, `${j.about}. ${j.pay} to ${j.pay * 2} coins. ${purse.best[j.key] ? `Best ${clockText(purse.best[j.key])}` : `Time limit ${clockText(j.limit)}`}.`, 'Start', () => { $('jobs').close(); skip(); startEngine(); begin(j); })));
-    $('shop').replaceChildren(...SHOP.map(([id, name, price]) => { const own = purse.owned.has(id), on = id === 'flag' ? purse.flag : purse.paint === id; return row(name, own ? on ? 'In use' : 'Yours' : `${price} coins`, own ? id === 'flag' ? on ? 'Take off' : 'Put on' : on ? 'In use' : 'Use' : 'Buy', () => { if (purse.take(id)) { dress(); drawJobs(); } }, own ? on && id !== 'flag' : purse.coins < price); })); $('coins').textContent = `${purse.coins} coins`;
+    const row = (title, text, button, act, off) => { const li = document.createElement('li'), d = document.createElement('div'), h = document.createElement('b'), p = document.createElement('span'), el = document.createElement('button'); h.textContent = tr(title); p.textContent = text; d.append(h, p); el.textContent = tr(button); el.type = 'button'; el.disabled = !!off; el.onclick = act; li.append(d, el); return li; };
+    $('joblist').replaceChildren(...jobs.map(j => row(j.name, [tr(purse.best[j.key] ? '{0}. {1} to {2} coins. Best {3}.' : '{0}. {1} to {2} coins. Time limit {3}.', j.about, j.pay, j.pay * 2, clockText(purse.best[j.key] ?? j.limit)), rival?.job === j ? tr('Your friend: {0}', clockText(rival.seconds)) : ''].join(' '), 'Start', () => { $('jobs').close(); skip(); startEngine(); begin(j); })));
+    $('shop').replaceChildren(...SHOP.map(([id, name, price]) => { const own = purse.owned.has(id), on = id === 'flag' ? purse.flag : purse.paint === id; return row(name, tr(own ? on ? 'In use' : 'Yours' : '{0} coins', price), own ? id === 'flag' ? on ? 'Take off' : 'Put on' : on ? 'In use' : 'Use' : 'Buy', () => { if (purse.take(id)) { dress(); drawJobs(); } }, own ? on && id !== 'flag' : purse.coins < price); })); $('coins').textContent = tr('{0} coins', purse.coins);
   };
   const flags = [[rider.root, .24, .72, .98], [alto.root, .62, 1.3, 1.5]].map(([to, x, y, z]) => { const g = new THREE.Group(), cloth = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, .34, 0, 0, .17, .62], 3)), new THREE.MeshStandardMaterial({ color: '#f07818', side: THREE.DoubleSide, roughness: .8 })); cloth.geometry.computeVertexNormals(); cloth.position.y = .85; g.add(new THREE.Mesh(rod(.012, 1.25, 6).translate(0, .6, 0), new THREE.MeshStandardMaterial({ color: '#8d9397' })), cloth); g.position.set(x, y, z); to.add(g); return [g, cloth]; });
   const dress = () => { alto.paint(SHOP.find(([id]) => id === purse.paint)[3]); for (const [g] of flags) g.visible = purse.flag; }; dress();
@@ -509,11 +521,11 @@ async function main() {
     foot = null; swap = true;
   }, byBike = () => Math.hypot(foot.x - b.x, foot.y - b.y) < 2.6 && Math.abs(foot.level - (b.level ?? 0)) < 1;
   const rest = () => { if (!foot) return; if (foot.boat) { if (boat.leg < 0) embark(true); else { boat.leg = -1; told = ''; } return; } if (task.ready(foot)) return offer(); if (foot.sit) { foot.sit = null; return; } const sit = walker.seat(foot, life.bench, [...stills, ...crowd.list]); Object.assign(foot, { sit, speed: 0 }); };
-  const label = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  const label = (id, text) => put($(id), text);
   for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['altokey', change], ['talk', speak], ['weatherkey', () => turnWeather()], ['photokey', () => { shoot = true; }], ['soundkey', () => hush()], ['roadkey', () => reset()], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
   let b = null; visit(VIEWS[0]); let third = true, snap = true, hop = false;
   for (const v of VIEWS) {
-    const el = document.createElement('button'); el.textContent = v[0]; $('go').append(el);
+    const el = document.createElement('button'); put(el, v[0]); $(lite ? 'places' : 'go').append(el);
     el.onclick = () => { skip(); b = visit(v); snap = true; if (v[0] === 'Gita Mahotsav' && !night.lit) turnNight(); if (v[0] === 'Evening aarti') { if (!night.lit) turnNight(); const [x, y] = rite.place; foot = Object.assign(walker.off(b), { x, y, heading: rite.heading, yaw: rite.heading, tilt: .2 }); } $('view').focus(); };      // among the people, on the way down the middle
   }
   // city map: click to land on the nearest street
@@ -532,10 +544,10 @@ async function main() {
   const arrow = (g, size) => { g.beginPath(); g.moveTo(0, -size); g.lineTo(size * .72, size * .8); g.lineTo(0, size * .42); g.lineTo(-size * .72, size * .8); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = size * .38; g.stroke(); g.fillStyle = '#1463ff'; g.fill(); };
   function drawMap() {
     const g = chart.getContext('2d');
-    const wide = chart.clientWidth || 1000; if (drawn?.wide !== wide) {
+    const wide = chart.clientWidth || 1000; if (drawn?.wide !== wide || drawn.hindi !== inHindi()) {
       chart.width = 2000; chart.height = 2000 * M.h / M.w; drawn = document.createElement('canvas'); drawn.width = chart.width; drawn.height = chart.height; const d = drawn.getContext('2d');
-      paintCity(d, spot, chart.width / M.w); drawn.wide = wide; const px = Math.max(30, 11.5 * chart.width / wide), taken = []; d.font = `700 ${px}px Mukta, sans-serif`; d.textAlign = 'center'; d.lineWidth = px * .23;
-      for (const [name, , , x, y] of VIEWS) { const [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, px * .3, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; const side = x > 20 ? 1 : x < -15 ? -1 : 0, at = [name, a + side * px * .6, side ? c + px / 3 : c - px * .6], long = d.measureText(name).width, left = at[1] - long * (1 - side) / 2; if (left < 0 || left + long > chart.width || taken.some(([l, r, y]) => left < r && left + long > l && Math.abs(at[2] - y) < px)) continue; taken.push([left, left + long, at[2]]);      // on a small screen the first names win; the rest keep their dots
+      paintCity(d, spot, chart.width / M.w); drawn.wide = wide; drawn.hindi = inHindi(); const px = Math.max(30, 11.5 * chart.width / wide), taken = []; d.font = `700 ${px}px Mukta, sans-serif`; d.textAlign = 'center'; d.lineWidth = px * .23;
+      for (const [place, , , x, y] of VIEWS) { const name = tr(place), [a, c] = spot(x, y); d.fillStyle = '#b3261e'; d.beginPath(); d.arc(a, c, px * .3, 0, 7); d.fill(); d.strokeStyle = '#efe6d2'; const side = x > 20 ? 1 : x < -15 ? -1 : 0, at = [name, a + side * px * .6, side ? c + px / 3 : c - px * .6], long = d.measureText(name).width, left = at[1] - long * (1 - side) / 2; if (left < 0 || left + long > chart.width || taken.some(([l, r, y]) => left < r && left + long > l && Math.abs(at[2] - y) < px)) continue; taken.push([left, left + long, at[2]]);      // on a small screen the first names win; the rest keep their dots
         d.textAlign = ['right', 'center', 'left'][side + 1]; d.strokeText(...at); d.fillStyle = '#3a1d12'; d.fillText(...at); }
     }
     g.drawImage(drawn, 0, 0);
@@ -543,7 +555,7 @@ async function main() {
     const [x, y] = spot(me.x, me.y), beat = calm ? .5 : performance.now() / 1400 % 1;      // k keeps the marker the same size on any screen
     g.fillStyle = `rgba(20, 99, 255, ${.42 * (1 - beat)})`; g.beginPath(); g.arc(x, y, (12 + beat * 24) * k, 0, 7); g.fill();
     g.save(); g.translate(x, y); g.rotate(me.heading); arrow(g, 13 * k); g.restore();
-    g.font = `700 ${14 * k}px Mukta, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = 'You are here', w = g.measureText(text).width + 18 * k, tx = Math.max(w / 2 + 4 * k, Math.min(chart.width - w / 2 - 4 * k, x)), ty = y + (y > chart.height - 60 * k ? -34 : 34) * k;
+    g.font = `700 ${14 * k}px Mukta, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = tr('You are here'), w = g.measureText(text).width + 18 * k, tx = Math.max(w / 2 + 4 * k, Math.min(chart.width - w / 2 - 4 * k, x)), ty = y + (y > chart.height - 60 * k ? -34 : 34) * k;
     g.fillStyle = '#1463ff'; g.beginPath(); g.roundRect(tx - w / 2, ty - 12 * k, w, 24 * k, 12 * k); g.fill(); g.fillStyle = '#fff'; g.fillText(text, tx, ty + k); g.textBaseline = 'alphabetic';
   }
   // the round map in the corner: turns with you, and repaints its patch of the city every couple of hundred metres
@@ -573,11 +585,11 @@ async function main() {
   const held = new Set(); let aim = null, flight = calm ? 1 : lite ? .5 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
   const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
-  const fly = on => { drone = on; if (on) third = true; swap = true; $('dronekey').setAttribute('aria-pressed', on); $('viewkey').textContent = 'Inside view'; $('viewkey').setAttribute('aria-pressed', 'false'); }, droneKey = () => { shots = false; fly(!drone); };
-  const turnView = () => { shots = false; if (drone) { fly(false); return; } third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); $('viewkey').textContent = third ? 'Inside view' : 'Outside view'; }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
-  const turnWeather = () => { night.set(+night.lit, (night.weather + 1) % 3); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('weatherkey').textContent = ['Weather: clear', 'Weather: fog', 'Weather: rain'][night.weather]; };
-  let shoot = false; const snapshot = photographer($, () => 'Brahma Sarovar, Kurukshetra');
-  const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); $('nightkey').textContent = night.next; }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
+  const fly = on => { drone = on; if (on) third = true; swap = true; $('dronekey').setAttribute('aria-pressed', on); label('viewkey', 'Inside view'); $('viewkey').setAttribute('aria-pressed', 'false'); }, droneKey = () => { shots = false; fly(!drone); };
+  const turnView = () => { shots = false; if (drone) { fly(false); return; } third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); label('viewkey', third ? 'Inside view' : 'Outside view'); }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
+  const turnWeather = () => { night.set(+night.lit, (night.weather + 1) % 3); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('weatherkey', ['Weather: clear', 'Weather: fog', 'Weather: rain'][night.weather]); };
+  let shoot = false; const snapshot = photographer($, () => tr('Brahma Sarovar, Kurukshetra'));
+  const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('nightkey', night.next); }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
   const hush = () => { muted = !muted; label('soundkey', muted ? 'Sound: off' : 'Sound: on'); };
   const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
   addEventListener('keydown', e => {
@@ -593,11 +605,17 @@ async function main() {
   for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { if (aim?.id === e.pointerId) aim = null; });
   // the pedals on a touch screen press the same keys as a keyboard does; a thumb may slide from one to the next
   for (const el of document.querySelectorAll('[data-key]')) {
-    let down = null; const press = to => { if (down) { held.delete(down.dataset.key); down.classList.remove('down'); } down = to; if (to) { to.classList.add('down'); taps[to.dataset.key]?.(); held.add(to.dataset.key); } }; el.oncontextmenu = e => e.preventDefault();
+    let down = null; const press = to => { if (down) { held.delete(down.dataset.key); down.classList.remove('down'); } down = to; if (to) { buzz(10); to.classList.add('down'); taps[to.dataset.key]?.(); held.add(to.dataset.key); } }; el.oncontextmenu = e => e.preventDefault();
     el.addEventListener('pointerdown', e => { e.preventDefault(); skip(); startEngine(); el.setPointerCapture(e.pointerId); press(el); });
     el.addEventListener('pointermove', e => { const to = down && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]'); if (to && to !== down && to.parentNode === el.parentNode && to.dataset.key !== 'KeyB') press(to); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => press(null));
   }
+  // phones: a short row of buttons, and the rest in a menu
+  if (lite) { $('tools').append(...['photokey', 'altokey', 'boatkey', 'roadkey', 'weatherkey', 'nightkey', 'dronekey', 'viewkey', 'soundkey'].map($), $('fullkey')); $('menu').addEventListener('click', e => { if (e.target.closest('button') || e.target === $('menu')) $('menu').close(); }); $('menukey').onclick = () => { skip(); startEngine(); $('menu').showModal(); }; }
+  $('fullkey').hidden = !document.fullscreenEnabled; $('fullkey').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }; document.addEventListener('fullscreenchange', () => label('fullkey', document.fullscreenElement ? 'Leave full screen' : 'Full screen'));
+  $('langkey').onclick = () => { setHindi(!inHindi()); if (!$('card').hidden) card(...asked); $('view').focus(); };
+  const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); }; if (lite) { awake(); document.addEventListener('visibilitychange', awake); }      // the boat tour needs no touching, so the phone would go dark
+  if (rival) card('A friend has challenged you', () => tr('{0} in {1}. Can you do it faster?', rival.job.name, clockText(rival.seconds)), ['Start', () => begin(rival.job)]);
   let quickly = false; $('run').onclick = () => { quickly = !quickly; $('run').setAttribute('aria-pressed', quickly); };      // a thumb cannot hold Run and Go together
   const call = (o, k) => sound?.play(k, o.x, o.y, k === 'goose' ? .5 : .35, 12, .92 + Math.random() * .16), on = (...k) => +k.some(c => held.has(c));
 
@@ -629,11 +647,11 @@ async function main() {
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked]);
     crowd.update(dt, me); geese.update(dt, me, call); if (flight === 1) {
       const job = task, leg = job.leg, now = job.update(dt, me); if (leg?.who && !aboard) leg.who.follow = true;
-      if (now === 'got' || now === 'won') { if (leg?.pick) board1(leg); else if (leg?.drop) alight(b); else if (job.key === 'daan') sound?.play('ram1', me.x, me.y, .7); if (now === 'won') reward(job, me); else chime(1, me.x, me.y); } else if (now === 'late') { const { stage } = job; quit(); job.note = 12; job.stage = stage; }
+      if (now === 'got' || now === 'won') { if (leg?.pick) board1(leg); else if (leg?.drop) alight(b); else if (job.key === 'daan') sound?.play('ram1', me.x, me.y, .7); if (now === 'won') reward(job, me); else chime(1, me.x, me.y); } else if (now === 'late') { quit(); tell('late'); card(job.name, () => tr('Time is up. Try once more.'), ['Try again', () => begin(job)]); } if (now === 'got') buzz(40);
       if (chat && ((chat.left -= dt) < 0 || Math.hypot(chat.a.x - me.x, chat.a.y - me.y) > 14)) chat = null; if (chat && !chat.a.follow) chat.a.stare = Math.max(chat.a.stare, .5);
     }
     const knock = Math.max(hit, ...(me.level > 1.9 || foot?.sit ? [0] : meet(me))); hop = false; rev(b, b.fall > 0 ? 0 : throttle, !foot); if (foot?.boat) rev({ gear: 0, shift: 0, speed: 1.6 + Math.abs(boat.power) * 3.6 }, Math.abs(boat.power) * .28, !boat.moored); hear(traffic, me);
-    const dusty = !smooth; if (!foot && b.car && knock > 6) smash(); if (!foot && crash(b, knock)) { leaving = false; smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 && !foot ? knock * .035 : 0));
+    const dusty = !smooth; if (!foot && b.car && knock > 6) smash(); if (spoken && sound?.has(spoken)) { sound.play(spoken, me.x, me.y, 1, 30); spoken = null; } if (!foot && crash(b, knock)) { leaving = false; buzz(120); smash(); fx.burst(b); } ground(b, dusty, onRoad); fx.update(dt, b, dusty); shake = Math.max(shake * Math.exp(-dt * 4), Math.min(.45, knock > 1.5 && !foot ? knock * .035 : 0));
     if (knock > 1.5 && !muted && audio?.state === 'running') tone('triangle', 130, 48, Math.min(.4, knock * .06), .2);
     if (engine) { sound ??= ambience(audio); const w = walker.wade(me.x, me.y, 40); sound.update(dt, { x: me.x, y: me.y, face: foot?.yaw ?? b.heading }, { aarti: AARTI, temple: [36, 199], koop: KOOP, mela: mela.middle, rath: RATH, jetty: PIER.at, stalls: life.stalls, carts }, { muted, rain: night.weather === 2, shore: foot?.boat ? 2 : w ? w.d : 99, folk: folkNear, sailing: !!foot?.boat, rite: night.lit, beasts: crowd.list }, crowd.cries); } else crowd.cries.length = 0;
     const behind = third || b.fall > 0; if (behind !== outside) snap = true; outside = behind; rider.root.visible = !b.car; alto.root.visible = !!b.car; if (b.car) { const x = Math.sin(b.heading) * 1.18, y = Math.cos(b.heading) * 1.18, f = deck(b.x + x, b.y + y), r = deck(b.x - x, b.y - y); alto.pose(b, (f + r) / 2, Math.atan((f - r) / 2.36), { braking: !foot && (brake > 0 && b.speed > -.1 || skid), lit: night.lit && !foot, driver: !behind && !foot }); } else rider.pose(b, !foot && (brake > 0 || skid), !behind && !foot);
@@ -685,11 +703,11 @@ async function main() {
     }
     if ($('map').open) { if (tick % 2 === 0) drawMap(); } else if (tick % 2 === 0) drawMini();
     label('altokey', driving ? 'Ride the bike' : 'Drive the Alto'); document.body.classList.toggle('driving', driving); label('board', !foot ? driving ? 'Get out' : 'Get off' : foot.boat ? (boat.home < 12 ? 'Step ashore' : 'Back to jetty') : !byBike() && onPier(foot.x, foot.y, 3) ? 'Board boat' : byBike() ? driving ? 'Get in' : 'Get on' : driving ? 'Call the Alto' : 'Call bike'); document.body.classList.toggle('boating', !!foot?.boat); label('boatkey', foot?.boat ? 'End boat ride' : 'Boat tour'); label('rest', foot?.boat ? boat.leg < 0 ? 'Start tour' : 'Steer' : task.ready(foot) ? 'Float a diya' : foot?.sit ? 'Stand up' : 'Sit'); document.body.classList.toggle('walking', !!foot);
-    if (tick % 10 === 0) { close = foot?.boat || foot?.sit || !foot && Math.abs(b.speed) > 1 ? null : nearest(crowd.list.filter(a => !a.follow && !a.hail), me, reach()); $('talk').hidden = !close && !chat?.ask; label('talk', chat?.ask ? 'Give a lift' : 'Talk'); label('coinbox', `${purse.coins} coins`); }
-    $('chat').hidden = !chat; if (chat) { label('hindi', chat.hindi); label('english', chat.english); }
+    if (tick % 10 === 0) { close = foot?.boat || foot?.sit || !foot && Math.abs(b.speed) > 1 ? null : nearest(crowd.list.filter(a => !a.follow && !a.hail), me, reach()); $('talk').hidden = !close && !chat?.ask; label('talk', chat?.ask ? 'Give a lift' : 'Talk'); label('coinbox', tr('{0} coins', purse.coins)); }
+    $('chat').hidden = !chat; if (chat) { label('hindi', chat.hindi); label('english', inHindi() ? chat.extra ?? '' : chat.english); }
     if (tick % 5 === 0) {
-      const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !task.on && !task.note && !foot?.boat; label('missionkey', task.on ? 'End mission' : 'Missions');
-      label('what', foot?.boat ? 'Boat ride' : task.name); if (foot?.boat) { label('goal', told || (lite ? 'The arrows steer the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', !task.on && task.won ? task.result : task.say(me, foot, !lite)); label('left', [task.limit && task.stage > 0 ? `${clockText(t)} left` : '', m > GHAT ? `${m} m` : ''].filter(Boolean).join(' · ')); }
+      const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !$('card').hidden && !task.on || !task.on && !task.note && !foot?.boat; if (task.on && task.limit && task.stage > 0 && t <= 30 && !hurried) { hurried = true; tell('hurry'); } label('missionkey', task.on ? 'End mission' : 'Missions');
+      label('what', foot?.boat ? 'Boat ride' : task.name); if (foot?.boat) { label('goal', told || (lite ? 'The arrows steer the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', !task.on && task.won ? task.result : task.say(me, foot, !lite)); label('left', [task.limit && task.stage > 0 ? tr('{0} left', clockText(t)) : '', task.on && rival?.job === task ? tr('beat {0}', clockText(rival.seconds)) : '', m > GHAT ? tr('{0} m', m) : ''].filter(Boolean).join(' · ')); }
     }
     if (tick % 5 === 0) { $('kmh').textContent = Math.round((foot?.boat ? boat.speed : Math.abs(b.speed)) * 3.6); label('gear', b.speed < 0 ? 'R' : b.speed < .3 ? 'N' : String(b.gear + 1)); }
     if (tick++ % 15 === 0) {
@@ -697,7 +715,7 @@ async function main() {
       inRange.children = kept;
       refine(me.x, me.y); folkNear = [...crowd.list, ...stills].filter(a => Math.abs(a.x - me.x) < 28 && Math.abs(a.y - me.y) < 28).length; water.mirror(shores.some(([x, y]) => Math.hypot(x - camera.position.x, y + camera.position.z) < 420));
       let near = null; for (const [name, x, y] of [...city.places, ['Krishna-Arjuna Rath', ...RATH], ['Gita Mahotsav', ...mela.middle]]) { const d = Math.hypot(x - me.x, y - me.y); if (d < 220 && (!near || d < near.d)) near = { name, d }; }
-      const text = brim ? 'The ride ends here, turn back' : near ? `${near.name}, ${Math.round(near.d / 10) * 10} m` : 'Kurukshetra'; if ($('sign').textContent !== text) $('sign').textContent = text;
+      label('sign', brim ? 'The ride ends here, turn back' : near ? tr('{0}, {1} m', near.name, Math.round(near.d / 10) * 10) : 'Kurukshetra');
     }
     rite.update(dt, night.lit, me, folk.people.kurta.lamp, lamps, innerHeight * renderer.getPixelRatio() * .85, (k, x, y) => sound?.play(k, x, y, k === 'jai' ? .8 : .7, 22));
     lamps.draw(dt, task.on && task.to, camera.position); cars.draw(camera); crew(); if (aboard && !b.car) { const h = .8 * Math.cos(b.lean), out = Math.sin(b.lean) * .8, s = Math.sin(b.heading), c = Math.cos(b.heading), sari = aboard.kind === 'woman'; cars.riders.push({ ...aboard, clip: sari ? 'bench' : 'ride', lean: sari ? 0 : b.lean, h: h + b.height + deck(b.x, b.y) + (b.level ?? 0) + b.heave, x: b.x - s * .42 + c * out, y: b.y - c * .42 - s * out, heading: b.heading - (sari ? Math.PI / 2 : 0) }); }      // behind you, a woman side-saddle
@@ -712,4 +730,4 @@ async function main() {
   renderer.setAnimationLoop(frame);
   window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, change, alto, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
-main().catch(e => { console.error(e); $('status').textContent = 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'; });
+main().catch(e => { console.error(e); put($('status'), 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'); });

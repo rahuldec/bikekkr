@@ -244,3 +244,12 @@ console.log('boat ok');
   const names = readFileSync('site/ambience.js', 'utf8').split('\n').slice(1, 3).join().match(/(?<=')\w+(?=')/g); assert(names.length > 35); for (const k of names) assert(readFileSync(`site/sounds/${k}.mp3`).length > 500, k);
   console.log('sounds ok');
 }
+{                                                             // Hindi: every line the guide speaks has a sound and matches the screen; a friend's challenge survives the link and nothing else does
+  const { HI, t, speak } = await import('./site/lang.js'), { GUIDE } = await import('./site/talk.js'), { Mission, Run, dare, link } = await import('./site/mission.js'), { existsSync } = await import('node:fs');
+  for (const k of Object.keys(GUIDE)) assert(existsSync(`site/sounds/${k}.mp3`), k); for (const [, , words] of TOUR) assert(!words || Object.values(GUIDE).some(l => l[2] === words), words);
+  for (const [en, hi] of Object.entries(HI)) assert.deepEqual((en.match(/\{\d\}/g) ?? []).sort(), (hi.match(/\{\d\}/g) ?? []).sort(), en); for (const [n] of city.places) assert(HI[n], n);
+  const jobs = [new Mission([0, 0], [1, 1], [2, 2]), new Run('lap', 'Parikrama', '', [{ at: [0, 0], name: 'the roundabout', pass: true }], 420, 80)], sent = link('https://x/', jobs[1], 389); assert.deepEqual(dare(new URL(sent).search, jobs), { job: jobs[1], seconds: 389 });
+  for (const bad of ['', '?c=', '?c=lap', '?c=lap-0', '?c=lap-421', '?c=nope-50', '?c=lap-38.9', '?c=<b>-3', '?c=__proto__-3']) assert.equal(dare(bad, jobs), null, bad);
+  speak(true, { createTreeWalker: () => ({ nextNode: () => false }), documentElement: {} }); jobs[1].start(); assert.equal(jobs[1].say({ x: 90, y: 0 }), 'यहाँ से शुरू करें: गोल चक्कर'); assert.equal(t('{0}, {1} m', 'Dharohar', 20), 'धरोहर, 20 मी'); assert.equal(t('no such line'), 'no such line');
+}
+console.log('hindi ok');

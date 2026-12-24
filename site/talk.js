@@ -14,6 +14,29 @@ export const LINES = {
 export const ASK = { man: { ask1: ['hm_omega', 'भाई, मुझे मंदिर तक छोड़ दोगे?', 'Brother, will you drop me at the temple?'] }, woman: { ask2: ['hf_beta', 'भैया, मुझे मंदिर तक छोड़ दोगे?', 'Brother, will you drop me at the temple?'] } };
 export const THANKS = { man: { thanks1: ['hm_omega', 'बहुत बहुत धन्यवाद भाई! भगवान भला करे।', 'Thank you so much, brother! God bless you.'] }, woman: { thanks2: ['hf_beta', 'बहुत बहुत धन्यवाद भैया! खुश रहो।', 'Thank you so much, brother! Stay happy.'] } };
 
+// The guide: a mission starting, going well or running late, and the boatman on his round. The English is what the screen says; the Hindi is spoken, and shown when the game is in Hindi.
+export const GUIDE = {
+  go_daan: ['hf_beta', 'पहले फूल वाले से गेंदे के फूल लीजिए, फिर पाँच दीये।', 'Collect marigolds first, then five diyas.'],
+  go_lap: ['hf_beta', 'सरोवर का पूरा चक्कर लगाना है। चलिए, शुरू करते हैं!', 'One full lap round the sarovar. Let us begin!'],
+  go_savari: ['hf_beta', 'तीन यात्री आपकी राह देख रहे हैं। उन्हें मंदिर तक पहुँचाइए।', 'Three pilgrims are waiting for you. Take them to their temples.'],
+  go_prasad: ['hf_beta', 'पाँच मंदिरों से प्रसाद लीजिए और रथ तक पहुँचाइए।', 'Collect prasad from five temples and bring it to the Rath.'],
+  hurry: ['hf_beta', 'जल्दी कीजिए! सिर्फ़ तीस सेकंड बचे हैं।', 'Hurry! Only thirty seconds left.'],
+  won: ['hf_beta', 'शाबाश! बहुत बढ़िया।', 'Well done!'],
+  ahead: ['hf_beta', 'वाह! आपने अपने दोस्त को हरा दिया!', 'You beat your friend!'],
+  late: ['hf_beta', 'समय ख़त्म हो गया। एक बार फिर कोशिश कीजिए।', 'Time is up. Try once more.'],
+  tour0: ['hm_psi', 'आइए, सरोवर का एक चक्कर लगाते हैं। आराम से बैठिए।', 'Once round the sarovar. Drag to look around.'],
+  tour1: ['hm_psi', 'उत्तर घाट से चल रहे हैं। आपके दाहिने हाथ पर आरती स्थल है।', 'Leaving the north ghat. The aarti platform is on your right.'],
+  tour2: ['hm_psi', 'यह सर्वेश्वर महादेव मंदिर है। यह अपने अलग टापू पर बना है।', 'Sarveshwar Mahadev temple, on its own island, joined to the ghat by the arched bridge.'],
+  tour3: ['hm_psi', 'दाहिने हाथ पर, बीच के टापू पर, श्री कृष्ण और अर्जुन का विशाल रथ है।', 'On your right, the great bronze rath of Krishna and Arjuna, on the middle island.'],
+  tour4: ['hm_psi', 'अब हम बीच के टापू का चक्कर लगा रहे हैं। आगे दोनों सरोवरों के बीच की सड़क है।', 'Rounding the middle island. The road between the two tanks is ahead.'],
+  tour5: ['hm_psi', 'यह दक्षिण घाट है।', 'The south ghat, with the long arcade behind it.'],
+  tour6: ['hm_psi', 'यहाँ हंस आराम करते हैं।', 'Geese rest all along the float line here.'],
+  tour7: ['hm_psi', 'यह दक्षिण पूर्व का कोना है। यहाँ से पूरा सरोवर दिखता है।', 'The far south-east corner. The whole sarovar opens up on your left.'],
+  tour8: ['hm_psi', 'अब उत्तर घाट के साथ चल रहे हैं। यहाँ फूल और दीये मिलते हैं।', 'Back along the north ghat, past the flower and lamp sellers.'],
+  tour9: ['hm_psi', 'घाट बस आने ही वाला है।', 'The jetty is just ahead.'],
+  tour10: ['hm_psi', 'लीजिए, हम वापस आ गए। अब आप ख़ुद नाव चलाइए, या उतर जाइए।', 'Back at the jetty. Take the tiller yourself, or step ashore.'],
+};
+
 // one of the lines in a group, as { sound, hindi, english }
 export const say = (group, kind, rnd = Math.random) => { const all = Object.entries(group[kind]), [sound, [, hindi, english]] = all[Math.floor(rnd() * all.length)]; return { sound, hindi, english }; };
 // the nearest person within reach who is free to talk

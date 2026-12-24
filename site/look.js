@@ -22,7 +22,7 @@ function level(img) {                                            // below the ho
 }
 export async function loadArt(renderer) {
   const load = async (name, srgb) => {
-    const t = await new THREE.TextureLoader().loadAsync(`art/${name}.jpg`);
+    const t = await new THREE.TextureLoader().loadAsync(`art/${lite && name !== 'sky' ? 'small/' : ''}${name}.jpg`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = lite ? 4 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };

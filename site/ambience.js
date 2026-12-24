@@ -1,5 +1,6 @@
 // The sounds of Brahma Sarovar: loops that swell as you come near, and single sounds from where they happen. sounds.py makes the files.
-const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'ask1', 'ask2', 'thanks1', 'thanks2'];
+import { GUIDE } from './talk.js';
+const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'ask1', 'ask2', 'thanks1', 'thanks2', ...Object.keys(GUIDE)];
 const WORDS = { near: { man: ['man1', 'man2', 'man3'], woman: ['woman1', 'woman2'] }, horn: { man: ['horn1'], woman: ['horn2'] }, ram: { man: ['ram1'], woman: ['ram2'] }, bark: { dog: ['bark1', 'bark2'] } }, any = l => l[Math.floor(Math.random() * l.length)];
 
 export function ambience(ctx) {
@@ -10,7 +11,7 @@ export function ambience(ctx) {
   const from = (x, y, ref) => { const dx = x - me.x, dy = y - me.y, d = Math.hypot(dx, dy); return [1 / (1 + (d / ref) ** 2), d < 1 ? 0 : (dx * Math.cos(me.face) - dy * Math.sin(me.face)) / d * Math.min(.75, d / 8)]; };      // how loud, and how far to the right
   const play = (k, x, y, loud, ref = 8, rate = 1) => { if (!tins[k] || ctx.state !== 'running') return; const [near, pan] = from(x, y, ref); if (loud * near < .004) return; const { src } = source(k, loud * near, pan); src.playbackRate.value = rate; src.start(); };
   return {
-    play,
+    play, has: k => !!tins[k],
     // spots: { aarti, temple, koop, rath, jetty, stalls (flowers), mela, carts (food) }; around: { muted, rain, rite (evening), shore (metres to the water), folk (people nearby), beasts (people and animals nearby) }
     update(dt, at, spots, around, cries) {
       me = at; const t = ctx.currentTime, set = (k, loud, pan = 0) => { const b = beds[k]; if (b) { b.gain.gain.setTargetAtTime(loud, t, .3); b.side.pan.setTargetAtTime(pan, t, .2); } };
