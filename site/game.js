@@ -297,7 +297,7 @@ function makeRider(folk) {
   const root = new THREE.Group(), body = new THREE.Group(), bars = new THREE.Group(), rider = new THREE.Group(); root.add(body, rider); body.add(bars); body.rotation.order = 'ZXY';
   const gloss = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .1 }), '.05'), metal = mirrored(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 1 }), '.7', { metal: true }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
   const add = (to, geo, mat = gloss) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; to.add(m); return m; };
-  const INK = '#121215', RED = '#c3202b'; bars.position.set(0, .88, -.42); const { front, back, shade } = splendor({ join, box, rod, ball, lathe }, body, bars); root.add(shade);
+  const INK = '#121215', RED = '#c3202b'; bars.position.set(0, .88, -.42); const { front, back, shade, travel } = splendor({ join, box, rod, ball, lathe }, body, bars); root.add(shade);
   // the clocks: a speedometer that works, how far you have come, and a fuel gauge that always reads three quarters
   const face = document.createElement('canvas'); face.width = 512; face.height = 264; const dial = new THREE.CanvasTexture(face); dial.colorSpace = THREE.SRGBColorSpace; dial.anisotropy = 8;
   const clocks = new THREE.Mesh(new THREE.PlaneGeometry(.236, .122), new THREE.MeshStandardMaterial({ map: dial, emissiveMap: dial, emissive: '#ffffff', emissiveIntensity: .45, roughness: .35 })); clocks.position.set(0, .188, -.045); clocks.rotation.x = .72 - Math.PI / 2; bars.add(clocks);
@@ -329,7 +329,7 @@ function makeRider(folk) {
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
   const stop = new THREE.Mesh(box(.11, .05, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .738, .972); body.add(stop);
-  let gone = 0, was = null, count = 0, rested = 0;
+  let gone = 0, was = null, count = 0, rested = 0, spun = 0, rolled = 0;
   return { root, rider, shade, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
     const s = Math.sin(b.heading), c = Math.cos(b.heading), seen = hidden.map(o => o.visible); const up = deck(b.x, b.y) + (b.level ?? 0); back2.position.copy(V(b.x - s * .6, 1.45 + up, b.y - c * .6)); back2.lookAt(V(b.x - s * 12, 1.15 + up, b.y - c * 12));
     hidden.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rear); renderer.render(scene, back2); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = true; hidden.forEach((o, i) => { o.visible = seen[i]; });
@@ -338,8 +338,8 @@ function makeRider(folk) {
     who.mesh.visible = helmet.visible = !inside; for (const m of arms) m.top.visible = m.low.visible = inside; const wrists = [];
     const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y) + (b.level ?? 0), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy) + (b.slope ?? 0)) / 1.2), -b.heading - b.slide, 0, 'YXZ'); stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
-    front.position.y = -.58 - b.heave - .66 * b.pitch; back.position.y = .3 - b.heave + .6 * b.pitch;             // the wheels stay on the ground while the springs move
-    bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -b.roll;
+    travel(Math.min(.12, b.front - b.heave - .66 * b.pitch), Math.min(.1, b.rear - b.heave + .6 * b.pitch));             // the wheels stay on the ground while the springs move
+    const go = b.roll - rolled; rolled = b.roll; spun += Math.sign(go) * Math.min(Math.abs(go), .42); bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -spun;      // five spokes: any faster per frame and they would seem to stand still or turn backwards
     const t = FALL - b.fall, off = b.fall > 0 ? Math.min(1, t / .45, b.fall / .9) : 0, ease = off * off * (3 - 2 * off);   // thrown clear, then climbs back on
     rider.quaternion.copy(body.quaternion); rider.position.set(0, b.heave * .6 + Math.sin(Math.min(1, t / .45) * Math.PI) * (b.fall > 0 ? .35 : 0), 0);
     if (off) { rider.quaternion.slerp(tumble.setFromEuler(lying.set(-.25, b.side * -.5, b.side * -1.42)), ease); rider.position.x += b.side * .75 * ease; rider.position.z -= .5 * ease; rider.position.y += .12 * ease; }
@@ -349,7 +349,7 @@ function makeRider(folk) {
       stretch(m.top, sh, elbow); stretch(m.low, elbow, wrist); if (m === arms[0]) watch.quaternion.copy(m.hand.quaternion).invert().multiply(turned.setFromUnitVectors(AWAY, d.subVectors(elbow, wrist).normalize()));     // the strap goes round the forearm, not the hand
     }
     // stopped, the left foot goes down; at speed the rider crouches, and in a bend moves over to the inside
-    rested += ((Math.abs(b.speed) < .7 && !b.fall ? 1 : 0) - rested) * .14; const crouch = Math.min(1, Math.max(0, b.speed - 9) / 16), over = b.fall > 0 ? 0 : Math.max(-.09, Math.min(.09, b.lean * .17));
+    rested += ((Math.abs(b.speed) < .7 && !b.fall ? 1 : 0) - rested) * .14; const crouch = Math.min(1, Math.max(0, b.speed - 9) / 16), over = b.fall > 0 ? 0 : Math.max(-.13, Math.min(.13, b.lean * .2));
     if (!inside) { who.pose(P(over - rested * .03, .87 - crouch * .015, .22 + crouch * .05), .3 + crouch * .26, wrists, [-1, 1].map(s => s < 0 ? P(-.17 - rested * .2, .355 - rested * .26 + Math.sin(rested * Math.PI) * .05, .09 - rested * .06) : P(.17, .355, .09))); helmet.position.copy(who.head).add(P(0, .06, -.02)); }
   } };
 }
@@ -421,7 +421,7 @@ async function main() {
   const city = await res.json(); progress(.2);
   const folk = await people3d; progress(.3);
   const { walls, roads, water, turf, inside, covered, upper, life, bathing, shores, tank } = await build(city), rider = makeRider(folk); scene.add(rider.root);
-  const traffic = new Traffic(city.roads, lite ? 24 : 64), cars = fleet({ join, box, rod, ball, tube }, scene, traffic, text => {
+  const traffic = new Traffic(city.roads, lite ? 16 : 36), cars = fleet({ join, box, rod, ball, tube }, scene, traffic, text => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#15161a'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#ffc93c'; g.font = '700 104px Mukta, "Kohinoor Devanagari", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 512, 88);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return { geometry: new THREE.PlaneGeometry(1.7, .27).rotateY(Math.PI), material: new THREE.MeshStandardMaterial({ map, roughness: .5 }) };
   });
@@ -434,7 +434,7 @@ async function main() {
   const facing = (x, y, tx, ty) => Math.atan2(tx - x, ty - y);
   const VIEWS = [                                              // label, where you stand, what you face
     ['Road over the water', -38.2, 154, -23.3, 250], ['Krishna-Arjuna Rath', -27, 80, ...RATH], ['Khatu Shyam temple', ...front(1, 11), ...front(0, 0)], ['Sarveshwar temple', -27, 190, 36, 200], ['Evening aarti', ...life.stage.here(0, 14), ...life.stage.here(0, 0)],
-    ['Gita Mahotsav', ...fair(-16, 0), ...fair(-64, 0)], ['Birla temple', -25, 475, -8, 508]];
+    ['Gita Mahotsav', ...fair(-16, 0), ...fair(-64, 0)]];
   const crowd = new Crowd(city.life, walls, traffic, lite ? 18 : 60, lite ? .55 : 1), people = peopleLook(scene, crowd, folk, lite, cars.riders); water.hidden.push(...cars.meshes, ...people.meshes);
   fx = effects(scene); const alto = cars.alto(); water.hidden.push(...fx.meshes, rider.root, alto.root); fit(); const drops = rain(scene); water.hidden.push(...drops.meshes); const unseen = [rider.root, alto.root, ...drops.meshes, ...water.root.children.slice(0, 1), turf.mesh, ...fx.meshes], around = surroundings(renderer, scene, unseen); let count = 0; let shake = 0, outside = true; const ghats = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0), paved = (x, y) => ghats(x, y) || covered(x, y) || Math.hypot(x - RATH[0], y - RATH[1]) < 17;
   const start = upper.runs.filter(r => r.ramp !== null).sort((p, q) => Math.hypot(...upper.spot(p, p.ramp, 0).map((v, i) => v - [40, 250][i])) - Math.hypot(...upper.spot(q, q.ramp, 0).map((v, i) => v - [40, 250][i])))[0]; if (start) VIEWS.splice(1, 0, ['Upper walkway', ...upper.spot(start, start.ramp - 3, 8), ...upper.spot(start, start.ramp + 20, 8)]);      // at the foot of its ramp
@@ -460,11 +460,11 @@ async function main() {
   const edge = walker.wade(...DAAN, 20), daan = new Mission(seller(-195, 284), seller(439, 179), [edge.x + edge.ny * 10, edge.y - edge.nx * 10]);
   // a stop at the side of the street nearest to a place; side is the spot beside it where someone can stand
   const curb = (x, y, name, more) => { const n = traffic.lines.nearest(x, y, 150), w = n.line[4].w, d = n.d || 1, off = o => [n.x + (x - n.x) / d * o, n.y + (y - n.y) / d * o]; return { at: off(w / 2 - .9), side: off(w / 2 + 1.3), name, ...more }; };
-  const TEMPLES = [[-27, 98, 'Katyayani Devi temple'], [-99, 38, 'Khatu Shyam temple'], [-106, 344, 'Hanuman temple'], [-33, 429, 'Geeta Birla Mandir'], [310, 318, 'Jairam Vidyapeeth'], [36, 199, 'the road by Sarveshwar temple'], [657, 326, 'Kali Kamli temple']], temple = (i, more) => curb(...TEMPLES[i], more);
+  const TEMPLES = [[-27, 98, 'Katyayani Devi temple'], [-99, 38, 'Khatu Shyam temple'], [-106, 344, 'Hanuman temple'], [310, 318, 'Jairam Vidyapeeth'], [36, 199, 'the road by Sarveshwar temple']], temple = (i, more) => curb(...TEMPLES[i], more);
   const gate = (x, y, name) => ({ ...curb(x, y, name), at: (n => [n.x, n.y])(traffic.lines.nearest(x, y, 150)), pass: true });
   const jobs = [daan, new Run('lap', 'Parikrama', 'One full lap round the sarovar by road, against the clock', [gate(-90, 361, 'the Hanuman temple road'), gate(-351, 400, 'the north-west road'), gate(-550, 276, 'the west side'), gate(-600, -165, 'the south-west corner'), gate(-96, -271, 'the south crossing'), gate(300, -336, 'the south road'), gate(605, 9, 'the east side'), gate(586, 214, 'the north-east corner'), gate(170, 284, 'the museum road'), gate(-15, 320, 'the roundabout')], 420, 80),
-    new Run('savari', 'Savari', 'Three pilgrims, three temples. Take each one to the right door', [curb(-154, 390, 'the Hanuman temple road', { pick: true }), temple(3, { drop: true }), curb(113, 285, 'the park', { pick: true }), temple(1, { drop: true }), curb(-85, -230, 'the south crossing', { pick: true }), temple(5, { drop: true })], 420, 90),
-    new Run('prasad', 'Prasad', 'Collect prasad from five temples and bring it to the Rath', [temple(0), temple(1), temple(2), temple(3), temple(4), curb(...RATH, 'the Rath')], 330, 70)];
+    new Run('savari', 'Savari', 'Three pilgrims, three temples. Take each one to the right door', [curb(-154, 390, 'the Hanuman temple road', { pick: true }), temple(3, { drop: true }), curb(113, 285, 'the park', { pick: true }), temple(1, { drop: true }), curb(-85, -230, 'the south crossing', { pick: true }), temple(4, { drop: true })], 420, 90),
+    new Run('prasad', 'Prasad', 'Collect prasad from five temples and bring it to the Rath', [temple(1), temple(0), temple(4), temple(2), temple(3), curb(...RATH, 'the Rath')], 330, 70)];
   const rival = dare(location.search, jobs); let task = daan, aboard = null, chat = null, close = null; const purse = new Purse((() => { try { return localStorage; } catch { return null; } })());      // aboard: who is riding with you; close: who could be spoken to
   const quit = () => { for (const { who } of task.legs ?? []) if (who) { if (task.key === 'lift') who.follow = false; else crowd.leave(who); } for (const l of task.legs ?? []) l.who = null; aboard = null; task.stop(); };
   // the guide's voice waits until its sound has come down; the card is what there is to decide: a result, or a friend's challenge
@@ -529,7 +529,7 @@ async function main() {
     el.onclick = () => { skip(); b = visit(v); snap = true; if (v[0] === 'Gita Mahotsav' && !night.lit) turnNight(); if (v[0] === 'Evening aarti') { if (!night.lit) turnNight(); const [x, y] = rite.place; foot = Object.assign(walker.off(b), { x, y, heading: rite.heading, yaw: rite.heading, tilt: .2 }); } $('view').focus(); };      // among the people, on the way down the middle
   }
   // city map: click to land on the nearest street
-  const chart = $('chart'), M = { x: 0, y: 40, w: 1660, h: 1393 }; let drawn = null;
+  const chart = $('chart'), M = { x: 8, y: 24, w: 1430, h: 990 }; let drawn = null;
   const spot = (x, y) => [(x - M.x) / M.w * chart.width + chart.width / 2, chart.height / 2 - (y - M.y) / M.w * chart.width];
   // px: pixels per metre; near leaves out what the picture will not show
   function paintCity(g, at, px, near = () => true) {
@@ -689,7 +689,7 @@ async function main() {
     }
     camera.lookAt(look);
     if (!calm) {                                              // speed widens the view and rattles it a little; people who asked for less motion get none of this
-      camera.rotateZ(-(b.fall > 0 || foot || drone ? 0 : b.lean) * (third ? .24 : .5));
+      camera.rotateZ(-(b.fall > 0 || foot || drone ? 0 : b.lean) * (third ? .2 : .5));
       const t = now / 1000, j = shake * .09 + (smooth ? .00025 : .0016) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
       const wide = 62 + Math.min(16, Math.max(0, me.speed - 5) * .7); if (shown === 1 && Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     }

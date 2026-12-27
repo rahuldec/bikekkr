@@ -22,8 +22,14 @@ assert.equal(b.speed, 0);
   const fast = newBike(0, 0, 0); let fell = 0; for (let i = 0; i < 1400; i++) { const k = step(fast, { throttle: fell ? 0 : 1, brake: 0, steer: 0, sprint: true }, wall, true, 1 / 60); if (crash(fast, k)) fell++; } assert(fell === 1 && fast.fall === 0 && Math.abs(fast.lean) < .05 && fast.y < 60, 'falls once, then gets up');
   const slow = newBike(0, 50, 0); slow.speed = 5; let k = 0; for (let i = 0; i < 200; i++) k = Math.max(k, step(slow, { throttle: 0, brake: 0, steer: 0 }, wall, true, 1 / 60)); assert(k > 0 && !crash(slow, k), 'a gentle bump is not a fall');
 }
+{                                                             // the ride: quick off the line, firm brakes, leans before it turns, wheels that follow the ground
+  const ride = (v, input, n, road = true) => { const b = Object.assign(newBike(0, 0, 0), { speed: v / 3.6, gear: v > 56 ? 3 : v > 36 ? 2 : v > 18 ? 1 : 0 }), log = []; for (let i = 0; i < n; i++) { step(b, { throttle: 0, brake: 0, steer: 0, ...input }, open, road, 1 / 60); log.push({ ...b }); } return log; };
+  assert(ride(0, { throttle: 1 }, 270).at(-1).speed * 3.6 > 60, 'to 60 km/h in under 4.5 s'); const stop = ride(60, { brake: 1 }, 200).at(-1); assert(stop.speed === 0 && stop.y > 11 && stop.y < 16, 'stops from 60 km/h in 11 to 16 m');
+  const bend = ride(40, { steer: 1, throttle: .5 }, 60), half = bend.findIndex(b => b.lean > .3); assert(half > 5 && bend[half].heading < .2 && bend.at(-1).lean > .55 && bend.every(b => b.lean < .75), 'leans first, then comes round');
+  const rough = ride(30, { throttle: .4 }, 300, false), smooth = ride(30, { throttle: .4 }, 300), most = (l, k) => Math.max(...l.map(b => b[k])); assert(most(rough, 'front') > most(smooth, 'front') * 3 && most(rough, 'front') < .07 && rough.some(b => b.front - b.rear > .01), 'the wheels ride the bumps one after the other');
+}
 {                                                             // reverse: brake to a stop, keep holding, and the bike backs up at walking pace
-  const s = { throttle: 0, brake: 1, back: true, steer: 0 }, r = newBike(0, 0, 0); r.speed = 5; let least = 9; for (let i = 0; i < 55; i++) { step(r, s, open, true, 1 / 60); least = Math.min(least, r.speed); } const top = r.y; assert(least === 0, 'stops first');
+  const s = { throttle: 0, brake: 1, back: true, steer: 0 }, r = newBike(0, 0, 0); r.speed = 5; let least = 9; for (let i = 0; i < 46; i++) { step(r, s, open, true, 1 / 60); least = Math.min(least, r.speed); } const top = r.y; assert(least === 0, 'stops first');
   for (let i = 0; i < 240; i++) step(r, s, open, true, 1 / 60); assert(r.speed < -1.5 && r.speed >= -2.8 && r.y < top - 4, 'then backs up');
   for (let i = 0; i < 60; i++) step(r, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert.equal(r.speed, 0); for (let i = 0; i < 60; i++) step(r, { throttle: 1, brake: 0, steer: 0 }, open, true, 1 / 60); assert(r.speed > 1.5, 'and rides on');
   const c = newBike(0, 0, 0); for (let i = 0; i < 180; i++) step(c, { ...s, steer: 1 }, open, true, 1 / 60); assert(c.heading < -.1, 'steers the right way round');
@@ -34,19 +40,19 @@ console.log('ok');
 // ---------- traffic, on the real map ----------
 import { readFileSync } from 'node:fs';
 import { Traffic, KINDS } from './site/drive.js';
-import { LIMIT, hold, deck, BRIDGE } from './site/plots.js';
+import { LIMIT, TILT, hold, deck, BRIDGE } from './site/plots.js';
 const city = JSON.parse(readFileSync(new URL('./site/city.json', import.meta.url)));
 const STREET = [[70, 13520, -5000, 13520, 2000]];             // one straight made-up road, for the tests of a single person or dog
 {                                                             // the map is the sarovar and what is round it, and the player stops softly inside it
-  const inside = (x, y) => Math.abs(x) <= 8300 && y >= -6000 && y <= 6800; for (const r of city.roads) for (let i = 1; i < r.length; i += 2) assert(inside(r[i], r[i + 1]), 'a road leaves the map');
-  assert(LIMIT[0] > -830 && LIMIT[1] > -600 && LIMIT[2] < 830 && LIMIT[3] < 680); for (const [, x, y] of city.places) if (Math.hypot(x, y) < 450) assert(!hold({ x, y, speed: 9 }, 1 / 60), 'a sight is out of reach');
-  const b = { x: LIMIT[2] - 5, y: 0, speed: 28 }; let leant = 0; for (let i = 0; i < 120; i++) { b.x += b.speed / 60; if (hold(b, 1 / 60)) leant++; } assert(b.x === LIMIT[2] && leant > 90 && b.speed === 2.5);
+  const C = Math.cos(TILT), S = Math.sin(TILT), inside = (x, y) => !hold({ x: x / 10, y: y / 10, speed: 0 }, 1 / 60); for (const r of city.roads) for (let i = 1; i < r.length; i += 2) assert(inside(r[i], r[i + 1]), 'a road leaves the map');
+  for (const [, x, y] of city.places) if (Math.hypot(x, y) < 450) assert(!hold({ x, y, speed: 9 }, 1 / 60), 'a sight is out of reach');
+  const b = { x: (LIMIT[2] - 5) * C, y: (LIMIT[2] - 5) * S, speed: 28 }; let leant = 0; for (let i = 0; i < 120; i++) { b.x += b.speed / 60; if (hold(b, 1 / 60)) leant++; } assert(Math.abs(b.x * C + b.y * S - LIMIT[2]) < 1e-6 && leant > 90 && b.speed === 2.5);
   console.log('edge ok');
 }
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (const [x, y] of [[40, 420], [580, -60], [100, -310]]) {
-  const t = new Traffic(city.roads, 64, rnd), me = { x: x + 9000, y, heading: 0, speed: 0 }, eye = { ...me, x }; t.fill(eye);
-  const crowd = t.list.length; assert(crowd > 40, `only ${crowd} vehicles near ${x},${y}`);
+for (const [x, y] of [[-160, 385], [580, -60], [100, -310]]) {
+  const t = new Traffic(city.roads, 36, rnd), me = { x: x + 9000, y, heading: 0, speed: 0 }, eye = { ...me, x }; t.fill(eye);
+  const crowd = t.list.length; assert(crowd > 22, `only ${crowd} vehicles near ${x},${y}`);
   let hits = 0, looks = 0, left = 0, off = 0, moving = 0;
   for (let i = 0; i < 60 * 60; i++) {
     t.update(1 / 60, eye);
@@ -64,7 +70,7 @@ for (const [x, y] of [[40, 420], [580, -60], [100, -310]]) {
 {                                                             // someone parked in the lane is never driven into
   const t = new Traffic(city.roads, 1, rnd); let met = 0;
   for (let n = 0; n < 60; n++) {
-    t.fill({ x: 40, y: 420 }); const v = t.list[0]; if (!v) continue; const [x, y] = t.at(v, v.s + 32), me = { x, y, heading: 0, speed: 0 };
+    t.fill({ x: -160, y: 385 }); const v = t.list[0]; if (!v) continue; const [x, y] = t.at(v, v.s + 32), me = { x, y, heading: 0, speed: 0 };
     for (let i = 0; i < 900 && t.list[0] === v; i++) { t.update(1 / 60, me); const rx = x - v.x, ry = y - v.y, f = Math.abs(rx * v.hx + ry * v.hy), s = Math.abs(rx * v.hy - ry * v.hx); if (f < 12) met = Math.max(met, 1); assert(!(f < KINDS[v.kind].L / 2 + .1 && s < KINDS[v.kind].W / 2 + .1 && v.speed > .5), `${v.kind} drove into the player`); }
   }
   assert(met);
@@ -84,8 +90,8 @@ for (const [, , ...v] of city.buildings) { poly(v); houses.add(v[0] / 10, v[1] /
 for (const [x, y, a] of city.life.scooter) { const t = a * Math.PI / 180, f = [-Math.sin(t), Math.cos(t)], c = [[-1, -1], [-1, 1], [1, 1], [1, -1]].flatMap(([p, q]) => [x + f[0] * p * 9 + f[1] * q * 3.5, y + f[1] * p * 9 - f[0] * q * 3.5]); poly(c); }
 for (const r of city.poles) for (let i = 0; i < r.length; i += 2) walls.add(r[i] / 10 - .1, r[i + 1] / 10, r[i] / 10 + .1, r[i + 1] / 10);
 const within = (x, y, v) => { let r = false; for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2) if (v[i + 1] > y !== v[j + 1] > y && x < (v[j] - v[i]) * (y - v[i + 1]) / (v[j + 1] - v[i + 1]) + v[i]) r = !r; return r; };
-for (const [x, y] of [[50, 420], [590, -60], [110, -310], [-10, 300]]) {
-  const t = new Traffic(city.roads, 64, rnd), c = new Crowd(city.life, walls, t, 60, 1, rnd), me = { x, y, heading: 0, speed: 0 }; t.fill(me); c.fill(me);
+for (const [x, y] of [[-160, 385], [590, -60], [110, -310], [-10, 300]]) {
+  const t = new Traffic(city.roads, 36, rnd), c = new Crowd(city.life, walls, t, 60, 1, rnd), me = { x, y, heading: 0, speed: 0 }; t.fill(me); c.fill(me);
   let looks = 0, going = 0, indoors = 0, onRoad = 0, crossed = new Set(), struck = 0, cars = 0, moving = 0;
   for (let i = 0; i < 60 * 60; i++) {
     c.update(1 / 60, me); t.update(1 / 60, me, c.onRoad); if (i < 300 || i % 6) continue;
@@ -104,7 +110,7 @@ for (const [x, y] of [[50, 420], [590, -60], [110, -310], [-10, 300]]) {
 {                                                             // a cow planted in the lane: traffic stops or goes round, and she moves on in the end
   let struck = 0, waited = 0, longest = 0;
   for (let n = 0; n < 25; n++) {
-    const t = new Traffic(city.roads, 1, rnd), at = { x: 40, y: 420, heading: 0, speed: 0 }; t.fill(at); const v = t.list[0]; if (!v) continue;
+    const t = new Traffic(city.roads, 1, rnd), at = { x: -160, y: 385, heading: 0, speed: 0 }; t.fill(at); const v = t.list[0]; if (!v) continue;
     const [x, y] = t.at(v, v.s + 30), c = new Crowd({ man: [], woman: [], cow: [[x * 10, y * 10, rnd() * 360]] }, new Lines(20), t, 0, 1, rnd), me = { ...at, x: x + 60 }; c.update(1 / 60, me); const cow = c.list[0]; if (!cow) continue;
     cow.timer = 1e9; cow.home = [x + v.hy * 6, y - v.hx * 6, 1, 0]; let still = 0;
     for (let i = 0; i < 3600 && t.list[0] === v; i++) { c.update(1 / 60, me); cow.road = c.lane(cow.x, cow.y); c.onRoad = cow.road ? [cow] : []; t.update(1 / 60, me, c.onRoad); const rx = cow.x - v.x, ry = cow.y - v.y, K = KINDS[v.kind]; if (v.speed < .3) { still += 1 / 60; longest = Math.max(longest, still); } else still = 0; if (Math.abs(rx * v.hx + ry * v.hy) < K.L / 2 + .2 && Math.abs(rx * v.hy - ry * v.hx) < K.W / 2 + .2 && v.speed > .6) struck++; }
@@ -142,7 +148,7 @@ console.log('upper walk and people file ok');
   const h = newBike(0, 0, 0); let top = 0; for (let i = 0; i < 90; i++) { step(h, { throttle: 0, brake: 0, steer: 0, hop: i === 0 }, open, true, 1 / 60); top = Math.max(top, h.height); } assert(top > .4 && h.height === 0, 'a hop leaves the ground and lands');
 }
 {                                                             // four gears: each change up lets the power go for a moment, and a closed throttle slows the bike
-  const b = newBike(0, 0, 0), open = new Lines(20); let ups = 0, was = 0, cut = 0; for (let i = 0; i < 1500; i++) { const v = b.speed; step(b, { throttle: 1, brake: 0, steer: 0, sprint: true }, open, true, 1 / 60); if (b.gear > was) { ups++; was = b.gear; } if (b.shift > .02 && b.shift < .18 && b.speed - v < .02) cut++; } assert(ups === 3 && b.gear === 3 && cut > 15);
+  const b = newBike(0, 0, 0), open = new Lines(20); let ups = 0, was = 0, cut = 0; for (let i = 0; i < 1500; i++) { const v = b.speed; step(b, { throttle: 1, brake: 0, steer: 0, sprint: true }, open, true, 1 / 60); if (b.gear > was) { ups++; was = b.gear; } if (b.shift > .02 && b.shift < .18 && b.speed - v < .05) cut++; } assert(ups === 3 && b.gear === 3 && cut > 9);
   const v = b.speed; for (let i = 0; i < 60; i++) step(b, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert(v - b.speed > 1.2 && v - b.speed < 2.4, 'engine braking'); for (let i = 0; i < 400; i++) step(b, { throttle: 0, brake: 1, steer: 0 }, open, true, 1 / 60); assert(b.gear === 0 && b.speed === 0);
   const lean = brake => { const c = newBike(0, 0, 0); c.speed = 15; for (let i = 0; i < 40; i++) step(c, { throttle: 0, brake, steer: 1 }, open, true, 1 / 60); return c.lean; }; assert(lean(0) > .4 && lean(0) < .7 && lean(1) < lean(0), 'leans into a bend');
 }
@@ -250,6 +256,6 @@ console.log('boat ok');
   for (const [en, hi] of Object.entries(HI)) assert.deepEqual((en.match(/\{\d\}/g) ?? []).sort(), (hi.match(/\{\d\}/g) ?? []).sort(), en); for (const [n] of city.places) assert(HI[n], n);
   const jobs = [new Mission([0, 0], [1, 1], [2, 2]), new Run('lap', 'Parikrama', '', [{ at: [0, 0], name: 'the roundabout', pass: true }], 420, 80)], sent = link('https://x/', jobs[1], 389); assert.deepEqual(dare(new URL(sent).search, jobs), { job: jobs[1], seconds: 389 });
   for (const bad of ['', '?c=', '?c=lap', '?c=lap-0', '?c=lap-421', '?c=nope-50', '?c=lap-38.9', '?c=<b>-3', '?c=__proto__-3']) assert.equal(dare(bad, jobs), null, bad);
-  speak(true, { createTreeWalker: () => ({ nextNode: () => false }), documentElement: {} }); jobs[1].start(); assert.equal(jobs[1].say({ x: 90, y: 0 }), 'यहाँ से शुरू करें: गोल चक्कर'); assert.equal(t('{0}, {1} m', 'Dharohar', 20), 'धरोहर, 20 मी'); assert.equal(t('no such line'), 'no such line');
+  speak(true, { createTreeWalker: () => ({ nextNode: () => false }), documentElement: {} }); jobs[1].start(); assert.equal(jobs[1].say({ x: 90, y: 0 }), 'यहाँ से शुरू करें: गोल चक्कर'); assert.equal(t('{0}, {1} m', 'Vyas Gaudiya Math', 20), 'व्यास गौड़ीय मठ, 20 मी'); assert.equal(t('no such line'), 'no such line');
 }
 console.log('hindi ok');

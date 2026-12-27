@@ -1,9 +1,9 @@
 // Where things stand round the sarovar: no graphics here, so test.mjs can run it in Node.
-// How far the player may go: west, south, east, north. The map goes on for another hundred metres, so the last streets never look cut off.
-export const LIMIT = [-720, -490, 720, 570];
+// How far the player may go: just past the ring road, measured along the tank and across it. west, south, east, north
+export const LIMIT = [-603, -319, 632, 367], TILT = Math.atan2(-167, 1060);
 export const hold = (o, dt) => {                                // brings the bike or the walker to a soft stop there; true while they lean on it
-  const [w, s, e, n] = LIMIT, x = Math.max(w, Math.min(e, o.x)), y = Math.max(s, Math.min(n, o.y)); if (x === o.x && y === o.y) return false;
-  o.x = x; o.y = y; if (o.speed > 2.5) o.speed = Math.max(2.5, o.speed - 45 * dt); return true;
+  const [w, s, e, n] = LIMIT, C = Math.cos(TILT), S = Math.sin(TILT), a = o.x * C + o.y * S, b = o.y * C - o.x * S, u = Math.max(w, Math.min(e, a)), v = Math.max(s, Math.min(n, b)); if (u === a && v === b) return false;
+  o.x = u * C - v * S; o.y = u * S + v * C; if (o.speed > 2.5) o.speed = Math.max(2.5, o.speed - 45 * dt); return true;
 };
 
 // The arched bridge from the north ghat to the Sarveshwar temple: the only ground in the game that is not flat.
