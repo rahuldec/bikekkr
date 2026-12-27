@@ -44,9 +44,9 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
       if (rnd() < .3) bowls.push([...at(d, 2.7 + rnd() * 4.6), WATER, rnd() * 6.28, .8 + rnd() * .5]);
     }
     if (l > 34) for (let d = 16; d < l - 14; d += 15) {
-      const n = last++ % 5; if (busy(at(d, 0), 5)) continue;
-      if (n === 2 || n === 4) {                                 // someone selling flowers and lamps, or a priest at his seat, under a big umbrella
-        const spot = at(d, -6.4); stalls.push([...spot, 0, face + PI, 1, pick(['#e8761e', '#d8a11e', '#b8322a', '#f0e6cf'])]); sit[n === 2 ? 'floorman' : 'floorwoman'].push([...at(d, -6.75), .36, face + PI, 1, n === 2 ? '#e9862a' : null]);
+      const n = last++ % 5; if (n === 2 || busy(at(d, 0), 5)) continue;      // every fifth place is left open to ride through
+      if (n === 4) {                                            // someone selling flowers and lamps under a big umbrella
+        const spot = at(d, -6.4); stalls.push([...spot, 0, face + PI, 1, pick(['#e8761e', '#d8a11e', '#b8322a', '#f0e6cf'])]); sit.floorwoman.push([...at(d, -6.75), .36, face + PI, 1, null]);
         for (const [p, q] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) walls.add(...at(d + p * .9, -6.4 + q * .7), ...at(d + p * .9 + .05, -6.4 + q * .7));
       } else { bench.push([...at(d, -2.6), 0, face, 1]); walls.add(...at(d - .9, -2.6), ...at(d + .9, -2.6)); for (const s of [-.5, .4]) if (rnd() < .45) sit[rnd() < .55 ? 'benchman' : 'benchwoman'].push([...at(d + s, -2.62), 0, face + (rnd() - .5) * .3, 1, null]); }
     }

@@ -44,7 +44,7 @@ export function step(b, input, walls, onRoad, dt) {
   let a = input.throttle * (input.sprint ? 6.2 : 4.8) * PULL[b.gear] * (b.shift > 0 ? .15 : 1) * Math.max(0, 1 - b.speed / top) * (skid ? .3 : 1) - (input.throttle || b.height ? 0 : .7 * Math.min(1, b.speed / 5)) - Math.max(input.brake * 6.5, skid ? 3.6 : 0) - 0.12 - b.speed * (onRoad ? 0.03 : 0.16);
   // brake still held after stopping: the rider walks the bike backwards, slowly
   const back = !!input.back && !down && !input.throttle && !skid && b.speed <= 0 && b.height === 0; b.still = back ? b.still + dt : 0;
-  if (b.speed < 0 || b.still > .3) b.speed = back ? Math.max(-1.9, b.speed - 2.4 * dt) : Math.min(0, b.speed + 6 * dt); else b.speed = Math.max(0, b.speed + a * dt);
+  if (b.speed < 0 || b.still > .3) b.speed = back ? Math.max(-2.8, b.speed - 4 * dt) : Math.min(0, b.speed + 6 * dt); else b.speed = Math.max(0, b.speed + a * dt);
   const turnTo = input.steer - b.hand; b.hand += Math.sign(turnTo) * Math.min(Math.abs(turnTo), dt * (input.steer * b.hand < 0 || !input.steer ? 6 : 3.4));      // a tap nudges the bars, holding the key turns them all the way
   const want = b.hand * Math.min(0.6, 5.8 / (b.speed * b.speed + 5)) * (1 - .35 * input.brake * Math.min(1, b.speed / 8));      // braking takes grip from the turn
   b.steer += (want - b.steer) * (1 - Math.exp(-dt * 10));

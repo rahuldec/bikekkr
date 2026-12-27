@@ -591,7 +591,7 @@ async function main() {
   let shoot = false; const snapshot = photographer($, () => tr('Brahma Sarovar, Kurukshetra'));
   const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('nightkey', night.next); }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
   const hush = () => { muted = !muted; label('soundkey', muted ? 'Sound: off' : 'Sound: on'); };
-  const taps = { KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
+  const taps = { KeyS: () => { if (!foot && b.speed <= 0) b.still = .3; }, KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, KeyK: change, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -605,7 +605,7 @@ async function main() {
   for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, e => { if (aim?.id === e.pointerId) aim = null; });
   // the pedals on a touch screen press the same keys as a keyboard does; a thumb may slide from one to the next
   for (const el of document.querySelectorAll('[data-key]')) {
-    let down = null; const press = to => { if (down) { held.delete(down.dataset.key); down.classList.remove('down'); } down = to; if (to) { buzz(10); to.classList.add('down'); taps[to.dataset.key]?.(); held.add(to.dataset.key); } }; el.oncontextmenu = e => e.preventDefault();
+    let down = null; const press = to => { if (down) { held.delete(down.dataset.key); down.classList.remove('down'); } down = to; if (to) { buzz(10); to.classList.add('down'); taps[to.dataset.key]?.(); held.add(to.dataset.key); } }; el.oncontextmenu = e => e.preventDefault(); el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });      // or an iPhone takes a long hold for a text selection and lets go of the pedal
     el.addEventListener('pointerdown', e => { e.preventDefault(); skip(); startEngine(); el.setPointerCapture(e.pointerId); press(el); });
     el.addEventListener('pointermove', e => { const to = down && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]'); if (to && to !== down && to.parentNode === el.parentNode && to.dataset.key !== 'KeyB') press(to); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => press(null));
@@ -709,7 +709,7 @@ async function main() {
       const t = Math.ceil(task.left), m = task.on ? Math.round(task.far(me)) : 0; $('task').hidden = !$('card').hidden && !task.on || !task.on && !task.note && !foot?.boat; if (task.on && task.limit && task.stage > 0 && t <= 30 && !hurried) { hurried = true; tell('hurry'); } label('missionkey', task.on ? 'End mission' : 'Missions');
       label('what', foot?.boat ? 'Boat ride' : task.name); if (foot?.boat) { label('goal', told || (lite ? 'The arrows steer the boat' : 'W and S for power, A and D to steer')); label('left', ''); } else if (!$('task').hidden) { label('goal', !task.on && task.won ? task.result : task.say(me, foot, !lite)); label('left', [task.limit && task.stage > 0 ? tr('{0} left', clockText(t)) : '', task.on && rival?.job === task ? tr('beat {0}', clockText(rival.seconds)) : '', m > GHAT ? tr('{0} m', m) : ''].filter(Boolean).join(' · ')); }
     }
-    if (tick % 5 === 0) { $('kmh').textContent = Math.round((foot?.boat ? boat.speed : Math.abs(b.speed)) * 3.6); label('gear', b.speed < 0 ? 'R' : b.speed < .3 ? 'N' : String(b.gear + 1)); }
+    if (tick % 5 === 0) { label('brakeword', b.speed < .3 ? 'Reverse' : 'Brake'); $('kmh').textContent = Math.round((foot?.boat ? boat.speed : Math.abs(b.speed)) * 3.6); label('gear', b.speed < 0 ? 'R' : b.speed < .3 ? 'N' : String(b.gear + 1)); }
     if (tick++ % 15 === 0) {
       const kept = []; for (const [m, x, y, r, from] of far) { const d = Math.hypot(x - camera.position.x, y + camera.position.z, camera.position.y); const { tall, wide } = m.userData; m.userData.seems = tall ? tall / Math.max(1, d - wide) : 9; m.userData.inReach = d < r; m.visible = d >= from && d < (from < 0 ? r : r * (flight < .97 ? 4 : 1)) && (m.userData.seems > .0035 || from); if ((m.visible || m.userData.inReach && from > 0) && away.has(m)) kept.push(m); }
       inRange.children = kept;

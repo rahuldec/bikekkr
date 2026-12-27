@@ -24,7 +24,7 @@ assert.equal(b.speed, 0);
 }
 {                                                             // reverse: brake to a stop, keep holding, and the bike backs up at walking pace
   const s = { throttle: 0, brake: 1, back: true, steer: 0 }, r = newBike(0, 0, 0); r.speed = 5; let least = 9; for (let i = 0; i < 55; i++) { step(r, s, open, true, 1 / 60); least = Math.min(least, r.speed); } const top = r.y; assert(least === 0, 'stops first');
-  for (let i = 0; i < 240; i++) step(r, s, open, true, 1 / 60); assert(r.speed < -1.5 && r.speed >= -1.9 && r.y < top - 4, 'then backs up');
+  for (let i = 0; i < 240; i++) step(r, s, open, true, 1 / 60); assert(r.speed < -1.5 && r.speed >= -2.8 && r.y < top - 4, 'then backs up');
   for (let i = 0; i < 60; i++) step(r, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert.equal(r.speed, 0); for (let i = 0; i < 60; i++) step(r, { throttle: 1, brake: 0, steer: 0 }, open, true, 1 / 60); assert(r.speed > 1.5, 'and rides on');
   const c = newBike(0, 0, 0); for (let i = 0; i < 180; i++) step(c, { ...s, steer: 1 }, open, true, 1 / 60); assert(c.heading < -.1, 'steers the right way round');
   const w = new Lines(20); w.add(-50, -4, 50, -4); const h = newBike(0, 0, 0); for (let i = 0; i < 900; i++) step(h, s, w, true, 1 / 60); assert(h.y > -3.6, 'never backs through a wall');
@@ -176,9 +176,9 @@ import { Foot, WALK, RUN } from './site/foot.js';
   c = one(0, 9); const run = { ...me, speed: 12 }; for (let i = 0; i < 150; i++) { run.y += .2; c.update(1 / 60, run); } assert(c.cries.some(x => x.why === 'near'), 'shouts after jumping aside');
   let met = 0; for (let k = 0; k < 40; k++) { c = one(1, 2); for (let i = 0; i < 400; i++) c.update(1 / 60, { ...me, foot: true }); met += c.cries.filter(x => x.why === 'ram').length; } assert(met > 8 && met < 36, 'some say Ram Ram');
 }
-{                                                             // dogs: some run barking beside a passing bike, never under it, and end up at home again
+{                                                             // dogs: some run barking beside a passing bike, never under it, do not give up while you ride or stop, and go home once you get off
   const none = new Traffic(STREET, 0, rnd); let chases = 0, barks = 0, near = 9;
-  for (let k = 0; k < 40; k++) { const c = new Crowd({ man: [], woman: [], cow: [], dog: [[13520 + 45, -1600, k * 20]] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -185, heading: 0, speed: 8 }; let ran = false; for (let i = 0; i < 2700; i++) { c.update(1 / 60, me); if (i < 420) me.y += me.speed / 60; else me.speed = 0; const a = c.list[0]; if (!a) break; a.rest = Math.min(a.rest, ran ? 99 : 0); if (a.chase > 0) { ran = true; near = Math.min(near, Math.hypot(a.x - me.x, a.y - me.y)); } } if (ran) { chases++; const [a] = [...c.cells.values()].flat(); assert(Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 12, 'goes home'); } barks += c.cries.filter(x => x.why === 'bark').length; }
+  for (let k = 0; k < 40; k++) { const c = new Crowd({ man: [], woman: [], cow: [], dog: [[13520 + 45, -1600, k * 20]] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -185, heading: 0, speed: 8 }; let ran = false; for (let i = 0; i < 2700; i++) { c.update(1 / 60, me); if (i < 420) me.y += me.speed / 60; else me.speed = 0; const a = c.list[0]; if (!a) break; if (ran && i < 900) assert(a.chase > 0, 'keeps chasing'); if (i === 899 && ran) assert(Math.hypot(a.x - me.x, a.y - me.y) < 4, 'waits beside you'); if (i === 900) me.foot = true; a.rest = Math.min(a.rest, ran ? 99 : 0); if (a.chase > 0) { ran = true; near = Math.min(near, Math.hypot(a.x - me.x, a.y - me.y)); } } if (ran) { chases++; const [a] = [...c.cells.values()].flat(); assert(Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 12, 'goes home'); } barks += c.cries.filter(x => x.why === 'bark').length; }
   console.log('dogs:', { chases, barks, near: +near.toFixed(2) }); assert(chases > 5 && barks > chases && near > .9);
 }
 {                                                             // walking the road over the water, past a bank with steps, never throws anyone back to the bank

@@ -3,7 +3,7 @@ const PEOPLE = 150, COWS = 200;
 
 export class Crowd {
   constructor(life, walls, traffic, count, reach = 1, rnd = Math.random) {
-    Object.assign(this, { walls, traffic, count, reach, rnd, list: [], walkers: [], onRoad: [], cries: [], cells: new Map(), clock: 0, scan: 0 });      // cries: who called out and why; the sound takes them away
+    Object.assign(this, { walls, traffic, count, reach, rnd, list: [], walkers: [], onRoad: [], cries: [], cells: new Map(), strays: new Set(), clock: 0, scan: 0 });      // cries: who called out and why; the sound takes them away
     for (const kind of ['man', 'woman', 'cow', 'dog']) for (const [x, y, a] of life[kind] ?? []) {
       const t = a * Math.PI / 180, o = this.make(kind, x / 10, y / 10, -Math.sin(t), Math.cos(t)); o.home = [o.x, o.y, o.hx, o.hy]; o.timer = rnd() * 12;
       this.keep(o);
@@ -49,6 +49,7 @@ export class Crowd {
       this.scan = .5; this.walkers = this.walkers.filter(a => Math.hypot(a.x - me.x, a.y - me.y) < 175 * this.reach); this.list = [...this.walkers];
       const R = COWS * this.reach, c = Math.floor;
       for (let i = c((me.x - R) / 100); i <= c((me.x + R) / 100); i++) for (let j = c((me.y - R) / 100); j <= c((me.y + R) / 100); j++) for (const a of this.cells.get(i + ',' + j) ?? []) if (Math.hypot(a.x - me.x, a.y - me.y) < (a.kind === 'cow' ? COWS : PEOPLE) * this.reach) this.list.push(a);
+      for (const a of this.strays) if (!this.list.includes(a)) this.list.push(a);      // dogs that ran far from where they live
     }
     if (this.walkers.length < this.count) this.spawn(me, 95 * this.reach, 160 * this.reach);
     const mx = Math.sin(me.heading), my = Math.cos(me.heading);
@@ -64,7 +65,7 @@ export class Crowd {
       if (dog) this.after(a, me, dt);
       let gx = 0, gy = 0, want = 0;
       if (a.run > 0) { gx = a.rx; gy = a.ry; want = 3.6; }
-      else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; gx = me.x + my * s - a.x; gy = me.y - mx * s - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(9, me.speed + d); gx /= d; gy /= d; }      // beside the bike, never under it
+      else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; const o = a.look * 3 - 2; gx = me.x + my * s + mx * o - a.x; gy = me.y - mx * s + my * o - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(13, Math.abs(me.speed) + d); gx /= d; gy /= d; if (Math.abs(me.speed) < .5 && d < .8) { want = 0; a.fx = me.x - a.x; a.fy = me.y - a.y; } }      // beside the bike, never under it
       else if (a.follow && !me.boat && Math.hypot(a.x - me.x, a.y - me.y) < 40) { gx = me.x - a.x; gy = me.y - a.y; const d = Math.hypot(gx, gy) || 1; if (d > (me.car ? 2.2 : 1.7)) { want = Math.min(3.2, 1 + d * .35); gx /= d; gy /= d; } else { a.fx = gx; a.fy = gy; gx = gy = 0; } }      // coming along for a lift
       else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
@@ -107,13 +108,14 @@ export class Crowd {
     }
     this.onRoad = this.list.filter(a => a.road);
   }
-  // now and then a dog runs barking beside a passing bike, three at most, and trots home again
+  // a dog runs barking beside a passing bike, three at most, and keeps at it, waiting when you wait, until you get off or leave it far behind; then it trots home
   after(a, me, dt) {
     a.rest -= dt; const d = Math.hypot(a.x - me.x, a.y - me.y);
     if (a.chase > 0) {
-      a.chase -= dt; if ((a.yap -= dt) < 0) { a.yap = .35 + this.rnd() * .55; this.cries.push({ a, why: 'bark' }); }
-      if (a.chase <= 0 || me.foot || me.fall > 0 || me.speed < 2 || d > 22 || Math.hypot(a.x - a.home[0], a.y - a.home[1]) > 60) { a.chase = 0; a.rest = 14; a.goal = [a.home[0], a.home[1]]; a.timer = 40; a.hurry = 2.2; }
-    } else if (a.rest < 0 && !me.foot && !me.level && me.speed > 3 && me.speed < 18 && d < 18 && this.rnd() < dt * 1.3 && this.list.filter(o => o.chase > 0).length < 3) { a.chase = 5 + this.rnd() * 4; a.yap = 0; }
+      a.chase += dt; a.stare = .5; if ((a.yap -= dt) < 0) { a.yap = (.35 + this.rnd() * .55) * (a.chase > 8 ? 4 : 1); this.cries.push({ a, why: 'bark' }); }
+      if (me.foot || me.level || d > 60) { a.chase = 0; a.rest = 14; a.goal = [a.home[0], a.home[1]]; a.timer = 40; a.hurry = 2.2; }
+    } else if (a.rest < 0 && !me.foot && !me.level && me.speed > 3 && me.speed < 18 && d < 18 && this.rnd() < dt * 1.3 && this.list.filter(o => o.chase > 0).length < 3) { a.chase = dt; a.yap = 0; this.strays.add(a); }
+    else if (this.strays.has(a)) { const far = Math.hypot(a.x - a.home[0], a.y - a.home[1]); if (far > 3 && d > 90) [a.x, a.y] = a.home; if (far < 3 || d > 90) this.strays.delete(a); else a.goal ??= [a.home[0], a.home[1]]; }      // out of sight, it is simply home
   }
   unstick(a) { for (let k = 0; k < 2; k++) { const h = this.walls.nearest(a.x, a.y, a.r); if (!h || !h.d) return; a.x = h.x + (a.x - h.x) / h.d * a.r; a.y = h.y + (a.y - h.y) / h.d * a.r; } }
   bump(b) {                                                   // the player is stopped by a cow and slowed by a person, who steps back
