@@ -1,4 +1,4 @@
-"""Makes site/sounds/*.mp3: the voices are Kokoro (offline), everything else is computed here. Run with the Kokoro venv, then ffmpeg does the mp3s. Name sounds after it to make only those."""
+"""Makes site/sounds/*.mp3, all but chant.mp3 (a real aarti, see credits.txt): the voices are Kokoro (offline), everything else is computed here. Run with the Kokoro venv, then ffmpeg does the mp3s. Name sounds after it to make only those."""
 import os, re, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, sosfiltfilt, resample
@@ -11,7 +11,6 @@ GITA = {'gita1': 'यदा यदा हि धर्मस्य ग्ला�
 SHYAM = ('हारे का सहारा', 'बाबा श्याम हमारा')
 JAI = 'हर हर महादेव!'
 TALK = {k: (v, t) for k, v, t in re.findall(r"(\w+): \['(h\w+)', '([^']+)'", open(os.path.join(os.path.dirname(OUT), 'talk.js'), encoding='utf-8').read())}
-CHANT = 'ॐ नमो भगवते वासुदेवाय।'
 band = lambda x, lo, hi: sosfilt(butter(2, [lo, hi], 'band', fs=R, output='sos'), x)
 low = lambda x, hz: sosfiltfilt(butter(2, hz, fs=R, output='sos'), x)
 
@@ -20,7 +19,7 @@ def voices():
     from mlx_audio.tts.models.kokoro.pipeline import KokoroPipeline
     name = 'mlx-community/Kokoro-82M-bf16'; pipe = KokoroPipeline(lang_code='h', model=load_model(name), repo_id=name)
     say = lambda text, voice, speed=1.: np.concatenate([np.asarray(r.audio).reshape(-1) for r in pipe(text, voice=voice, speed=speed)])
-    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(CHANT, v, .62) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, 'hm_omega', .78) for k, t in GITA.items()}, [[say(t, v, .8) for t in SHYAM] for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, v) for k, (v, t) in TALK.items()}
+    return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, 'hm_omega', .78) for k, t in GITA.items()}, [[say(t, v, .8) for t in SHYAM] for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, v) for k, (v, t) in TALK.items()}
 
 def trim(x):
     on = np.where(np.abs(x) > .02 * np.abs(x).max())[0]; return x[max(0, on[0] - 400):on[-1] + 1800]
@@ -41,20 +40,6 @@ def bell(hz, seconds, parts=((.5, .5, 1.), (1, 1, .8), (1.19, .55, .6), (1.5, .4
 
 def put(to, x, at, loud=1.):                                 # loops wrap round, so tails carry over the join
     i = (int(at * R) + np.arange(len(x))) % len(to); np.add.at(to, i, x * loud)
-
-def chant(raw):
-    beat, bars = .625, 4; long = beat * 8; out = np.zeros(int(long * bars * R)); sa = 138.6; T = [np.array(p) for p in ([1, 1, 9/8, 9/8, 5/4, 9/8, 1, 1], [1, 1, 9/8, 5/4, 3/2, 5/4, 9/8, 9/8], [3/2, 3/2, 5/3, 3/2, 5/4, 5/4, 9/8, 9/8], [5/4, 9/8, 9/8, 1, 5/6, 1, 1, 1])]
-    for b, tune in enumerate(T):
-        for k, x in enumerate(raw):
-            for off in (0, .035): put(out, sung(x, sa * (1 if k < 2 else 2) * tune * (1 + (k - 1.5) * .003 + off * .06), long - .55), b * long + off + k * .012, .2)
-    t = np.arange(len(out)) / R; reed = sum(((t * round(f * len(out) / R) / (len(out) / R)) % 1 * 2 - 1) * a for f, a in ((sa, .5), (sa * 1.5, .3), (sa * 2, .35), (sa * 2.004, .3))); out += low(reed, 1500) * .045
-    for i in range(bars * 16):
-        put(out, bell(2350, .5, ((1, 1, .5), (1.51, .6, .4), (2.3, .4, .3))), i * beat / 2, .035 if i % 2 else .075)          # hand cymbals
-        if i % 2 == 0: put(out, bell(880, 1.4), i * beat / 2 + .01, .03)                                                       # the priest's bell
-        if i % 8 in (0, 3, 6): s = np.arange(int(.35 * R)) / R; put(out, np.sin(2 * np.pi * (70 * s + 5 * (1 - np.exp(-s * 30)))) * np.exp(-s * 13), i * beat / 2, .3)
-    wet = out.copy()                                         # open air over water: a few late echoes
-    for d, a in ((.09, .3), (.17, .22), (.31, .16), (.47, .1)): wet += np.roll(out, int(d * R)) * a
-    return wet
 
 def flute():                                                 # for the boat: a bansuri wandering through raag Yaman over a tanpura, 48 seconds that close on themselves
     long = 48.; out = np.zeros(int(long * R)); sa = 277.2; S = dict(n=15/16, S=1, R=9/8, G=5/4, M=45/32, P=3/2, D=5/3, N=15/8, s=2, r=9/4, g=5/2)      # n is the note below sa; s, r, g are an octave up
@@ -215,14 +200,20 @@ def wings():
 def foot(wet):
     t = np.arange(int(.22 * R)) / R; x = rng.normal(size=len(t)); return band(x, 300, 2600) * np.exp(-t * 17) * np.minimum(1, t * 60) if wet else low(x, 900) * np.exp(-t * 60) * 1.4 + band(x, 1500, 4000) * np.exp(-((t - .05) / .022) ** 2) * .16
 
+def siren():                                                 # a police wail: up and down twice, through a horn
+    n = 8 * R; t = np.arange(n) / R; f = 950 + 420 * np.sin(2 * np.pi * t / 4 - np.pi / 2); f *= round(np.sum(f) / R) / (np.sum(f) / R); ph = np.cumsum(f) / R; x = np.tanh(2.2 * np.sin(2 * np.pi * ph)); return x + .5 * band(x, 1800, 4200)
+
+def loudhailer(x):                                           # a voice over the jeep's loudspeaker: thin, squeezed, with a slap off the walls
+    x = trim(x); x = np.tanh(band(x / np.abs(x).max(), 480, 3300) * 5); y = np.concatenate([x, np.zeros(R // 3)]); y[int(.12 * R):][:len(x)] += .28 * x[:len(y) - int(.12 * R)]; return y
+
 def save(name, x, loop=False, peak=.8, rate='48k'):
     x = x / np.abs(x).max() * peak
     if loop: x = np.concatenate([x, x[:R // 2]])              # game: loops from .1 s to .1 s + its length, clear of the silence mp3 adds at both ends
     with tempfile.NamedTemporaryFile(suffix='.wav') as f: sf.write(f.name, x, R); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-ac', '1', '-b:a', rate, f'{OUT}/{name}.mp3'], check=True)
     print(f'{name:9} {len(x) / R:5.1f}s rms {np.sqrt(np.mean(x ** 2)):.3f} {os.path.getsize(f"{OUT}/{name}.mp3") // 1024} KB')
 
-os.makedirs(OUT, exist_ok=True); lines, raw, jai, gita, shyam, talk = voices(); LOOP = {'chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'}
-MAKE = {**{k: lambda x=x: trim(x) for k, x in talk.items()}, 'dhol': dhol, 'rain': rain, 'boom': boom, 'coin': coin, 'jai': lambda: together(jai), 'shankh': shankh, **{k: lambda x=x: shout(x) for k, x in lines.items()}, 'chant': lambda: chant(raw), 'murmur': lambda: murmur([lines[k] for k in list(SHOUTS)[:11]]), 'water': water, 'birds': birds, 'crickets': crickets, 'flute': flute,
+os.makedirs(OUT, exist_ok=True); lines, jai, gita, shyam, talk = voices(); LOOP = {'siren', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'}
+MAKE = {**{k: lambda x=x: trim(x) for k, x in talk.items()}, **{k: lambda x=x: loudhailer(x) for k, x in talk.items() if k.startswith('cop')}, 'siren': siren, 'dhol': dhol, 'rain': rain, 'boom': boom, 'coin': coin, 'jai': lambda: together(jai), 'shankh': shankh, **{k: lambda x=x: shout(x) for k, x in lines.items()}, 'murmur': lambda: murmur([lines[k] for k in list(SHOUTS)[:11]]), 'water': water, 'birds': birds, 'crickets': crickets, 'flute': flute,
         'bell': lambda: bell(196, 5), 'goose': goose, 'wings': wings, 'bark1': lambda: bark(560), 'bark2': lambda: np.concatenate([bark(520), bark(610, .15)]), 'step': lambda: foot(False), 'splash': lambda: foot(True),
         **{k: lambda x=x: speaker(x) for k, x in gita.items()}, 'kirtan': lambda: kirtan(shyam), 'city': city, 'moo1': lambda: moo(150), 'moo2': lambda: moo(118), 'peacock': peacock, 'crow': crow, 'train': train}
 for k in sys.argv[1:] or MAKE: save(k, MAKE[k](), k in LOOP)

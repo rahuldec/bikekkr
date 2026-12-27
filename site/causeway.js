@@ -40,7 +40,7 @@ export function banners({ join, box, scatter }, lamps) {
   scatter(g, lamps, 200, 220, cloth); scatter(join([TOP, LOW].map(y => [box(.03, .03, 1.62), '#c9b36a', 0, y])), lamps, 200, 220);
 }
 
-export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, walls, lay, Mesher }, bench, sit, rnd) {
+export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, iron, walls, lay, Mesher }, bench, sit, rnd) {
   const kerbs = [], lamps = [[], []], tar = new Mesher(), walk = new Mesher(), lines = new Mesher();
   CAUSEWAY.forEach(([[ax, ay], [bx, by], half], n) => {
     const L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dy = (by - ay) / L, turn = Math.atan2(dy, dx), at = (u, o) => [ax + dx * u + dy * o, ay + dy * u - dx * o];   // o to the right when looking from A to B
@@ -72,7 +72,7 @@ export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, sc
   lay(walk, 4, 'paving', 1.7); lay(tar, 5, 'road', 3.2, { roughness: .82, patchy: .15, strength: .8 }); lay(lines, 6, 'road', 3.2);
   scatter(join([[box(.98, .24, .22), T, 0, .02]]), kerbs, 120, 260, tinted(.85, 0));
   banners({ join, box, scatter }, lamps[0]);      // the other posts carry loudspeakers
-  lamps.forEach(l => shineOn(l, 0, 3.8, -.84, '#ffe2b0', 1.2, 15)); lamps.forEach((l, i) => scatter(join(lamp({ rod, ball, lathe, tube }, 1, i)), l, 200, 420));
+  lamps.forEach(l => shineOn(l, 0, 3.8, -.84, '#ffe2b0', 1.2, 15)); lamps.forEach((l, i) => scatter(join(lamp({ rod, ball, lathe, tube }, 1, i)), l, 200, 420, iron));
 }
 
 // one stretch of railing: white posts and top rail, with a woven lattice whose colour changes along the road

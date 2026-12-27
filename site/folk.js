@@ -10,7 +10,7 @@ export const MEN = ['boy', 'clerk', 'kurta', 'farmer', 'elder'], WOMEN = ['girl'
 const BONES = 21, RUNS = 24, lite = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
 export const now = { value: 0 };                              // seconds, for blinking eyes; people.js keeps it going
 // how each one's face is: hair colour, how much moustache and beard, how thick the brows; -1 leaves it to chance, so that no two men in a crowd need look alike
-const DARK = [.022, .015, .012], FACE = { hero: [DARK, .8, .5, 1], elder: [[.5, .48, .45], 1, .85, 1], farmer: [DARK, 1, .22, 1], girl: [DARK, 0, 0, .8], mother: [DARK, 0, 0, .8], granny: [[.32, .3, .29], 0, 0, .6] };
+const DARK = [.022, .015, .012], FACE = { police: [DARK, 1, .12, 1], hero: [DARK, .8, .5, 1], elder: [[.5, .48, .45], 1, .85, 1], farmer: [DARK, 1, .22, 1], girl: [DARK, 0, 0, .8], mother: [DARK, 0, 0, .8], granny: [[.32, .3, .29], 0, 0, .6] };
 
 // a jog, built joint by joint, as degrees through one stride from when that foot lands: the thigh from hanging straight, the knee's bend, the ankle's lift
 const THIGH = [[0, 36], [.14, 18], [.33, -22], [.42, -20], [.6, 22], [.76, 52], [.88, 49]], KNEE = [[0, 22], [.13, 42], [.31, 16], [.42, 48], [.58, 104], [.68, 108], [.8, 78], [.92, 28]], ANKLE = [[0, -4], [.16, 24], [.33, -24], [.45, -20], [.7, 0], [.88, 4]];
@@ -41,6 +41,21 @@ function running(joints, all, clips) {
     set(i); const y = [-1, 0, 0, 1].reduce((s, k) => s + drop[(i + k + RUNS) % RUNS], 0) / 4; for (const x of X) x.y -= y; body.write();
     for (let c = 0; c < w; c++) all[(clips.run[0] + i) * w + c] = toHalfFloat(cells[c]);
   }
+}
+
+// a police officer is the clerk in khaki, with a cap and a belt that move with him. Ring by ring: height, middle z, half width, half depth, then the cell of colour (see police.webp)
+const KIT = [[4, [[1.6, .046, .087, .112, 4], [1.632, .046, .088, .114, 4], [1.633, .046, .087, .113, 0], [1.672, .042, .099, .122, 0], [1.694, .044, .092, .114, 0], [1.704, .046, .03, .04, 0], [1.705, .046, .001, .001, 0]]], [0, [[.955, .032, .001, .001, 1], [.955, .032, .188, .143, 1], [.995, .035, .185, .145, 1], [.995, .035, .001, .001, 1]]]];
+function uniform(g) {
+  const at = [], uv = [], bone = [], ix = [], old = g.attributes.position.count, N = 20, corner = (p, cell, b) => { at.push(...p); uv.push(945 / 1024, (45 + cell * 60) / 1024); bone.push(b); return old + bone.length - 1; };
+  for (const [b, rings] of KIT) { const first = old + bone.length; for (const [y, z, w, d, cell] of rings) for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI; corner([Math.sin(a) * w, y, z + Math.cos(a) * d], cell, b); } for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < N; i++) { const p = first + r * N + i, q = first + r * N + (i + 1) % N; ix.push(p, q, p + N, q, q + N, p + N); } }
+  const quad = (b, cell, ps) => { const [p, q, r, s] = ps.map(c => corner(c, cell, b)); ix.push(p, q, r, p, r, s); };
+  for (let i = 0; i < 6; i++) { const e = k => { const a = (k / 6 - .5) * 2; return [[Math.sin(a) * .086, 1.612, .046 + Math.cos(a) * .111], [Math.sin(a) * .092, 1.597, .046 + Math.cos(a) * .165]]; }, [p, q] = e(i), [r, s] = e(i + 1); quad(4, 4, [p, q, s, r]); }      // the peak
+  quad(4, 2, [[-.016, 1.636, .164], [.016, 1.636, .164], [.016, 1.668, .169], [-.016, 1.668, .169]]); quad(0, 2, [[-.024, .957, .182], [.024, .957, .182], [.024, .993, .185], [-.024, .993, .185]]);
+  const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setIndex(ix.map(i => i - old)); shape.computeVertexNormals(); const nor = shape.attributes.normal.array, n = bone.length, h = new THREE.BufferGeometry();
+  const grown = (name, size, more) => { const a = g.attributes[name], all = new a.array.constructor((old + n) * size); all.set(a.array); more(all, old * size); h.setAttribute(name, new THREE.BufferAttribute(all, size, a.normalized)); }, set = (all, from, size, i, vals) => vals.forEach((v, k) => { all[from + i * size + k] = v; });
+  grown('position', 4, (all, from) => { for (let i = 0; i < n; i++) set(all, from, 4, i, [1, .2, 1].map((o, k) => Math.round((at[i * 3 + k] + o) / 2.4 * 65535))); }); grown('normal', 4, (all, from) => { for (let i = 0; i < n; i++) set(all, from, 4, i, [0, 1, 2].map(k => Math.round(nor[i * 3 + k] * 127))); });
+  grown('uv', 2, (all, from) => uv.forEach((v, i) => { all[from + i] = Math.round(v * 65535); })); grown('boneAt', 4, (all, from) => bone.forEach((b, i) => { all[from + i * 4] = b; })); grown('boneBy', 4, (all, from) => bone.forEach((b, i) => { all[from + i * 4] = 255; }));
+  const all = new Uint16Array(g.index.count + ix.length); all.set(g.index.array); all.set(ix, g.index.count); h.setIndex(new THREE.BufferAttribute(all, 1)); return h;
 }
 
 // clips are recorded a few poses a second; this fills in poses between them along a curve, so nobody moves in little jerks
@@ -79,6 +94,7 @@ export async function loadFolk(base = './people/') {
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, l.ix, l.t * 3), 1)); return g;
     }) };
   }));
+  const khaki = await pics.loadAsync('police.webp'); khaki.colorSpace = THREE.SRGBColorSpace; khaki.flipY = false; khaki.anisotropy = 4; people.police = { ...people.clerk, name: 'police', map: khaki, lods: people.clerk.lods.map(uniform) };
   return { clips, people };
 }
 

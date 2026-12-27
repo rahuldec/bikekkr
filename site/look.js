@@ -60,9 +60,11 @@ export function photo(name, metres, { flat = false, bump = 1, strength = 1, patc
         ${flat ? `pc = mix(texture2D(pMap, pq.xz).rgb, texture2D(pMap, pq.zx * .37 + .3).rgb, .4) / pMean;
         pc *= mix(1., texture2D(pMap, pq.xz * .053, 2.).g / pMean.g, ${patchy.toFixed(2)});` : `pc = (texture2D(pMap, pq.zy).rgb * pw.x + texture2D(pMap, pq.xz).rgb * pw.y + texture2D(pMap, pq.xy).rgb * pw.z) / pMean;
         pc *= mix(1., texture2D(pMap, (pq.xz + pq.y) * .11, 1.).g / pMean.g, .5);`}
-        diffuseColor.rgb *= mix(vec3(1.), pc, ${strength.toFixed(2)});
+        ${lite ? '' : `// close by, the same photo again much smaller: grain where the big one goes soft
+        float pNear = 1. - smoothstep(2.5, 11., length(vViewPosition)); if (pNear > 0.) { vec3 pf = ${flat ? 'texture2D(pMap, pq.xz * 5.3 + .2).rgb' : 'texture2D(pMap, pq.zy * 4.7).rgb * pw.x + texture2D(pMap, pq.xz * 4.7).rgb * pw.y + texture2D(pMap, pq.xy * 4.7).rgb * pw.z'}; pc *= mix(vec3(1.), pf / pMean, .55 * pNear); }`}
+        float pTone = clamp(pc.g, .5, 1.5); diffuseColor.rgb *= mix(vec3(1.), pc, ${strength.toFixed(2)});
         ${flat ? 'vec2 pw2 = vWP.xz; float pool = wet * smoothstep(.05, .42, sin(pw2.x * .83 + sin(pw2.y * .71) * 1.4) * sin(pw2.y * .57 + sin(pw2.x * .39) * 1.9) + .22 * sin(pw2.x * 2.3 + pw2.y * 1.7)); diffuseColor.rgb *= 1. - .4 * wet - .2 * pool;' : 'diffuseColor.rgb *= 1. - .16 * wet;'}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (flat ? 'roughnessFactor = mix(roughnessFactor, mix(.42, .06, pool), wet);' : 'roughnessFactor *= 1. - .35 * wet;'))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.3 - .38 * pTone), .05, 1.);\n' + (flat ? 'roughnessFactor = mix(roughnessFactor, mix(.42, .06, pool), wet);' : 'roughnessFactor *= 1. - .35 * wet;'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 N = normalize((vec4(normal, 0.) * viewMatrix).xyz);
         ${flat ? `vec3 t = texture2D(pNor, pq.xz).xyz * 2. - 1.; t.xy *= 1. - .9 * pool; N = normalize(vec3(t.x * ${bump.toFixed(2)} + N.x, N.y, t.y * ${bump.toFixed(2)} + N.z));` : `vec3 a = texture2D(pNor, pq.zy).xyz * 2. - 1., b = texture2D(pNor, pq.xz).xyz * 2. - 1., c = texture2D(pNor, pq.xy).xyz * 2. - 1.;

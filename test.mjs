@@ -274,6 +274,17 @@ console.log('boat ok');
   let was = moment(0); for (let t = .02; t < ROUND - .02; t += .02) { const m = moment(t); assert(m.lap >= 0 && m.lap < 1 && m.hail >= 0 && m.hail <= 1 && m.turn >= was.turn - 1e-9 && m.turn - was.turn < .06); was = m; } assert(Math.abs(was.turn - 2 * Math.PI) < .01);      // the priests turn once round to all four sides, smoothly
   console.log('aarti and smooth clips ok');
 }
+{                                                             // the police: slow riders are left alone; a fast one is chased, caught when he stops, and lost when he gets far enough away; the jeep never goes through a wall
+  const { Police, FAST } = await import('./site/police.js'), { COPS, say } = await import('./site/talk.js'), all = () => true, run = (p, me, speed, seconds, each = () => {}) => { const news = []; for (let i = 0; i < seconds * 60; i++) { me.speed = speed; me.y += speed / 60; const n = p.update(1 / 60, me); if (n) news.push(n); each(); } return news; };
+  assert(run(new Police(new Lines(20), all), { x: 0, y: 0 }, FAST - 1, 90).length === 0, 'inside the limit nobody comes');
+  let p = new Police(new Lines(20), all), me = { x: 0, y: 0 }; assert(run(p, me, FAST + 2, 12)[0] === 'chase' && p.units[0].siren); let least = 99; const got = run(p, me, 0, 9, () => { least = Math.min(least, me.y - p.units[0].y); }); assert(got.at(-1) === 'caught' && least > 5 && least < 11, `stops behind him: ${got} ${least}`); assert(p.held && !p.on);
+  p.end(20); assert(!p.stars && !p.units[0].siren && run(p, me, FAST + 3, 15).length === 0, 'left alone for a while'); 
+  p = new Police(new Lines(20), all); me = { x: 0, y: 0 }; assert(run(p, me, 28, 60).includes('lost'), 'flat out he gets away');
+  p = new Police(new Lines(20), all); me = { x: 0, y: 0 }; assert(run(p, me, FAST + .3, 60).includes('caught'), 'at 80 they box him in');
+  const gap = new Lines(20); gap.add(-9, 600, -.7, 600); gap.add(.7, 600, 9, 600); p = new Police(gap, all); me = { x: 0, y: 0 }; let through = 0; const news = run(p, me, FAST + 2, 45, () => { if (p.stars) for (const u of p.units) if (Math.abs(u.y - 600) < .5) through++; }); assert(news[0] === 'chase' && !through && p.units[0].y < 599, `a gap for a bike stops a jeep: ${news} ${through}`);
+  p = new Police(new Lines(20), all); me = { x: 0, y: 0 }; run(p, me, FAST + 2, 12); me.x += 400; run(p, me, 0, 1); assert(!p.stars && !p.units.length, 'gone when the player lands elsewhere'); for (const k of Object.keys(COPS)) assert(say(COPS, k).hindi);
+  console.log('police ok');
+}
 {                                                             // every sound the game asks for is there
   const names = readFileSync('site/ambience.js', 'utf8').split('\n').slice(1, 3).join().match(/(?<=')\w+(?=')/g); assert(names.length > 35); for (const k of names) assert(readFileSync(`site/sounds/${k}.mp3`).length > 500, k);
   console.log('sounds ok');

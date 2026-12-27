@@ -1,5 +1,6 @@
 // What use and weather leave on the banks of Brahma Sarovar: grime on the stone, splashed water by the steps, fallen leaves and petals, weeds at the foot of the walls.
 import * as THREE from 'three';
+import { lite } from './look.js';
 
 const NOISE = `float wHash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(wHash(i), wHash(i + vec2(1., 0.)), f.x), mix(wHash(i + vec2(0., 1.)), wHash(i + 1.), f.x), f.y); }
@@ -16,6 +17,41 @@ export function worn(m) {                                      // for a flat pho
         diffuseColor.rgb *= 1. - spot * .5 * far; }`);
   };
   m.customProgramCacheKey = () => key() + 'worn'; return m;
+}
+
+// for a photo() stone that stands upright and lies flat in one: floors laid in slabs, dirt splashed up at the foot, streaks where the rain runs down, small chips
+export function aged(m, turn) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), n = v => v.toFixed(5), cloud = lite ? 'wNoise' : 'wCloud';
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+      float aSheen = 0.; { vec3 aN = normalize(vWN); float up = smoothstep(.86, .96, aN.y), side = 1. - smoothstep(.3, .6, abs(aN.y)); vec2 g = mat2(${n(Math.cos(turn))}, ${n(Math.sin(turn))}, ${n(-Math.sin(turn))}, ${n(Math.cos(turn))}) * vWP.xz;
+        if (up > 0.) { vec2 q = g / vec2(1.2, .6); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 c = floor(q), e = min(fract(q), 1. - fract(q)) * vec2(1.2, .6); float d = min(e.x, e.y), w = max(fwidth(g.x) + fwidth(g.y), .002), see = 1. - smoothstep(.02, .09, w), luck = wHash(c + 3.);
+          float joint = (1. - smoothstep(.004, .005 + w, d)) * see, rim = (1. - smoothstep(.0, .06, d)) * see, stain = smoothstep(.45, .75, ${cloud}(g * .4 + luck * 2.)); diffuseColor.rgb *= mix(1., (.88 + .22 * luck) * (1. - .55 * joint) * (1. - .1 * rim) * (1. - .28 * stain), up); aSheen = up * (.16 * luck + .1 - .3 * joint); }
+        if (side > 0.) { float along = dot(vWP.xz, vec2(-aN.z, aN.x)), blot = ${cloud}(vec2(along * 1.3, vWP.y * 1.1)), foot = 1. - smoothstep(.0, .35 + .55 * blot, vWP.y), run = smoothstep(.52, .8, wNoise(vec2(along * 7., vWP.y * .22 + 3.))) * smoothstep(.35, .7, blot);
+          float chip = smoothstep(.79, .84, wNoise(vec2(along, vWP.y) * 7.) * .6 + blot * .4) * step(.05, vWP.y); diffuseColor.rgb *= mix(vec3(1.), vec3(.55, .49, .42), side * clamp(foot * .7 + run * .42, 0., .85)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .75 + vec3(.1, .085, .07), side * chip * smoothstep(.02, .12, diffuseColor.r));      // the plaster under the paint
+          diffuseColor.rgb *= 1. + side * (blot - .5) * .22; } }`)
+      .replace('#include <metalnessmap_fragment>', 'roughnessFactor = clamp(roughnessFactor - aSheen, .05, 1.);\n#include <metalnessmap_fragment>');
+  };
+  m.customProgramCacheKey = () => key() + 'aged'; return m;
+}
+// painted things: the shine worn unevenly and dust low down. iron: also chipped to rust, for rails, lamp posts and grilles
+export function coated(m, iron) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCoat;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vCoat = position;
+      #ifdef USE_INSTANCING
+        vCoat += fract(instanceMatrix[3].zxy * .37) * 5. * vec3(1., 0., 1.);
+      #endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCoat;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 cAt = vec2(vCoat.x + vCoat.z * .83, vCoat.y + vCoat.z * .21); float cBlot = ${lite ? 'wNoise' : 'wCloud'}(cAt * 2.3), cNear = 1. - smoothstep(5., 22., length(vViewPosition)), cRust = 0.; diffuseColor.rgb *= .9 + .2 * cBlot;
+      ${iron ? `cRust = smoothstep(.66, .7, wNoise(cAt * 23.) * .55 + cBlot * .5) * cNear; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .075, .035) * (.7 + .6 * wNoise(cAt * 60.)), cRust * clamp(.12 + diffuseColor.r * 3., 0., .85));` : ''}
+      float cDust = (1. - smoothstep(.0, .7, vCoat.y)) * (.3 + .5 * cBlot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .21), cDust * .3);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (cBlot - .5) * .5 + cRust * .5 + cDust * .3, .12, 1.);`);
+  };
+  m.customProgramCacheKey = () => key() + 'coat' + !!iron; return m;
 }
 
 export function litter({ scene, scatter, lite }, shores, runs, clear) {

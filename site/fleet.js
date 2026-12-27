@@ -93,6 +93,12 @@ export function fleet(kit, scene, traffic, badge) {
   const cane = []; let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) cane.push([rod(.03, 3.3 + rnd() * .5, 4), ['#8f9a45', '#7c8a3c', '#a69a52', '#6f7d38'][i % 4], (rnd() - .5) * 1.5, 1.35 + rnd() * .85, (rnd() - .5) * .3, one, [Math.PI / 2 + (rnd() - .5) * .06, 0, (rnd() - .5) * .06]]);
   const trolley = join([[box(1.75, .08, 3.3), '#4a3a2c', 0, .92, 0], ...both(s => [[box(.05, .55, 3.3), '#2f6f8f', s * .87, 1.2, 0], [box(1.75, .55, .05), '#2f6f8f', 0, 1.2, s * 1.64], ...[-1.1, 0, 1.1].map(z => [box(.06, .6, .07), '#d9a51e', s * .9, 1.2, z])]), [box(.12, .12, 3.4), '#33363a', 0, .8, -.2], ...cane]);
 
+  // the police jeep: the same body in white, with a blue band, its name on the sides, a light bar and a siren horn on the roof
+  const livery = join([...both(s => [[box(.02, .2, 3.5), '#1d3f94', s * .868, .74, .05], [box(.022, .045, 3.5), '#c4222a', s * .868, .61, .05]]), [box(1.16, .05, .2), INK, 0, 1.765, -.02], [box(.2, .11, .2), '#d9dcdd', 0, 1.845, -.02], [box(.46, .11, .2), '#c4161c', -.34, 1.845, -.02], [box(.46, .11, .2), '#1a3fd0', .34, 1.845, -.02], [rod(.075, .2, 12), '#8d9397', 0, 1.8, -.34, one, [Math.PI / 2, 0, 0]], [box(1.5, .09, .1), '#2a2c2e', 0, .5, -2.1], ...both(s => [[box(.09, .5, .08), '#2a2c2e', s * .42, .72, -2.12]])]);
+  const badges = document.createElement('canvas'); badges.width = 1024; badges.height = 256; const pen = badges.getContext('2d'); pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillStyle = '#fff'; pen.font = '700 92px Arial, sans-serif'; pen.fillText('HARYANA POLICE', 512, 66, 960); pen.fillStyle = '#1d3f94'; pen.font = '700 120px Mukta, "Kohinoor Devanagari", sans-serif'; pen.fillText('पुलिस', 230, 200, 420); pen.fillStyle = '#c4222a'; pen.font = '700 118px Arial, sans-serif'; pen.fillText('112', 760, 200, 420);
+  const signs = new THREE.CanvasTexture(badges); signs.colorSpace = THREE.SRGBColorSpace; signs.anisotropy = 8; const signed = new THREE.MeshStandardMaterial({ map: signs, alphaTest: .4, roughness: .45 }), sticker = (w, h, u0, v0, u1, v1, put) => { const g = new THREE.PlaneGeometry(w, h), t = g.attributes.uv; for (let i = 0; i < 4; i++) t.setXY(i, u0 + (u1 - u0) * t.getX(i), 1 - v1 + (v1 - v0) * t.getY(i)); return put(g); };
+  const stuck = [...both(s => [sticker(1.5, .19, 0, 0, 1, .5, g => g.rotateY(s * Math.PI / 2).translate(s * .883, .74, .1)), sticker(.62, .2, 0, .52, .45, 1, g => g.rotateY(s * Math.PI / 2).translate(s * .874, .95, -.2)), sticker(.42, .2, .52, .52, .98, 1, g => g.rotateY(s * Math.PI / 2).translate(s * .874, .95, .75))]), sticker(.62, .2, 0, .52, .45, 1, g => g.rotateY(Math.PI).rotateX(.06).translate(0, 1.075, -1.6).rotateX(0)), sticker(.62, .2, 0, .52, .45, 1, g => g.translate(-.3, .86, 2.05))], marks = new THREE.BufferGeometry(); { const ix = [0, 2, 1, 2, 3, 1]; for (const [name, n] of [['position', 3], ['normal', 3], ['uv', 2]]) marks.setAttribute(name, new THREE.Float32BufferAttribute(stuck.flatMap(g => [...g.attributes[name].array]), n)); marks.setIndex(stuck.flatMap((_, k) => ix.map(i => i + k * 4))); }
+
   const PAINTS = { car: ['#f1f1ee', '#c9ccce', '#f1f1ee', '#6f757a', '#b01a20', '#2a5f93', '#c9ccce'], jeep: ['#f1f1ee', '#e9e6df', '#2a2c2f', '#7d8388'], bus: ['#f0ede4'], tractor: ['#c1272d', '#1f5fae', '#c1272d'], bike: ['#16171a', '#16171a', '#7a1a20', '#1c2f55'], scooter: ['#d9d9d6', '#b3202a', '#23344f', '#8a8f94', '#1f6f7a'], rick: ['#b5121b', '#b5121b', '#b5121b', '#1f7a4a', '#1f5fae'] };
   // each piece: model, material, how far ahead of the vehicle's middle, wheelbase, colour list, wheels [disc?, x, z, radius, width]
   const four = (x, a, b, r, w) => both(s => [[1, s * x, a, r, w], [1, s * x, b, r, w]]);
@@ -103,15 +109,17 @@ export function fleet(kit, scene, traffic, badge) {
     scooter: [{ g: scooter, m: gloss, off: 0, base: 1.15, hues: PAINTS.scooter, wheels: [[1, 0, -.62, .24, .1], [1, 0, .52, .24, .1]] }],
     rick: [{ g: rick, m: gloss, off: 0, base: 1.9, hues: PAINTS.rick, wheels: [[1, 0, -1.08, .25, .1], [1, -.44, .86, .25, .1], [1, .44, .86, .25, .1]] }, { g: pane, m: clear, off: 0, base: 1.9, hues: [T] }],
     car: [{ g: hatch, m: gloss, off: 0, base: 2.36, hues: PAINTS.car, wheels: four(.63, -1.13, 1.23, .265, .16) }, { g: decals, m: print, off: 0, base: 2.36, hues: [T] }], jeep: [{ g: jeep, m: gloss, off: 0, base: 2.6, hues: PAINTS.jeep, wheels: four(.74, -1.3, 1.3, .36, .22) }], bus: [{ g: bus, m: gloss, off: 0, base: 5.2, hues: PAINTS.bus, wheels: four(1.02, -2.7, 2.5, .48, .28) }],
+    police: [{ g: jeep, m: gloss, off: 0, base: 2.6, hues: ['#f4f5f3'], wheels: four(.74, -1.3, 1.3, .36, .22) }, { g: livery, m: gloss, off: 0, base: 2.6, hues: [T] }, { g: marks, m: signed, off: 0, base: 2.6, hues: [T] }],
     tractor: [{ g: tractor, m: gloss, off: 2.1, base: 1.8, hues: PAINTS.tractor, wheels: [...both(s => [[1, s * .68, .62, .68, .34], [1, s * .6, -1.1, .36, .18]])] }, { g: trolley, m: cloth, off: -1.9, base: 1.2, hues: [T], wheels: [[1, -.72, .1, .42, .2], [1, .72, .1, .42, .2]] }],
   };
   const make = (g, m, n) => { const mesh = new THREE.InstancedMesh(g, m, n); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, new THREE.Color()); scene.add(mesh); return mesh; };
-  for (const list of Object.values(LOOK)) for (const p of list) p.mesh = make(p.g, p.m, traffic.count);
-  const wheels = [make(wire, gloss, traffic.count * 2), make(disc, gloss, traffic.count * 6)];
+  const MOST = traffic.count + 8, force = [];                   // force: the police jeeps, standing or driving
+  for (const list of Object.values(LOOK)) for (const p of list) p.mesh = make(p.g, p.m, MOST);
+  const wheels = [make(wire, gloss, MOST * 2), make(disc, gloss, MOST * 6)];
   // on the ground under each: a dark patch, a pool of headlight ahead in the evening, and the lamps themselves, brighter at the back while it slows
   const flatly = (map, hue) => new THREE.MeshBasicMaterial({ map, color: hue, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -44, fog: false });
   const pool = document.createElement('canvas'); pool.width = 64; pool.height = 128; { const g = pool.getContext('2d'), d = g.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const t = 1 - y / 127, u = Math.abs(x / 31.5 - 1) / (.3 + .7 * t), k = Math.max(0, 1 - u * u) ** 2 * Math.min(1, t * 7) * (1 - t) ** 1.4 * 255; d.data.set([k, k, k, 255], (y * 64 + x) * 4); } g.putImageData(d, 0, 0); }
-  const under = make(footprint(1, 1), contact(), traffic.count * 2), beams = make(footprint(1, 1), flatly(new THREE.CanvasTexture(pool), '#ffdf9e'), traffic.count), lamps = make(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshBasicMaterial(), traffic.count * 4); for (const m of [under, beams, lamps]) m.castShadow = m.receiveShadow = false;
+  const under = make(footprint(1, 1), contact(), MOST * 2), beams = make(footprint(1, 1), flatly(new THREE.CanvasTexture(pool), '#ffdf9e'), MOST), lamps = make(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshBasicMaterial(), MOST * 4); for (const m of [under, beams, lamps]) m.castShadow = m.receiveShadow = false;
   const board = badge('कुरुक्षेत्र - पिहोवा'); board.material.side = THREE.DoubleSide; const boards = make(board.geometry, board.material, traffic.count); boards.castShadow = false;
 
   // an Alto one can get into: the traffic's body with a door that opens, seats, lamps that light, wheels that steer, and a dashboard for the driver's view
@@ -155,20 +163,21 @@ export function fleet(kit, scene, traffic, badge) {
   };
 
   const base = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), ahead = new THREE.Vector3(), hue = new THREE.Color(), from = (l, t) => l[Math.floor(t * l.length)];
-  return { alto, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards, under, lamps], draw(camera, lit = false, dt = 0) {
+  return { alto, force, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards, under, lamps], draw(camera, lit = false, dt = 0) {
     camera.getWorldDirection(ahead);
     for (const l of Object.values(LOOK)) for (const p of l) p.mesh.count = 0; for (const w of [...wheels, boards, under, beams, lamps]) w.count = 0; riders.length = 0;
     for (const v of traffic.list) for (const [i, [clip, h, back, off, base]] of (SEATS[v.kind] ?? []).entries()) {
       const o = off ? traffic.pose(v, off, base) : v, lean = v.kind === 'bike' || v.kind === 'scooter' ? v.lean : 0, side = Math.sin(lean) * h;
       riders.push({ clip, lean, h: h * Math.cos(lean), x: o.x - o.hx * back + o.hy * side, y: o.y - o.hy * back - o.hx * side, heading: Math.atan2(o.hx, o.hy), look: (v.shirt * 7.3 + i * .37) % 1 });
     }
-    for (const v of traffic.list) for (const p of LOOK[v.kind]) {
+    for (const v of [...traffic.list, ...force]) for (const p of LOOK[v.kind]) {
       const ax = v.x - camera.position.x, az = -v.y - camera.position.z, d = Math.hypot(ax, az); if (d > 30 && ax * ahead.x + az * ahead.z < d * .35) continue;   // behind the camera
       const o = p.off ? traffic.pose(v, p.off, p.base) : v, two = v.kind === 'bike' || v.kind === 'scooter';
       base.compose(pos.set(o.x, 0, -o.y), q.setFromEuler(e.set(0, -Math.atan2(o.hx, o.hy), two ? -v.lean : 0)), size.set(1, 1, 1));
       const n = p.mesh.count++; p.mesh.setMatrixAt(n, base); p.mesh.setColorAt(n, hue.set(from(p.hues, v.look)));
       for (const [kind, x, z, r, w] of p.wheels ?? []) { const m = wheels[kind]; M.compose(pos.set(x, r, z), q.setFromEuler(e.set(-v.roll / r, 0, 0)), size.set(w, r, r)).premultiply(base); m.setMatrixAt(m.count, M); m.setColorAt(m.count++, hue.set(T)); }
-      if (p.g !== pane && p.g !== decals) {
+      if (p.g === livery && v.siren) for (const side of [-1, 1]) { const on = Math.sin(performance.now() / 95 + (side > 0 ? Math.PI : 0)) > 0, n = lamps.count++; lamps.setMatrixAt(n, M.compose(pos.set(side * .34, 1.85, -.02), q.identity(), size.set(.26, .075, .13)).premultiply(base)); lamps.setColorAt(n, on ? side > 0 ? hue.setRGB(.5, 1.2, 9) : hue.setRGB(9, .3, .2) : hue.setRGB(.05, .05, .09)); }
+      if (p.g !== pane && p.g !== decals && p.g !== livery && p.g !== marks) {
         const long = p.off < 0 ? 3.5 : v.kind === 'tractor' ? 3 : KINDS[v.kind].L, n = under.count++; under.setMatrixAt(n, M.makeScale(two ? .95 : KINDS[v.kind].W * 1.32, 1, long * 1.16).premultiply(base)); under.setColorAt(n, hue.set(T));
         if (p.off < 0) continue; if (dt) { v.brakes = Math.max(0, (v.brakes ?? 0) - dt * 3, v.speed < (v.had ?? 0) - dt * .9 ? 1 : 0); v.had = v.speed; } const slow = Math.min(1, (v.brakes ?? 0) * 2) || +(v.speed < .2 && lit);
         for (const [i, [o, h, z, a, b]] of LAMPS[v.kind].entries()) for (const s of o ? [-1, 1] : [0]) { if (i ? !lit && !slow : !lit) continue; const n = lamps.count++; lamps.setMatrixAt(n, M.compose(pos.set(s * o, h, -z), q.identity(), size.set(a, b, .022)).premultiply(base)); lamps.setColorAt(n, i ? hue.setRGB(1.1 + slow * 5, .04, .02) : hue.setRGB(6, 5.3, 3.9)); }

@@ -6,9 +6,10 @@ export const KINDS = {
   bike: { L: 2, W: .75, base: 1.25, road: 4.5, share: 38, pace: 1.1, a: 2.4 }, scooter: { L: 1.9, W: .75, base: 1.15, road: 4.5, share: 20, pace: 1, a: 2.2 },
   rick: { L: 2.9, W: 1.15, base: 1.9, road: 4.5, share: 15, pace: .62, a: 1.2 }, car: { L: 3.45, W: 1.5, base: 2.36, road: 4.5, share: 15, pace: 1, a: 2 },
   jeep: { L: 4.2, W: 1.75, base: 2.6, road: 5.5, share: 7, pace: 1, a: 1.8 }, bus: { L: 9.6, W: 2.4, base: 5.2, road: 7, share: 3, pace: .8, a: 1 }, tractor: { L: 7.4, W: 1.8, base: 1.8, road: 5.5, share: 3, pace: .5, a: .9 },
+  police: { L: 4.2, W: 1.75, base: 2.6, road: 99, share: 0, pace: 1, a: 7 },      // never in the traffic: police.js drives it
 };
 // where the lamps are on each: [out from the middle, height, how far forward, half its width, half its height], front then back
-export const LAMPS = { bike: [[0, .9, .765, .075, .045], [0, .79, -.915, .065, .032]], scooter: [[0, 1.02, .6, .08, .06], [0, .72, -.945, .055, .024]], rick: [[0, .9, 1.225, .07, .07], [.4, .62, -1.262, .05, .035]], jeep: [[.5, .87, 2.015, .12, .06], [.575, .9, -1.955, .06, .1]], bus: [[.8, .85, 4.665, .17, .08], [.945, 1, -4.625, .08, .16]], tractor: [[.19, 1.06, 1.6, .055, .055], [.6, .9, -.98, .04, .04]], car: [[.51, .68, 1.545, .045, .045], [.525, .85, -1.56, .075, .032]] };
+export const LAMPS = { bike: [[0, .9, .765, .075, .045], [0, .79, -.915, .065, .032]], scooter: [[0, 1.02, .6, .08, .06], [0, .72, -.945, .055, .024]], rick: [[0, .9, 1.225, .07, .07], [.4, .62, -1.262, .05, .035]], jeep: [[.5, .87, 2.015, .12, .06], [.575, .9, -1.955, .06, .1]], bus: [[.8, .85, 4.665, .17, .08], [.945, 1, -4.625, .08, .16]], tractor: [[.19, 1.06, 1.6, .055, .055], [.6, .9, -.98, .04, .04]], police: [[.5, .87, 2.015, .12, .06], [.575, .9, -1.955, .06, .1]], car: [[.51, .68, 1.545, .045, .045], [.525, .85, -1.56, .075, .032]] };
 const PACE = w => w < 5 ? 6.5 : w < 7 ? 8.5 : w < 8 ? 11 : 13.5, LANE = w => w / 4;
 
 export class Traffic {

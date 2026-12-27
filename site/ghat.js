@@ -24,7 +24,7 @@ const swimming = m => { const before = m.onBeforeCompile; m.onBeforeCompile = (s
     .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 ring = vec3(3.2 + sin(instanceMatrix[3].z) * 1.6, 0., 0.); transformed += ring; ${spin('transformed')} ${spin('ring')} vec2 gap = instanceMatrix[3].xz + ring.xz - afloat; float apart = length(gap) + .001; transformed.xz += gap / apart * max(0., 1. - apart / 7.) * 3.6; transformed.y += sin(clock * 2. + instanceMatrix[3].z) * .012;`);
 }; m.customProgramCacheKey = () => 'swimming'; return m; };
 
-export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, walls, Mesher, lay, lite }, shores, WATER, quays) {
+export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, iron, walls, Mesher, lay, lite }, shores, WATER, quays) {
   let seed = 137; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)], body = tinted(.85, 0);
   const SARIS = ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'], SHIRTS = ['#f4f0e6', '#e8e2d2', '#b9c7d6', '#e9862a', '#8b9a72'];
   const fence = [], boxes = [], line = [], awake = [], asleep = [], swim = [], bench = [], stalls = [], sellers = [], bathers = [], bowls = [], shoes = [], sit = { stepman: [], stepwoman: [], benchman: [], benchwoman: [], floorman: [], floorwoman: [] };
@@ -59,7 +59,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   scatter(join([[box(3.02, .14, .2), '#8d8676', 0, 0], [rod(.1, .5, 10), '#7d7568', 0, .02], [rod(.105, .17, 10, .09), '#c4512a', 0, .2]]), line, 200, 420);
   scatter(join([[box(.2, 1.1, .2), '#5d5040', -1.5, .1], [box(3, .13, .1), '#6d5f4c', 0, .5], [box(3, .08, .08), '#5d5040', 0, .12]]), fence, 200, 420);
   scatter(join([[box(.16, .95, .16), RED, 0, .47], [box(.62, .4, .4), '#b04a30', 0, 1.1]]), boxes, 150, 200);
-  causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, walls, lay, Mesher }, bench, sit, rnd);
+  causeway({ join, box, rod, ball, lathe, tube, scatter, place, scene, stone, iron, walls, lay, Mesher }, bench, sit, rnd);
   const geese = [[awake, 'up'], [asleep, 'down']].flatMap(([list, neck]) => scatter(goose(neck, true, lite ? .045 : .03), list, 80, 125, body));
   scatter(goose('up', false, lite ? .045 : .03), swim, 120, 125, swimming(tinted(.85, 0)));
   const SEAT = { step: 0, bench: .455, floor: 0 };
@@ -68,7 +68,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   scatter(join([[lathe([[0, .0], [.09, .01], [.13, .05]], 8), '#5d7a35', 0, .01], ...range(5).map(i => [ball(.036, 6, 4), i % 2 ? '#f0b21e' : ORANGE, Math.cos(i * 1.26) * .06, .06, Math.sin(i * 1.26) * .06]), [ball(.02, 5, 4), '#b5304a', .24, .012, .1, [1, .3, 1]], [ball(.02, 5, 4), ORANGE, -.2, .012, .2, [1, .3, 1]]]), bowls, 60, 60);
   scatter(join(range(6).map(i => [box(.09, .05, .25), ['#3b2a20', '#22242a', '#8a5a34'][i >> 1], (i >> 1) * .32 + (i % 2) * .12, .03, Math.sin(i * 2) * .06])), shoes, 60, 60);
   const slat = (y, z, tilt) => [box(1.8, .03, .085), WOOD, 0, y, z, [1, 1, 1], [tilt, 0, 0]];
-  scatter(join([...range(4).map(i => slat(.44, -.4 + i * .105, 0)), ...range(5).map(i => slat(.56 + i * .1, .06 + i * .022, PI / 2 - .2)), ...[-.82, .82].flatMap(x => [tube(P(x, 0, -.42), P(x, .42, -.38), .022)(IRON), tube(P(x, 0, .2), P(x, .44, .02), .022)(IRON), tube(P(x, .42, -.44), P(x, .42, .04), .02)(IRON), tube(P(x, .42, .04), P(x, 1.02, .17), .02)(IRON), tube(P(x, .62, .06), P(x, .62, -.34), .018)(IRON), tube(P(x, .62, -.34), P(x, .42, -.4), .018)(IRON)])]), bench, 150, 160);
+  scatter(join([...range(4).map(i => slat(.44, -.4 + i * .105, 0)), ...range(5).map(i => slat(.56 + i * .1, .06 + i * .022, PI / 2 - .2)), ...[-.82, .82].flatMap(x => [tube(P(x, 0, -.42), P(x, .42, -.38), .022)(IRON), tube(P(x, 0, .2), P(x, .44, .02), .022)(IRON), tube(P(x, .42, -.44), P(x, .42, .04), .02)(IRON), tube(P(x, .42, .04), P(x, 1.02, .17), .02)(IRON), tube(P(x, .62, .06), P(x, .62, -.34), .018)(IRON), tube(P(x, .62, -.34), P(x, .42, -.4), .018)(IRON)])]), bench, 150, 160, iron);
   const heap = (x, z, hex) => [[lathe([[.1, 0], [.2, .12]], 10), '#a07a48', x, .37, z], [ball(.18, 10, 6), hex, x, .48, z, [1, .5, 1]]];
   scatter(join([[box(1.9, .3, 1.5), '#8a6a45', 0, .18], [box(1.98, .04, 1.58), RED, 0, .345], [rod(.03, 2.5, 8), '#c9b48a', .75, 1.25, .5], [lathe([[1.55, 0], [1.2, .22], [.6, .46], [0, .58]], 16), T, .55, 2.05, .2], [lathe([[1.55, -.12], [1.56, .01]], 16), GOLD, .55, 2.05, .2],
     ...heap(-.65, -.5, ORANGE), ...heap(-.2, -.55, '#f0b21e'), ...heap(.25, -.5, '#c4405a'), [lathe([[.05, 0], [.1, .06], [.07, .13], [.09, .17]], 10), BRASS, .65, .37, -.5], [rod(.12, .02, 12), BRASS, .62, .38, -.2], ...range(7).map(i => [new THREE.TorusGeometry(.14, .025, 5, 12), i % 2 ? '#f0b21e' : ORANGE, -.75 + i * .1, 1.62 - (i % 2) * .04, .5, [1, 1.5, 1]]), tube(P(-.95, 1.8, .5), P(.75, 1.8, .5), .012)('#c9b48a'), [rod(.02, 1.5, 6), '#c9b48a', -.95, 1.05, .5]]), stalls, 150, 200, tinted(.8, 0));

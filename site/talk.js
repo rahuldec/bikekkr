@@ -11,6 +11,27 @@ export const LINES = {
     talk6: ['hf_beta', 'गीता महोत्सव में ज़रूर आना, बहुत रौनक होती है।', 'Do come to the Gita Mahotsav. It is so lively.'],
   },
 };
+// Haryana Police, in Haryanvi: cop over the loudspeaker, bust when they have you, plea is the rider's answer. The first of each line is the voice
+export const COPS = {
+  chase: {
+    cop1: ['hm_omega', 'रै छोरे! बाइक रोक ले!', 'Oi, lad! Stop that bike!'],
+    cop2: ['hm_omega', 'घणा तेज चाल रह्या सै। रुक जा!', 'You are going much too fast. Stop!'],
+    cop3: ['hm_omega', 'भाज कै कित जावैगा? हरियाणा पुलिस सै या!', 'Where will you run? This is Haryana Police!'],
+    cop4: ['hm_omega', 'रै रुक ज्या, ना तो मोटा चालान कटैगा!', 'Stop now, or it will be a big fine!'],
+  },
+  bust: {
+    bust1: ['hm_omega', 'आ ग्या काबू मैं! घणी हवा मैं उड़ै था के?', 'Got you! Thought you were flying, did you?'],
+    bust2: ['hm_omega', 'रै ताऊ के ब्याह मैं जावै था के, इतणा तेज?', 'Off to your uncle\'s wedding, were you, at that speed?'],
+  },
+  plea: { plea1: ['hm_psi', 'माफ़ कर द्यो साहब! आगे तै कोनी करूँ।', 'Forgive me, sir! I will not do it again.'] },
+  fine: { fine1: ['hm_omega', 'चाल थाणे! चालान कटैगा तेरा।', 'Come along to the station! You are getting a fine.'] },
+  free: { free1: ['hm_omega', 'जा भाई, इब आराम तै चलाइए। अर हेलमेट पहर कै!', 'Off you go, brother. Ride gently now, and wear a helmet!'] },
+  lost: { lost1: ['hm_omega', 'छोरा तो हाथ तै लिकड़ ग्या!', 'The lad has slipped through our fingers!'] },
+  police: {
+    beat1: ['hm_omega', 'राम राम भाई! के हाल सै? बाइक धीरे चलाइयो।', 'Ram Ram, brother! How are things? Ride slowly.'],
+    beat2: ['hm_omega', 'म्हारा कुरुक्षेत्र धर्म नगरी सै। नियम तै चालो।', 'Our Kurukshetra is a holy city. Keep to the rules.'],
+  },
+};
 export const ASK = { man: { ask1: ['hm_omega', 'भाई, मुझे मंदिर तक छोड़ दोगे?', 'Brother, will you drop me at the temple?'] }, woman: { ask2: ['hf_beta', 'भैया, मुझे मंदिर तक छोड़ दोगे?', 'Brother, will you drop me at the temple?'] } };
 export const THANKS = { man: { thanks1: ['hm_omega', 'बहुत बहुत धन्यवाद भाई! भगवान भला करे।', 'Thank you so much, brother! God bless you.'] }, woman: { thanks2: ['hf_beta', 'बहुत बहुत धन्यवाद भैया! खुश रहो।', 'Thank you so much, brother! Stay happy.'] } };
 
@@ -40,4 +61,4 @@ export const GUIDE = {
 // one of the lines in a group, as { sound, hindi, english }
 export const say = (group, kind, rnd = Math.random) => { const all = Object.entries(group[kind]), [sound, [, hindi, english]] = all[Math.floor(rnd() * all.length)]; return { sound, hindi, english }; };
 // the nearest person within reach who is free to talk
-export const nearest = (list, me, reach) => { let best = null, far = reach; for (const a of list) { if (a.kind !== 'man' && a.kind !== 'woman' || a.run > 0) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < far) { best = a; far = d; } } return best; };
+export const nearest = (list, me, reach) => { let best = null, far = reach; for (const a of list) { if (!['man', 'woman', 'police'].includes(a.kind) || a.run > 0) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < far) { best = a; far = d; } } return best; };

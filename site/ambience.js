@@ -1,6 +1,6 @@
 // The sounds of Brahma Sarovar: loops that swell as you come near, and single sounds from where they happen. sounds.py makes the files.
-import { GUIDE } from './talk.js';
-const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'ask1', 'ask2', 'thanks1', 'thanks2', ...Object.keys(GUIDE)];
+import { COPS, GUIDE } from './talk.js';
+const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain', 'siren'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'ask1', 'ask2', 'thanks1', 'thanks2', ...Object.keys(GUIDE), ...Object.values(COPS).flatMap(Object.keys)];
 const WORDS = { near: { man: ['man1', 'man2', 'man3'], woman: ['woman1', 'woman2'] }, horn: { man: ['horn1'], woman: ['horn2'] }, ram: { man: ['ram1'], woman: ['ram2'] }, bark: { dog: ['bark1', 'bark2'] } }, any = l => l[Math.floor(Math.random() * l.length)];
 
 export function ambience(ctx) {
@@ -12,11 +12,11 @@ export function ambience(ctx) {
   const play = (k, x, y, loud, ref = 8, rate = 1) => { if (!tins[k] || ctx.state !== 'running') return; const [near, pan] = from(x, y, ref); if (loud * near < .004) return; const { src } = source(k, loud * near, pan); src.playbackRate.value = rate; src.start(); };
   return {
     play, has: k => !!tins[k],
-    // spots: { aarti, temple, koop, rath, jetty, stalls (flowers), mela, carts (food) }; around: { muted, rain, rite (evening), shore (metres to the water), folk (people nearby), beasts (people and animals nearby) }
+    // spots: { aarti, temple, koop, rath, jetty, stalls (flowers), mela, carts (food) }; around: { muted, rain, rite (evening), siren (the jeep that sounds it), shore (metres to the water), folk (people nearby), beasts (people and animals nearby) }
     update(dt, at, spots, around, cries) {
       me = at; const t = ctx.currentTime, set = (k, loud, pan = 0) => { const b = beds[k]; if (b) { b.gain.gain.setTargetAtTime(loud, t, .3); b.side.pan.setTargetAtTime(pan, t, .2); } };
       all.gain.setTargetAtTime(around.muted ? 0 : 1, t, .05); const [near, pan] = from(...spots.aarti, 17); set('chant', near * (around.rite ? 1 : .25), pan);
-      set('water', .5 / (1 + (around.shore / 7) ** 2)); set('murmur', Math.min(.3, around.folk * .013)); set('flute', around.sailing ? .3 : 0); set('birds', around.rain ? 0 : around.rite ? .08 : .16); set('crickets', around.rite && !around.rain ? .04 : 0); set('rain', around.rain ? .4 : 0);
+      set('water', .5 / (1 + (around.shore / 7) ** 2)); set('murmur', Math.min(.3, around.folk * .013)); set('flute', around.sailing ? .3 : 0); set('birds', around.rain ? 0 : around.rite ? .08 : .16); set('crickets', around.rite && !around.rain ? .04 : 0); set('rain', around.rain ? .4 : 0); if (around.siren) { const [loud, left] = from(around.siren.x, around.siren.y, 26); set('siren', loud * .5, left); } else set('siren', 0);
       const [drums, left] = from(...spots.mela, 30); set('dhol', around.rite ? drums * .7 : 0, left); const [close, side] = from(...spots.koop, 13); set('kirtan', close * .55, side); set('city', around.sailing ? .05 : .16 - .1 / (1 + (around.shore / 30) ** 2));
       const due = (k, least, more) => (wait[k] -= dt) < 0 && !!(wait[k] = least + Math.random() * more), far = p => Math.hypot(p[0] - me.x, p[1] - me.y);
       if (far(spots.rath) < 70 && due('gita', 17, 9)) play(['gita1', 'gita2'][verse++ % 2], ...spots.rath, .7, 16);                       // the Gita, spoken where the chariot stands

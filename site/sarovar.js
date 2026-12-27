@@ -49,7 +49,7 @@ export const written = (w, h, back, draw) => {                         // letter
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: .5 }));
 };
 
-export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo, walls, lite }, [X, Y], turn) {
+export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo, iron, walls, lite }, [X, Y], turn) {
   const P = (x, y, z) => new THREE.Vector3(x, y, z), root = new THREE.Group(); root.position.set(X, 0, -Y); root.rotation.y = turn; scene.add(root);
   const bronze = photo('plaster', .9, { strength: .5, bump: 1.6, roughness: .46, metalness: .72, side: THREE.DoubleSide });
   const put = (geo, x = 0, y = 0, z = 0, s = 1, ry = 0, mat = bronze) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.setScalar(s); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; root.add(m); return m; };
@@ -132,7 +132,7 @@ export function rath({ join, box, rod, ball, lathe, tube, scatter, scene, photo,
   // black railing with arrow heads
   const c = Math.cos(turn), s = Math.sin(turn), out = (a, b) => [X + a * c - b * s, Y + a * s + b * c], FX = 8.4, FY = 15, posts = [], corners = [[-FX, -FY], [FX, -FY], [FX, FY], [-FX, FY]].map(p => out(...p));
   corners.forEach(([ax, ay], i) => { const [bx, by] = corners[(i + 1) % 4], l = Math.hypot(bx - ax, by - ay), n = Math.round(l / 1.6); walls.add(ax, ay, bx, by); for (let k = 0; k < n; k++) posts.push([ax + (bx - ax) * (k + .5) / n, ay + (by - ay) * (k + .5) / n, 0, Math.atan2(by - ay, bx - ax), 1]); });
-  const I = '#4b3128'; scatter(join([[box(1.64, .05, .035), I, 0, .3], [box(1.64, .05, .035), I, 0, .95], [box(.08, 1.3, .08), I, -.8, .65], [ball(.08, 8, 6), '#5a3c30', -.8, 1.36], ...[-.6, -.4, -.2, 0, .2, .4, .6].flatMap(x => [[box(.026, 1.15, .026), I, x, .6], [box(.016, .1, .02), I, x - .032, 1.185, 0, [1, 1, 1], [0, 0, -.8]], [box(.016, .1, .02), I, x + .032, 1.185, 0, [1, 1, 1], [0, 0, .8]]])]), posts, 60, 160);
+  const I = '#4b3128'; scatter(join([[box(1.64, .05, .035), I, 0, .3], [box(1.64, .05, .035), I, 0, .95], [box(.08, 1.3, .08), I, -.8, .65], [ball(.08, 8, 6), '#5a3c30', -.8, 1.36], ...[-.6, -.4, -.2, 0, .2, .4, .6].flatMap(x => [[box(.026, 1.15, .026), I, x, .6], [box(.016, .1, .02), I, x - .032, 1.185, 0, [1, 1, 1], [0, 0, -.8]], [box(.016, .1, .02), I, x + .032, 1.185, 0, [1, 1, 1], [0, 0, .8]]])]), posts, 60, 160, iron);
   const AP = 7; return { corners: [[-FX - AP, -FY - AP], [FX + AP, -FY - AP], [FX + AP, FY + AP], [-FX - AP, FY + AP]].map(p => out(...p)), inside: (x, y) => { const dx = x - X, dy = y - Y; return Math.abs(dx * c + dy * s) < FX + AP && Math.abs(-dx * s + dy * c) < FY + AP; } };      // the paved floor reaches past the railing
 }
 
@@ -182,7 +182,7 @@ export function temple({ join, box, rod, ball, lathe, scatter, place, scene, pho
   for (const ry of [0, PI]) { const m = written(5.4, 1.15, '#b8322a', (g, w, h) => { g.fillStyle = '#fff4d0'; g.font = '700 118px Mukta, sans-serif'; g.fillText('श्री सर्वेश्वर महादेव मंदिर', w / 2, h * .54); }), [x, y] = at(0, (ry ? -1 : 1) * (wide / 2 + .3)); m.position.set(x, H + .98, -y); m.rotation.y = turn + ry; scene.add(m); }
 }
 
-export function banks({ join, box, rod, ball, lathe, scatter, place, walls, roads, scene, tube, stone, photo, lite }, ponds, outer, island, clear) {
+export function banks({ join, box, rod, ball, lathe, scatter, place, walls, roads, scene, tube, stone, iron, photo, lite }, ponds, outer, island, clear) {
   // the covered walk: two matching rows of pillars, stone for a stretch and then red, white vaults, and a copper relief above every second pillar. Its roof is a second walk.
   const B = 3.6, BACK = 6, MID = 2.2, DEEP = 7.7, S = 2.7, HALL = [-212, 299.2], HOUSE = [36, 260], bays = {}, hall = [[], []], ends = [], cots = [], bins = [], art = [[], [], [], []], floor = [], roof = [], rear = [], lamps = [], ramps = [], runs = []; let n = 0, house = null;
   for (const [ax, ay, bx, by] of outer) {
@@ -260,8 +260,8 @@ export function banks({ join, box, rod, ball, lathe, scatter, place, walls, road
   });
   scatter(join([[box(.36, .62, .34), WHITE, -.9, .31], [rod(.2, 2.02, 12).rotateZ(PI / 2), '#eef1f2', 0, .74], [box(2.02, .12, .36), '#cfd2d0', 0, .06]]), rails, 120, 260, stone);
   shineOn(lamps, 0, 3.8, -.84, '#ffe2b0', 1.2, 15); shineOn(masts, 0, 13.1, .3, '#e6efff', .9, 30, 2.2);
-  scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420); banners({ join, box, scatter }, lamps);
-  scatter(railing({ join, box, rod }), lattice, 120, 300, tinted(.55, .15));
+  scatter(join(lamp({ rod, ball, lathe, tube }, 1, false)), lamps, 200, 420, iron); banners({ join, box, scatter }, lamps);
+  scatter(railing({ join, box, rod }), lattice, 120, 300, iron);
   scatter(join([[rod(.14, 13, 8, .07), '#8b9094', 0, 6.5], [box(1.8, .08, .1), '#8b9094', 0, 12.9], ...[-.8, 0, .8].map(x => [box(.42, .3, .2), '#e9ecee', x, 13.1, 0, [1, 1, 1], [.5, 0, 0]])]), masts, 400, 700);
   men.forEach((m, i) => onPier(m[0], m[1], 2) || stay('man', i % 3 ? 'idle' : 'pray', [m])); women.forEach((w, i) => onPier(w[0], w[1], 2) || stay('woman', i % 3 ? 'idle' : 'pray', [w]));
   return { shores, upper };
