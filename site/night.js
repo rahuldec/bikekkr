@@ -1,7 +1,7 @@
 // Day and evening, in clear air, fog or rain: their skies and light, and lamps that really light what is around them. Everything is switched by numbers the shaders already hold, so nothing is rebuilt.
 import * as THREE from 'three';
 import { lite, dark, sunDir, wet } from './look.js';
-import { KINDS } from './drive.js';
+import { LAMPS } from './drive.js';
 
 const SLOTS = lite ? 12 : 28, lampAt = new Float32Array(SLOTS * 4), lampHue = new Float32Array(SLOTS * 4);      // the nearest lamps: place and reach, colour (its last number is 0 when the slot is empty)
 export const beacons = [];
@@ -66,7 +66,7 @@ export function evening(scene, { sun, hemi, sea, pond, film, day }, cars) {
     },
     draw(camera, bike, list, height) {                         // bike: { x, y, heading, up }
       if (!now) return; const dim = .55; tall.value = height; const eye = camera.position, fx = Math.sin(bike.heading), fy = Math.cos(bike.heading);
-      list.forEach((v, k) => { if (k >= cars) return; const { L, W } = KINDS[v.kind], s = v.hx, c = v.hy, front = s * (eye.x - v.x) + c * (-eye.z - v.y) > 0, i = N + k * 2, a = L * (front ? .47 : -.47), o = W > 1.3 ? W * .33 : 0, x = v.x + s * a, z = -v.y - c * a, h = front ? .72 : .84, one = front ? [1, .93, .75, .75] : [1, .06, .03, .32];      // the pair at the end that shows; narrow ones have a single lamp
+      list.forEach((v, k) => { if (k >= cars) return; const s = v.hx, c = v.hy, front = s * (eye.x - v.x) + c * (-eye.z - v.y) > 0, i = N + k * 2, [o, h, a] = LAMPS[v.kind][front ? 0 : 1], x = v.x + s * a, z = -v.y - c * a, one = front ? [1, .93, .75, .75] : [1, .06, .03, .28 + .34 * Math.min(1, v.brakes ?? 0)];      // the pair at the end that shows; narrow ones have a single lamp
         at.set([x + c * o, h, z + s * o, x - c * o, h, z - s * o], i * 3); hue.set([...one, ...one.slice(0, 3), o ? one[3] : 0], i * 4); });
       g.attributes.position.needsUpdate = g.attributes.hue.needsUpdate = true;
       if (count++ % 3 === 0) {                                  // which lamps are nearest to what the rider sees

@@ -214,8 +214,9 @@ function grow({ trunk, crown, top, leaves, size, bark, tint, column }) {   // on
   }
   return [near, away].map(t => ({ wood: t.wood.geometry(), leaf: t.leaf.geometry() }));
 }
+let sprigs = null; export const foliage = () => ({ fine: sprigs ??= leafMaterial(leafTexture(false), .006), Soup, leafMaterial });
 export function trees() {
-  const fine = leafMaterial(leafTexture(false), .006), broad = leafMaterial(leafTexture(true), .006), bark = photo('earth', 1.1, { bump: 1.2 });
+  const { fine } = foliage(), broad = leafMaterial(leafTexture(true), .006), bark = photo('earth', 1.1, { bump: 1.2 });
   return [
     { leaf: fine, forms: grow({ trunk: 2.6, crown: 3.3, top: 8.6, leaves: 540, size: 1.45, bark: [.2, .15, .11], tint: [.95, 1, .85] }) },          // neem
     { leaf: broad, forms: grow({ trunk: 2.4, crown: 4.4, top: 10.5, leaves: 620, size: 1.7, bark: [.3, .27, .23], tint: [.85, 1, .8] }) },         // peepal
@@ -224,21 +225,22 @@ export function trees() {
 }
 
 // ---------- grass that follows the rider ----------
-export function grass(isLawn) {
+// grows(x, y): 0 for bare ground, 1 for a lawn, less for wild tufts
+export function grass(grows) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = 'rgba(98,120,48,.012)'; g.fillRect(0, 0, 256, 128);
   for (let i = 0; i < 70; i++) { const x = rnd() * 256, h = 40 + rnd() * 84, l = (rnd() - .5) * 46; g.fillStyle = `hsl(${68 + rnd() * 22},${38 + rnd() * 16}%,${28 + rnd() * 24}%)`; g.beginPath(); g.moveTo(x - 3, 128); g.quadraticCurveTo(x + l * .3, 128 - h * .6, x + l, 128 - h); g.quadraticCurveTo(x + l * .3 + 3, 128 - h * .5, x + 3, 128); g.fill(); }
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const s = new Soup(), up = () => V3(0, 1, 0); for (let i = 0; i < 3; i++) { const a = i * 1.05; s.card(V3(0, 0, 0), V3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(.62), V3(0, .2, 0), up, [1, 1, 1]); }
-  const N = lite ? 2500 : 9000, R = lite ? 13 : 24, mesh = new THREE.InstancedMesh(s.geometry(), leafMaterial(map, .16), N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = V3(0, 1, 0), k = Math.sqrt(Math.PI * R * R / N);
-  mesh.frustumCulled = false; mesh.receiveShadow = true; let at = null;
+  const N = lite ? 3000 : 11000, R = lite ? 14 : 26, hue = new THREE.Color(), DRY = [[1.75, 1.2, .95], [1.25, 1, .7], [1.6, 1.08, .8], [.95, .9, .6]], mesh = new THREE.InstancedMesh(s.geometry(), leafMaterial(map, .16), N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = V3(0, 1, 0), k = Math.sqrt(Math.PI * R * R / N);
+  mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.setColorAt(0, hue); let at = null;
   return { mesh, follow(x, y) {
     if (at && Math.hypot(at[0] - x, at[1] - y) < 2) return; at = [x, y]; let n = 0;
     for (let i = Math.floor((x - R) / k); i * k < x + R; i++) for (let j = Math.floor((y - R) / k); j * k < y + R && n < N; j++) {
       const h = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5) % 1, h2 = h * 97 % 1, px = (i + h) * k, py = (j + h2) * k, d = Math.hypot(px - x, py - y);
-      if (d > R || !isLawn(px, py)) continue;
-      mesh.setMatrixAt(n++, m.compose(V3(px, 0, -py), q.setFromAxisAngle(Y, h * 6.28), V3(1, 1, 1).multiplyScalar((.7 + h2 * .7) * Math.min(1, (R - d) / 7))));
+      if (d > R) continue; const lush = grows(px, py); if (!lush || lush < 1 && h2 > lush) continue; mesh.setColorAt(n, lush < 1 ? hue.setRGB(...DRY[Math.floor(h * 4)]) : hue.setRGB(.86 + h * .2, .92 + h2 * .14, .8));
+      mesh.setMatrixAt(n++, m.compose(V3(px, 0, -py), q.setFromAxisAngle(Y, h * 6.28), V3(1, 1, 1).multiplyScalar((lush < 1 ? .5 + h * 1.1 : .75 + h2 * .8) * Math.min(1, (R - d) / 7))));
     }
-    mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
   } };
 }
 
@@ -290,7 +292,10 @@ export function waterSurface(polys, level) {
   plain.material.onBeforeCompile = m => {
     Object.assign(m.uniforms, extra, { time: clock, normalSampler: { value: n } }); m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 spotAt;').replace('#include <project_vertex>', '#include <project_vertex>\nspotAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
     m.fragmentShader = m.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 spotAt; uniform float time;\n${SEA}`).replace('#include <map_fragment>', 'float wind; vec3 waves = sea(vec2(spotAt.x, -spotAt.z), wind); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), waves.z * .88);')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .85, waves.z);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(-waves.x, 1., waves.y, 0.)).xyz);');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .85, waves.z);').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(-waves.x, 1., waves.y, 0.)).xyz);')
+      .replace('#include <opaque_fragment>', `{ vec3 back = (vec4(reflect(-normalize(vViewPosition), normal), 0.) * viewMatrix).xyz; float side = atan(back.z, back.x), line = .045 + .03 * sin(side * 9. + 1.) + .022 * sin(side * 23.) + .014 * sin(side * 61.);      // the dark band of trees and houses round the tank, which the sky picture does not hold
+        outgoingLight *= mix(vec3(1.), vec3(.5, .46, .42), smoothstep(line + .05, line - .02, back.y)); }
+      #include <opaque_fragment>`);
   };
   const root = new THREE.Group(); root.add(w, plain); root.rotation.x = -Math.PI / 2; root.position.y = level; w.receiveShadow = true;
   // reflections show only the light far-away trees: ripples hide the difference and it saves a lot of drawing
@@ -376,7 +381,8 @@ export function pipeline(renderer, scene, camera) {
         #endif
         c = film(c * vec3(1.16, 1.1, 1.02)); d.y = max(d.y, .015);
         vec3 far = texture2D(tSky, vec2(atan(d.z, d.x) / 6.28318 + .5, asin(d.y) / 3.14159 + .5), 5.).rgb;
-        float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22); c = mix(c, far, clamp(f + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
+        float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22); float up = (mat3(world) * p).y + world[3].y + .7, low = exp(-max(up, 0.) / 4.5) * smoothstep(25., 260., length(p)) * mix(.3, .2, mist);      // a thin haze lies on the water and the fields
+        c = mix(c, far, clamp(f + low + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
       } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + (1. - dark) * (1. - mist) * .16 * smoothstep(.22, 0., d.y)) + texture2D(tGlow, v).rgb * dark * .4;
       c = srgb(clamp(c, 0., 1.)); c = mix(c, c * c * (3. - 2. * c), .22); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.03);
       c *= 1. - .22 * pow(length(v - .5) * 1.25, 3.); gl_FragColor = vec4(c, 1.); }` });

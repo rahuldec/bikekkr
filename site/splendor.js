@@ -129,5 +129,7 @@ export function splendor({ join, box, rod, ball, lathe }, body, bars) {
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(.92, 1.85), new THREE.MeshBasicMaterial({ map: under, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); shade.rotation.x = -PI / 2; shade.position.set(0, .02, .04);
   // up, in metres, is how far each wheel has moved towards the bike; the fork slopes, so its wheel also moves back
   const travel = (f, r) => { front.position.y = .3 - PIVOT[0] + f; front.position.z = -.66 - PIVOT[1] + f * .47; legs.position.set(0, f, f * .47); back.position.y = .3 + r; arm.rotation.x = -Math.asin(Math.max(-.5, Math.min(.5, r / .33))); shocks.scale.y = 1 - r / .34; };
-  return { front, back, shade, travel };
+  // the lamp burns in the evening; the tail glows then too, and brightens under the brakes
+  const glow = (lit, braking) => { lens.material.emissiveIntensity = lit ? 3.4 : .55; lamp.emissiveIntensity = braking ? 7 : lit ? 2.2 : .35; };
+  return { front, back, shade, travel, glow };
 }

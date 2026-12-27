@@ -3,8 +3,23 @@ import * as THREE from 'three';
 import { shape, tinted, rides } from './street.js';
 import { mirrored } from './look.js';
 import { loft } from './splendor.js';
+import { contact, footprint } from './ground.js';
+import { KINDS, LAMPS } from './drive.js';
 
 const T = '#ffffff', INK = '#17181a', GLASS = '#1d2a31', CHROME = '#c9cdd0', both = f => [-1, 1].flatMap(f);
+
+// one material for the whole fleet: windows like dark glass, chrome like metal, rubber dull, and road dust on everything low down
+function finish(m) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), is = hex => `(1. - step(.004, distance(vColor.rgb, vec3(${new THREE.Color(hex).toArray().map(v => v.toFixed(5))}))))`;
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <color_fragment>', `#include <color_fragment>
+      float fGlass = ${is(GLASS)}, fChrome = ${is(CHROME)}, fInk = ${is(INK)}, fDust = smoothstep(.95, .2, vBody.y) * (.55 + .45 * sin(vBody.x * 9. + sin(vBody.z * 7.) * 2.) * sin(vBody.z * 5. + vBody.y * 13.)) * (1. - fGlass);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .2), fDust * .34); diffuseColor.rgb *= 1. - fGlass * .45 * smoothstep(.0, .5, fract(vBody.y * .9));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(mix(mix(mix(roughnessFactor * .72, .05, fGlass), .16, fChrome), .72, fInk) + fDust * .45, .05, 1.);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .9, fChrome * (1. - fDust));'); };
+  m.customProgramCacheKey = () => key() + 'finish'; return m;
+}
 
 // takes the box out of a box-shaped body: splits its big flat faces, bends every corner with warp(), then shades all but sharp edges smoothly
 function curvy(geo, warp, most = .17) {
@@ -24,7 +39,7 @@ function curvy(geo, warp, most = .17) {
 
 export function fleet(kit, scene, traffic, badge) {
   const { join, box, rod, ball, tube } = kit, P = (x, y, z) => new THREE.Vector3(x, y, z), one = [1, 1, 1], AX = [0, 0, Math.PI / 2];
-  const { scooter, rick, pane } = rides(kit, false), clear = Object.assign(tinted(.06, 0), { transparent: true, opacity: .26, depthWrite: false }), gloss = mirrored(tinted(.3, .15), 'mix(.05, .42, 1. - step(.004, distance(vColor.rgb, vec3(' + new THREE.Color(GLASS).toArray().map(v => v.toFixed(5)) + '))))'), cloth = tinted(.85, 0);
+  const { scooter, rick, pane } = rides(kit, false), clear = Object.assign(tinted(.06, 0), { transparent: true, opacity: .26, depthWrite: false }), gloss = mirrored(finish(tinted(.3, .15)), 'mix(.05, .42, 1. - step(.004, distance(vColor.rgb, vec3(' + new THREE.Color(GLASS).toArray().map(v => v.toFixed(5)) + '))))'), cloth = tinted(.85, 0);
   const wire = join([[new THREE.TorusGeometry(.87, .13, 6, 20), '#17171a', 0, 0, 0, one, [0, Math.PI / 2, 0]], [new THREE.TorusGeometry(.74, .04, 5, 20), CHROME, 0, 0, 0, one, [0, Math.PI / 2, 0]], [rod(.17, .4, 10), '#a3a7a9', 0, 0, 0, one, AX], ...[...Array(8).keys()].map(i => [rod(.012, 1.5, 3), CHROME, 0, 0, 0, one, [i * Math.PI / 8, 0, 0]])]);
   const disc = join([[rod(1, 1, 20), '#19191b', 0, 0, 0, one, AX], [rod(.62, 1.04, 14), '#a9adb0', 0, 0, 0, one, AX], ...[...Array(5).keys()].map(i => [box(1.08, .16, .2), '#3a3c3f', 0, Math.cos(i * 1.2566) * .42, Math.sin(i * 1.2566) * .42, one, [i * 1.2566, 0, 0]]), [rod(.17, 1.12, 8), '#5b5e61', 0, 0, 0, one, AX]]);
   const skin = (secs, o) => loft(secs, { round: 3, around: 14, steps: 2, ...o });
@@ -93,6 +108,10 @@ export function fleet(kit, scene, traffic, badge) {
   const make = (g, m, n) => { const mesh = new THREE.InstancedMesh(g, m, n); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, new THREE.Color()); scene.add(mesh); return mesh; };
   for (const list of Object.values(LOOK)) for (const p of list) p.mesh = make(p.g, p.m, traffic.count);
   const wheels = [make(wire, gloss, traffic.count * 2), make(disc, gloss, traffic.count * 6)];
+  // on the ground under each: a dark patch, a pool of headlight ahead in the evening, and the lamps themselves, brighter at the back while it slows
+  const flatly = (map, hue) => new THREE.MeshBasicMaterial({ map, color: hue, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -44, fog: false });
+  const pool = document.createElement('canvas'); pool.width = 64; pool.height = 128; { const g = pool.getContext('2d'), d = g.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const t = 1 - y / 127, u = Math.abs(x / 31.5 - 1) / (.3 + .7 * t), k = Math.max(0, 1 - u * u) ** 2 * Math.min(1, t * 7) * (1 - t) ** 1.4 * 255; d.data.set([k, k, k, 255], (y * 64 + x) * 4); } g.putImageData(d, 0, 0); }
+  const under = make(footprint(1, 1), contact(), traffic.count), beams = make(footprint(1, 1), flatly(new THREE.CanvasTexture(pool), '#ffdf9e'), traffic.count), lamps = make(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshBasicMaterial(), traffic.count * 4); for (const m of [under, beams, lamps]) m.castShadow = m.receiveShadow = false;
   const board = badge('कुरुक्षेत्र - पिहोवा'); board.material.side = THREE.DoubleSide; const boards = make(board.geometry, board.material, traffic.count); boards.castShadow = false;
 
   // the player's own Alto: the traffic's body with lamps that light, wheels that steer, and a dashboard for the driver's view
@@ -116,9 +135,9 @@ export function fleet(kit, scene, traffic, badge) {
   };
 
   const base = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), ahead = new THREE.Vector3(), hue = new THREE.Color(), from = (l, t) => l[Math.floor(t * l.length)];
-  return { alto, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards], draw(camera) {
+  return { alto, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards, under, lamps], draw(camera, lit = false, dt = 0) {
     camera.getWorldDirection(ahead);
-    for (const l of Object.values(LOOK)) for (const p of l) p.mesh.count = 0; for (const w of [...wheels, boards]) w.count = 0; riders.length = 0;
+    for (const l of Object.values(LOOK)) for (const p of l) p.mesh.count = 0; for (const w of [...wheels, boards, under, beams, lamps]) w.count = 0; riders.length = 0;
     for (const v of traffic.list) for (const [i, [clip, h, back, off, base]] of (SEATS[v.kind] ?? []).entries()) {
       const o = off ? traffic.pose(v, off, base) : v, lean = v.kind === 'bike' || v.kind === 'scooter' ? v.lean : 0, side = Math.sin(lean) * h;
       riders.push({ clip, lean, h: h * Math.cos(lean), x: o.x - o.hx * back + o.hy * side, y: o.y - o.hy * back - o.hx * side, heading: Math.atan2(o.hx, o.hy), look: (v.shirt * 7.3 + i * .37) % 1 });
@@ -129,8 +148,14 @@ export function fleet(kit, scene, traffic, badge) {
       base.compose(pos.set(o.x, 0, -o.y), q.setFromEuler(e.set(0, -Math.atan2(o.hx, o.hy), two ? -v.lean : 0)), size.set(1, 1, 1));
       const n = p.mesh.count++; p.mesh.setMatrixAt(n, base); p.mesh.setColorAt(n, hue.set(from(p.hues, v.look)));
       for (const [kind, x, z, r, w] of p.wheels ?? []) { const m = wheels[kind]; M.compose(pos.set(x, r, z), q.setFromEuler(e.set(-v.roll / r, 0, 0)), size.set(w, r, r)).premultiply(base); m.setMatrixAt(m.count, M); m.setColorAt(m.count++, hue.set(T)); }
+      if (p.g !== pane && p.g !== decals) {
+        const long = p.off < 0 ? 3.5 : v.kind === 'tractor' ? 3 : KINDS[v.kind].L, n = under.count++; under.setMatrixAt(n, M.makeScale(two ? .95 : KINDS[v.kind].W * 1.32, 1, long * 1.16).premultiply(base)); under.setColorAt(n, hue.set(T));
+        if (p.off < 0) continue; if (dt) { v.brakes = Math.max(0, (v.brakes ?? 0) - dt * 3, v.speed < (v.had ?? 0) - dt * .9 ? 1 : 0); v.had = v.speed; } const slow = Math.min(1, (v.brakes ?? 0) * 2) || +(v.speed < .2 && lit);
+        for (const [i, [o, h, z, a, b]] of LAMPS[v.kind].entries()) for (const s of o ? [-1, 1] : [0]) { if (i ? !lit && !slow : !lit) continue; const n = lamps.count++; lamps.setMatrixAt(n, M.compose(pos.set(s * o, h, -z), q.identity(), size.set(a, b, .022)).premultiply(base)); lamps.setColorAt(n, i ? hue.setRGB(1.1 + slow * 5, .04, .02) : hue.setRGB(6, 5.3, 3.9)); }
+        if (lit) { const n = beams.count++; beams.setMatrixAt(n, M.makeTranslation(0, 0, -KINDS[v.kind].L / 2 - 4.4).multiply(new THREE.Matrix4().makeScale(two ? 3 : 4.6, 1, 9)).premultiply(base)); beams.setColorAt(n, hue.setScalar(.42)); }
+      }
       if (v.kind === 'bus') boards.setMatrixAt(boards.count++, M.makeTranslation(0, 2.76, -4.75).premultiply(base));
     }
-    for (const m of [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; }
+    for (const m of [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards, under, beams, lamps]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.visible = m.count > 0; }
   } };
 }

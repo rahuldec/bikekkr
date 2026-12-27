@@ -1,5 +1,6 @@
 // Street life: vehicles, carts, cows, people, wires and shop boards. Models face -z; parts coloured pure white take a colour per copy.
 import * as THREE from 'three';
+import { contact, footprint } from './ground.js';
 
 let seed = 23;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -104,7 +105,7 @@ export function streetLife(city, { join, box, rod, ball, lathe, tube, scatter, M
   const kinds = { scooter: [scooter, gloss, ['#b3202a', '#23344f', '#d9d9d6', '#2b2b2d', '#8a8f94', '#1f6f7a'], 120, .9, .35], rickshaw: [rick, gloss, ['#c4262c', '#1f7a4a', '#1f5fae', '#d9a51e'], 260, 1.3, .55], cart: [cart, cloth, ['#c8402f', '#2f6fae', '#e0b030', '#3f8a5a'], 220, 1.05, .6] };
   for (const [k, [geo, mat, hues, reach, l, w]] of Object.entries(kinds)) {
     const items = city.life[k].map(([x, y, a]) => { const X = x / 10, Y = y / 10, t = a * PI / 180, f = [-Math.sin(t), Math.cos(t)], s = [f[1], -f[0]], c = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([p, q]) => [X + f[0] * p * l + s[0] * q * w, Y + f[1] * p * l + s[1] * q * w]); c.forEach((p, i) => walls.add(...p, ...c[(i + 1) % 4])); return [X, Y, 0, t, 1, pick(hues)]; });
-    scatter(geo, items, 70, lite ? reach * .6 : reach, mat);
+    scatter(geo, items, 70, lite ? reach * .6 : reach, mat); scatter(footprint(w * 3.4, l * 2.5), items.map(i => i.slice(0, 5)), 70, lite ? 50 : 100, contact());
   }
 
   // ---------- poles and wires ----------
