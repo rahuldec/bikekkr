@@ -656,12 +656,14 @@ async function main() {
   let shoot = false; const snapshot = photographer($, () => tr('Brahma Sarovar, Kurukshetra'));
   const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('nightkey', night.next); }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
   const hush = () => { muted = !muted; label('soundkey', muted ? 'Sound: off' : 'Sound: on'); };
+  // the cheat: type 112 (on a phone, the button in the menu) and the police leave you alone; again, and they are back
+  let friend = false, typed = ''; const cheat = () => { if (arrest) return; friend = !friend; label('copkey', friend ? 'Police: off' : 'Police: on'); chat = null; if (friend) police.end(0); police.heat = 0; card('Cheat code 112', friend ? 'The police will not chase you now. Ride as fast as you like.' : 'The police are back. Stay under 80 km/h.'); }; $('copkey').onclick = () => { skip(); cheat(); $('view').focus(); };
   const taps = { KeyS: () => { if (!foot && b.speed <= 0) b.still = .3; }, KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, Space: () => { if (foot && !foot.board && !(foot.busy > 0)) { if (foot.sit) foot.sit = null; else walker.jump(foot); } }, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (document.querySelector('dialog[open]') && !($('map').open && e.code === 'KeyM')) return;
-    skip(); startEngine(); if (!e.repeat) taps[e.code]?.(); held.add(e.code);
+    skip(); startEngine(); if (!e.repeat) { taps[e.code]?.(); typed = (typed + e.key).slice(-3); if (typed === '112') { typed = ''; cheat(); } } held.add(e.code);
   });
   addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => { held.clear(); aim = null; });
   const view = $('view');
@@ -676,7 +678,7 @@ async function main() {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => press(null));
   }
   // phones: a short row of buttons, and the rest in a menu
-  if (lite) { $('tools').append(...['photokey', 'boatkey', 'roadkey', 'weatherkey', 'nightkey', 'dronekey', 'viewkey', 'soundkey'].map($), $('fullkey')); $('menu').addEventListener('click', e => { if (e.target.closest('button') || e.target === $('menu')) $('menu').close(); }); $('menukey').onclick = () => { skip(); startEngine(); $('menu').showModal(); }; }
+  if (lite) { $('tools').append(...['photokey', 'boatkey', 'roadkey', 'weatherkey', 'nightkey', 'dronekey', 'viewkey', 'soundkey', 'copkey'].map($), $('fullkey')); $('menu').addEventListener('click', e => { if (e.target.closest('button') || e.target === $('menu')) $('menu').close(); }); $('menukey').onclick = () => { skip(); startEngine(); $('menu').showModal(); }; }
   $('fullkey').hidden = !document.fullscreenEnabled; $('fullkey').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }; document.addEventListener('fullscreenchange', () => label('fullkey', document.fullscreenElement ? 'Leave full screen' : 'Full screen'));
   $('langkey').onclick = () => { setHindi(!inHindi()); if (!$('card').hidden) card(...asked); $('view').focus(); };
   const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); }; if (lite) { awake(); document.addEventListener('visibilitychange', awake); }      // the boat tour needs no touching, so the phone would go dark
@@ -717,7 +719,7 @@ async function main() {
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked, ...police.units]);
     crowd.update(dt, me); geese.update(dt, me, call);
     if (arrest) { arrested(dt, me); if (police.held) police.update(dt, { x: me.x, y: me.y, speed: 0 }); } else if (flight === 1) {
-      const news = police.update(dt, { x: me.x, y: me.y, speed: Math.abs(me.speed), away: !!foot?.boat || me.level > 1.9, down: b.fall > 0 && !foot }), jeep = police.units[0];
+      const news = police.update(dt, { x: me.x, y: me.y, speed: friend ? 0 : Math.abs(me.speed), away: !!foot?.boat || me.level > 1.9, down: b.fall > 0 && !foot }), jeep = police.units[0];
       if (news === 'chase' || news === 'star' || police.on && (cried -= dt) < 0) { cried = 6 + Math.random() * 4; if (jeep) cry('chase', jeep.x, jeep.y, 1, 45, 3.5); }
       if (news === 'lost') { if (jeep) cry('lost', jeep.x, jeep.y, .8, 60, 4); card('You got away', tr('The police have lost you. {0} coins.', purse.earn(10))); } if (news === 'caught') { card(); chat = null; arrest = { t: 0 }; buzz([80, 60, 160]); }
     }

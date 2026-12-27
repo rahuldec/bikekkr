@@ -2,7 +2,7 @@
 // Places are [east, up, south] in metres. Points: hips, shoulders (left, right), head, elbows, wrists, knees, ankles
 const BONES = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2], [2, 4], [3, 4], [2, 5], [3, 6], [5, 7], [6, 8], [0, 9], [1, 10], [9, 11], [10, 12]];
 const APART = [[0, 4, .6], [1, 4, .6], [2, 9, .3], [3, 10, .3], [0, 11, .32], [1, 12, .32], [2, 7, .2], [3, 8, .2], [9, 10, .17], [11, 12, .16], [7, 0, .17], [8, 1, .17], [4, 5, .22], [4, 6, .22]];      // joints fold only so far
-const THICK = [.12, .12, .1, .1, .15, .05, .05, .045, .045, .065, .065, .055, .055], LIGHT = [.5, .5, .5, .5, .8, 1.5, 1.5, 2, 2, 1, 1, 1.5, 1.5], ROOF = { bike: .9, scooter: .9, rick: 1.7, car: 1.45, jeep: 1.72, bus: 3, tractor: 1.5 }, STEP = 1 / 120;
+const THICK = [.12, .12, .1, .1, .15, .05, .05, .045, .045, .065, .065, .055, .055], LIGHT = [.5, .5, .5, .5, .8, 1.5, 1.5, 2, 2, 1, 1, 1.5, 1.5], ROOF = { bike: .9, scooter: .9, rick: 1.7, car: 1.45, jeep: 1.72, police: 1.66, bus: 3, tractor: 1.5 }, STEP = 1 / 120;
 
 export class Tumble {
   // points: where the body is now; v: how fast it was going, [east, south]; side: which way it is tipped, [east, south]
