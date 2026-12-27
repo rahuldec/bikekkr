@@ -121,10 +121,10 @@ export function troupe(scene, { people }, most) {              // most: how many
 // one person posed limb by limb: the player's rider. Places are in the bike's frame (x right, y up, z back); the person faces -z.
 const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 0, 9, 10, 11, 2, 13, 14, 15, 0, 17, 18, 19], UP = new THREE.Vector3(0, 1, 0);
 export function posed({ people }, name, dye) {
-  const p = people[name], { cells, head, pose } = poser(p, false), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { map: p.map, bones, rows: 1 };
+  const p = people[name], { cells, head, pose, rig } = poser(p, false), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { map: p.map, bones, rows: 1 };
   const g = p.lods[0].clone(); g.setAttribute('act', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); const mesh = new THREE.InstancedMesh(g, moved(new THREE.MeshStandardMaterial({ map: p.map, roughness: .82, alphaTest: .42, side: THREE.DoubleSide }), own, true), 1);
   mesh.customDepthMaterial = moved(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), own, false); mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI)); mesh.setColorAt(0, new THREE.Color(dye)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-  return { mesh, head, pose(...a) { pose(...a); bones.needsUpdate = true; } };
+  return { mesh, head, rig, pose(...a) { pose(...a); bones.needsUpdate = true; } };
 }
 function poser(p, hold) {                                     // hold: whether to show the hands
   const v = (x, y, z) => new THREE.Vector3(x, y, z), J = p.joints.map(j => v(...j)), cells = new Float32Array(BONES * 12), Q = J.map(() => new THREE.Quaternion()), X = J.map(() => v()), turn = new THREE.Quaternion(), flip = a => v(-a.x, a.y, -a.z), d = v(), m = new THREE.Matrix4(), one = v(1, 1, 1), none = v(1e-4, 1e-4, 1e-4), o = v();
@@ -141,7 +141,21 @@ function poser(p, hold) {                                     // hold: whether t
       for (let r = 0; r < 3; r++) { const at = b * 12 + r * 4; cells[at] = e[r]; cells[at + 1] = e[4 + r]; cells[at + 2] = e[8 + r]; cells[at + 3] = x.getComponent(r) - (e[r] * j.x + e[4 + r] * j.y + e[8 + r] * j.z); }
     }
   };
-  return { cells, head, J, Q, X, joint, point, write, fist, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
+  // for a body that is thrown about: its thirteen points (see tumble.js), a pose made from them, and a mix of the present pose with one kept from before
+  const ENDS = [9, 17, 6, 14, 4, 7, 15, 8, 16, 10, 18, 11, 19], TOP = v(0, .1, .02), frame = (l, r, up) => { const x = l.clone().sub(r).normalize(), z = x.clone().cross(up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(x, z.clone().cross(x), z)); }, mid = (a, b) => a.clone().add(b).multiplyScalar(.5);
+  const spine = mid(J[6], J[14]).sub(mid(J[9], J[17])), low0 = frame(J[9], J[17], spine).invert(), high0 = frame(J[6], J[14], spine).invert(), sunk = mid(J[9], J[17]).sub(J[0]), done = () => { write(); head.copy(flip(X[4])); };
+  const rig = { Q, X, hold(on) { hold = on; }, points: () => ENDS.map(b => b === 4 ? X[4].clone().add(TOP.clone().applyQuaternion(Q[4])) : X[b].clone()),
+    fit(P) {
+      const [hl, hr, sl, sr, top] = P, up = mid(sl, sr).sub(mid(hl, hr)); Q[0].copy(frame(hl, hr, up)).multiply(low0); X[0].copy(mid(hl, hr)).sub(sunk.clone().applyQuaternion(Q[0])); const chest = frame(sl, sr, up).multiply(high0);
+      joint(1); Q[1].slerp(chest, .5); joint(2); Q[2].copy(chest); joint(3); point(3, top.clone().sub(X[3]).normalize()); joint(4);
+      for (const [c, a, b, e] of [[6, 2, 5, 7], [14, 3, 6, 8], [9, 0, 9, 11], [17, 1, 10, 12]]) { if (c === 6 || c === 14) joint(c - 1); joint(c); point(c, P[b].clone().sub(P[a]).normalize()); joint(c + 1); point(c + 1, P[e].clone().sub(P[b]).normalize()); joint(c + 2); if (c === 9 || c === 17) joint(c + 3); }
+      done();
+    },
+    mix(old, at, to, k, hop = 0) {                             // old: how each joint was turned in the world; to: the world's turn into this body's frame; k: 0 all old, 1 all new
+      for (let b = 0; b < BONES; b++) { const now = turn.copy(Q[b]); Q[b].copy(to).multiply(old[b]).slerp(now, k); } X[0].lerpVectors(at, d.copy(X[0]), k); X[0].y += hop;
+      for (let b = 1; b < BONES; b++) { const q = PARENT[b]; X[b].subVectors(J[b], J[q]).applyQuaternion(Q[q]).add(X[q]); } done();
+    } };
+  return { cells, head, rig, J, Q, X, joint, point, write, fist, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
     X[0].copy(flip(hip)); const back = v(0, Math.cos(lean), Math.sin(lean)); Q[0].setFromUnitVectors(UP, v(0, Math.cos(lean * .4), Math.sin(lean * .4)));
     for (const b of [1, 2]) { joint(b); Q[b].setFromUnitVectors(UP, back); } joint(3); Q[3].setFromUnitVectors(UP, v(0, Math.cos(lean * .5), Math.sin(lean * .5))); joint(4); Q[4].identity();
     for (const [i, s] of [[0, 1], [1, -1]]) {                 // the left of someone facing +z is at +x

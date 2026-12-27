@@ -58,7 +58,7 @@ export class Crowd {
       // about to be run into? jump aside
       if (!cow && a.run <= 0) for (const v of [me, ...(a.road ? this.traffic.list : [])]) {
         if (v.speed < 2.2) continue; const hx = v === me ? mx : v.hx, hy = v === me ? my : v.hy, rx = a.x - v.x, ry = a.y - v.y, f = rx * hx + ry * hy, s = Math.abs(rx * hy - ry * hx);
-        if (f > -.5 && f < v.speed * (v === me ? 1.3 : .75) + 1.5 && s < (v === me && !me.car ? 1.15 : v === me ? 1.6 : 1.3)) { this.flee(a, hx, hy, v.x, v.y); a.scare = v === me; break; }
+        if (f > -.5 && f < v.speed * (v === me ? 1.3 : .75) + 1.5 && s < (v === me ? 1.15 : 1.3)) { this.flee(a, hx, hy, v.x, v.y); a.scare = v === me; break; }
       }
       if (!cow && a.scare && a.run <= 0) { a.scare = false; a.stare = 2.2; this.cries.push({ a, why: dog ? 'bark' : 'near' }); }      // safe again: a hard look, and a word about it
       if (!cow && me.foot && a.met < 0 && Math.abs(a.x - me.x) < 3.2 && Math.abs(a.y - me.y) < 3.2) { a.met = 45; a.stare = 2.4; if (!dog && this.rnd() < .5) this.cries.push({ a, why: 'ram' }); }
@@ -66,7 +66,7 @@ export class Crowd {
       let gx = 0, gy = 0, want = 0;
       if (a.run > 0) { gx = a.rx; gy = a.ry; want = 3.6; }
       else if (a.chase > 0) { const s = (a.x - me.x) * my - (a.y - me.y) * mx < 0 ? -2.1 : 2.1; const o = a.look * 3 - 2; gx = me.x + my * s + mx * o - a.x; gy = me.y - mx * s + my * o - a.y; const d = Math.hypot(gx, gy) || 1; want = Math.min(13, Math.abs(me.speed) + d); gx /= d; gy /= d; if (Math.abs(me.speed) < .5 && d < .8) { want = 0; a.fx = me.x - a.x; a.fy = me.y - a.y; } }      // beside the bike, never under it
-      else if (a.follow && !me.boat && Math.hypot(a.x - me.x, a.y - me.y) < 40) { gx = me.x - a.x; gy = me.y - a.y; const d = Math.hypot(gx, gy) || 1; if (d > (me.car ? 2.2 : 1.7)) { want = Math.min(3.2, 1 + d * .35); gx /= d; gy /= d; } else { a.fx = gx; a.fy = gy; gx = gy = 0; } }      // coming along for a lift
+      else if (a.follow && !me.boat && Math.hypot(a.x - me.x, a.y - me.y) < 40) { gx = me.x - a.x; gy = me.y - a.y; const d = Math.hypot(gx, gy) || 1; if (d > (1.7)) { want = Math.min(3.2, 1 + d * .35); gx /= d; gy /= d; } else { a.fx = gx; a.fy = gy; gx = gy = 0; } }      // coming along for a lift
       else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
         if (cow) {
@@ -123,7 +123,7 @@ export class Crowd {
     for (const a of this.list) {
       const cow = a.kind === 'cow'; if (Math.abs(a.x - b.x) > 2.4 || Math.abs(a.y - b.y) > 2.4) continue;
       for (const o of cow ? [.65, 0, -.65] : [0]) {
-        const x = b.x - a.x - a.hx * o, y = b.y - a.y - a.hy * o, d = Math.hypot(x, y) || .01, gap = (cow ? .85 : .6) + (b.car ? .35 : 0); if (d >= gap) continue;
+        const x = b.x - a.x - a.hx * o, y = b.y - a.y - a.hy * o, d = Math.hypot(x, y) || .01, gap = (cow ? .85 : .6); if (d >= gap) continue;
         const nx = x / d, ny = y / d, into = -(hx * nx + hy * ny) * b.speed; b.x += nx * (gap - d); b.y += ny * (gap - d); if (into * .7 > knock) { b.nx = nx; b.ny = ny; } if (into > 0) { b.speed = Math.max(0, b.speed - into * .9); knock = Math.max(knock, into * .7); }
         if (cow) a.nag += .8; else { this.flee(a, hx, hy, b.x, b.y, .6); a.scare = b.speed > 1; }
       }

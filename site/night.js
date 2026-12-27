@@ -1,4 +1,4 @@
-// Day and evening, in clear air, fog or rain: their skies and light, and lamps that really light what is around them. Everything is switched by numbers the shaders already hold, so nothing is rebuilt.
+// Day and evening, in clear air or rain: their skies and light, and lamps that really light what is around them. Everything is switched by numbers the shaders already hold, so nothing is rebuilt.
 import * as THREE from 'three';
 import { lite, dark, sunDir, wet } from './look.js';
 import { LAMPS } from './drive.js';
@@ -43,8 +43,7 @@ function sunsetSky() {                                           // a hazy winte
 // how strong the sky light is, the sun, light from above and from the ground, glitter and body of the water; haze: metres until things fade; mist: how much the sky hides the sun
 const CLEAR = [{ ambient: 1.4, sun: '#ffd9a6', power: 4.6, above: '#dbe6f5', below: '#d9a873', glint: '#fff0d8', water: '#505f49', foam: '#e6e8e2', haze: 850, mist: 0 },
   { ambient: .62, sun: '#ff9a52', power: 3.4, above: '#e6bd9f', below: '#8a5a44', glint: '#ffae62', water: '#59604a', foam: '#c9a78c', haze: 850, mist: 0, paint: sunsetSky }];
-const LOOKS = [CLEAR,                                          // by weather (clear, fog, rain), then by time (day, evening)
-  [{ ...CLEAR[0], ambient: 1.05, sun: '#fff1dc', power: 1.1, glint: '#8c8a84', water: '#6a7166', haze: 105, mist: 1, paint: () => overcast('#c3c7c6', '#d9d8d1') }, { ...CLEAR[1], ambient: .52, sun: '#ffbd8c', power: .8, glint: '#6b5747', water: '#5a5a52', haze: 105, mist: 1, paint: () => overcast('#80828d', '#c4a593') }],
+const LOOKS = [CLEAR,                                          // by weather (clear, rain), then by time (day, evening)
   [{ ...CLEAR[0], ambient: .8, sun: '#e8eef2', power: .5, above: '#c3ced8', below: '#8d8578', glint: '#4c5054', water: '#4a544a', haze: 400, mist: 1, paint: () => overcast('#66707a', '#a5abac') }, { ...CLEAR[1], ambient: .42, sun: '#d9b9a4', power: .45, above: '#a7a2ad', below: '#5c4f4a', glint: '#3d3632', water: '#40443c', haze: 340, mist: 1, paint: () => overcast('#454b5b', '#8a7d7c') }]];
 const AZ = 243 * Math.PI / 180, UP = 8 * Math.PI / 180, LOW = [Math.sin(AZ) * Math.cos(UP), Math.sin(UP), -Math.cos(AZ) * Math.cos(UP)];      // where the winter sun goes down here: west-south-west
 
@@ -59,9 +58,9 @@ export function evening(scene, { sun, hemi, sea, pond, film, day }, cars) {
   bulbs.frustumCulled = bulbs.visible = false; bulbs.renderOrder = 19; scene.add(bulbs);
   return {
     get lit() { return now > 0; }, get next() { return now ? 'Day' : 'Evening'; }, get weather() { return air; }, get haze() { return LOOKS[air][now].haze; }, bulbs, turn() { this.set(1 - now, air); },
-    set(which, weather = air) {                                // which: 0 day, 1 evening; weather: 0 clear, 1 fog, 2 rain
+    set(which, weather = air) {                                // which: 0 day, 1 evening; weather: 0 clear, 1 rain
       now = which; air = weather; const l = LOOKS[air][now]; if (now) sunDir.value.set(...LOW); else sunDir.value.copy(high);
-      const sky = skies[[air, now]] ??= l.paint(); dark.value = now * .22; wet.value = +(air === 2); bulbs.visible = this.lit; count = 0; lampHue.fill(0); scene.background = sky; film.sky(sky, l.mist); pond(sky); scene.environmentIntensity = l.ambient;
+      const sky = skies[[air, now]] ??= l.paint(); dark.value = now * .22; wet.value = +(air === 1); bulbs.visible = this.lit; count = 0; lampHue.fill(0); scene.background = sky; film.sky(sky, l.mist); pond(sky); scene.environmentIntensity = l.ambient;
       sun.color.set(l.sun); sun.intensity = l.power; hemi.color.set(l.above); hemi.groundColor.set(l.below); sea.sunColor.value.set(l.glint); sea.waterColor.value.set(l.water); sea.foamColor.value.set(l.foam);
     },
     draw(camera, bike, list, height) {                         // bike: { x, y, heading, up }

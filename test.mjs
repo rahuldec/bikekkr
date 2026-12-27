@@ -22,6 +22,15 @@ assert.equal(b.speed, 0);
   const fast = newBike(0, 0, 0); let fell = 0; for (let i = 0; i < 1400; i++) { const k = step(fast, { throttle: fell ? 0 : 1, brake: 0, steer: 0, sprint: true }, wall, true, 1 / 60); if (crash(fast, k)) fell++; } assert(fell === 1 && fast.fall === 0 && Math.abs(fast.lean) < .05 && fast.y < 60, 'falls once, then gets up');
   const slow = newBike(0, 50, 0); slow.speed = 5; let k = 0; for (let i = 0; i < 200; i++) k = Math.max(k, step(slow, { throttle: 0, brake: 0, steer: 0 }, wall, true, 1 / 60)); assert(k > 0 && !crash(slow, k), 'a gentle bump is not a fall');
 }
+{                                                             // a thrown rider: stays in one piece, above the ground, on his side of a wall, off the cars, and comes to rest
+  const { Tumble } = await import('./site/tumble.js'), body = [[-.11, .87, .2], [.11, .87, .2], [-.19, 1.33, .05], [.19, 1.33, .05], [0, 1.65, 0], [-.3, 1.15, -.1], [.3, 1.15, -.1], [-.32, 1.05, -.3], [.32, 1.05, -.3], [-.2, .72, -.18], [.2, .72, -.18], [-.17, .36, .09], [.17, .36, .09]], wall = new Lines(20); wall.add(-40, 3, 40, 3); wall.add(4, -40, 4, 40);
+  for (const dt of [1 / 120, 1 / 60, 1 / 25]) for (const v of [9, 17, 28]) for (const side of [-1, 1]) for (const [w, cars] of [[new Lines(20), []], [wall, []], [new Lines(20), [{ x: 0, y: 3.2, hx: 1, hy: 0, L: 3.45, W: 1.5, top: 1.45 }]]]) {
+    const t = new Tumble(body, [v * .3, -v], [side, 0]); let i = 0, thud = 0; for (; i < 5 / dt && !t.rest; i++) { t.step(dt, () => 0, w, cars); thud = Math.max(thud, t.thud); const name = `${dt} ${v} ${side} ${w === wall} ${cars.length}`;
+      assert(t.p.flat().every(Number.isFinite) && t.p.every(p => p[1] > -.04 && p[1] < 5), 'in the air or on the ground ' + name); if (w === wall) assert(t.p.every(p => -p[2] < 3.02 && p[0] < 4.02), 'behind the wall ' + name); }
+    assert(thud > 1 && t.time < 3.3 && t.at[1] < (cars.length ? 1.7 : .45) && Math.hypot(t.at[0], t.at[2]) < 14, `lies down near by: ${t.at} after ${t.time}`); const shin = Math.hypot(...[0, 1, 2].map(k => t.p[9][k] - t.p[11][k])); assert(Math.abs(shin - .45) < .06, 'bones keep their length ' + shin);
+  }
+  console.log('fall ok');
+}
 {                                                             // the ride: quick off the line, firm brakes, leans before it turns, wheels that follow the ground
   const ride = (v, input, n, road = true) => { const b = Object.assign(newBike(0, 0, 0), { speed: v / 3.6, gear: v > 56 ? 3 : v > 36 ? 2 : v > 18 ? 1 : 0 }), log = []; for (let i = 0; i < n; i++) { step(b, { throttle: 0, brake: 0, steer: 0, ...input }, open, road, 1 / 60); log.push({ ...b }); } return log; };
   assert(ride(0, { throttle: 1 }, 270).at(-1).speed * 3.6 > 60, 'to 60 km/h in under 4.5 s'); const stop = ride(60, { brake: 1 }, 200).at(-1); assert(stop.speed === 0 && stop.y > 11 && stop.y < 16, 'stops from 60 km/h in 11 to 16 m');
@@ -152,14 +161,6 @@ console.log('upper walk and people file ok');
   const v = b.speed; for (let i = 0; i < 60; i++) step(b, { throttle: 0, brake: 0, steer: 0 }, open, true, 1 / 60); assert(v - b.speed > 1.2 && v - b.speed < 2.4, 'engine braking'); for (let i = 0; i < 400; i++) step(b, { throttle: 0, brake: 1, steer: 0 }, open, true, 1 / 60); assert(b.gear === 0 && b.speed === 0);
   const lean = brake => { const c = newBike(0, 0, 0); c.speed = 15; for (let i = 0; i < 40; i++) step(c, { throttle: 0, brake, steer: 1 }, open, true, 1 / 60); return c.lean; }; assert(lean(0) > .4 && lean(0) < .7 && lean(1) < lean(0), 'leans into a bend');
 }
-{                                                             // the Alto: pulls to about 100, brakes, reverses, grips in bends, follows walls and never goes through one
-  const { drive, room, RATIOS } = await import('./site/alto.js'), open = new Lines(20), car = (x = 0, y = 0, h = 0, speed = 0) => Object.assign(newBike(x, y, h), { car: true, speed }), go = (b, n, input, walls = open) => { let knock = 0; for (let i = 0; i < n; i++) knock = Math.max(knock, drive(b, { throttle: 0, brake: 0, steer: 0, back: input.brake > 0, ...input }, walls, true, 1 / 60)); return knock; };
-  let b = car(); go(b, 360, { throttle: 1 }); assert(b.speed > 13 && b.speed < 22, 'sixty in about six seconds'); go(b, 3000, { throttle: 1 }); assert(b.speed > 24 && b.speed < 29 && b.gear === 4); go(b, 400, { brake: 1 }); assert(b.speed < 0 && b.speed >= -5.5, 'then reverses'); go(b, 120, { throttle: 1 }); assert(b.speed > 0, 'and drives off again');
-  for (const v of [5, 12, 25]) { b = car(0, 0, 0, v); let most = 0; for (let i = 0; i < 90; i++) { const h = b.heading, sp = b.speed; go(b, 1, { throttle: .4, steer: 1 }); most = Math.max(most, (b.heading - h) * 60 * sp); } assert(b.heading > .15 && most < 7.6, `grip at ${v}`); }
-  const wall = new Lines(20); wall.add(-60, 30, 60, 30); for (const h of [0, .4, -.8, 1.3]) for (const v of [6, 27]) { b = car(0, 20, h, v); const knock = go(b, 240, { throttle: 1 }, wall); assert(knock > 0 && [1.7, 0, -1.7].every(o => b.y + Math.cos(b.heading) * o < 30.1), `held by the wall at ${h}, ${v}`); }
-  b = car(0, 28, 1.35, 10); go(b, 90, { throttle: .5 }, wall); assert(b.speed > 6 && b.x > 10, 'slides along it'); assert(room(wall, 0, 10, 0) && !room(wall, 0, 28.5, 0)); assert(RATIOS.length === 5);
-  const back = car(0, 25, Math.PI, 0); go(back, 300, { brake: 1 }, wall); assert(back.y < 28.4 && Math.abs(back.speed) < 1, 'backing into it stops too');
-}
 { const b = newBike(0, 0, 0); for (let i = 0; i < 1800; i++) step(b, { throttle: 1, brake: 0, steer: 0 }, new Lines(20), true, 1 / 60); assert(b.speed > 26 && b.speed < 30, 'the bike reaches 100 without Shift'); }
 console.log('ride ok');
 
@@ -210,8 +211,9 @@ console.log('mission ok');
 }
 {                                                             // coins and best times last, and a spoilt or missing save does no harm
   const { Purse, SHOP } = await import('./site/save.js'), box = {}, store = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } }, p = new Purse(store);
-  assert(p.coins === 0 && p.paint === 'red' && !p.take('white')); p.earn(130); assert(p.beat('lap', 200.2) && !p.beat('lap', 240) && p.beat('lap', 150)); assert(p.take('white') && p.coins === 70 && p.take('red') && p.take('white') && p.coins === 70, 'paid for once'); assert(!p.take('flag'));
-  const q = new Purse(store); assert(q.coins === 70 && q.best.lap === 150 && q.paint === 'white' && q.owned.has('white') && !q.flag); for (const bad of ['{', 'null', '7', '{"coins":-4,"owned":"x","paint":"flag","best":{"<b>":3,"lap":"a"}}', '{"coins":1e999,"owned":["gold2"]}']) { box.bikekkr = bad; const r = new Purse(store); assert(r.coins === 0 && r.paint === 'red' && !Object.keys(r.best).length && r.owned.size === 1, bad); } assert(new Purse(null).earn(5) === 5); assert(SHOP.length === 5);
+  assert(p.coins === 0 && !p.take('flag')); p.earn(130); assert(p.beat('lap', 200.2) && !p.beat('lap', 240) && p.beat('lap', 150)); assert(p.take('flag') && p.flag && p.coins === 30 && p.take('flag') && !p.flag && p.coins === 30, 'paid for once');
+  const q = new Purse(store); assert(q.coins === 30 && q.best.lap === 150 && q.owned.has('flag') && !q.flag); for (const bad of ['{', 'null', '7', '{"coins":-4,"owned":"x","paint":"flag","best":{"<b>":3,"lap":"a"}}', '{"coins":1e999,"owned":["gold2"]}']) { box.bikekkr = bad; const r = new Purse(store); assert(r.coins === 0 && !Object.keys(r.best).length && r.owned.size === 0, bad); }
+  box.bikekkr = '{"coins":5,"owned":["red","white","gold","flag"],"flag":true}'; for (let i = 0; i < 2; i++) { const r = new Purse(store); assert(r.coins === 215 && r.flag && r.owned.size === 1, 'car paints are paid back once'); } assert(new Purse(null).earn(5) === 5); assert(SHOP.length === 1);
 }
 {                                                             // who can be spoken to, a lift follows you, and the mela stands on open ground
   const { nearest, say, LINES, ASK, THANKS } = await import('./site/talk.js'), man = { kind: 'man', x: 1, y: 0, run: 0 }; assert(nearest([{ kind: 'cow', x: .5, y: 0 }, man, { kind: 'woman', x: 2, y: 0 }], { x: 0, y: 0 }, 2.6) === man && !nearest([man], { x: 9, y: 0 }, 2.6)); for (const g of [LINES, ASK, THANKS]) for (const k of ['man', 'woman']) for (const r of [0, .5, .999]) assert(say(g, k, () => r).hindi);

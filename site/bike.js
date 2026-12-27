@@ -26,17 +26,17 @@ export class Lines {
 
 export const RADIUS = 0.5, GEARS = [5, 10, 15.5, 28];            // the speed at which each of the four gears has given all it has
 const PULL = [1.35, 1.2, 1.08, 1], SHIFT = .14, GRIP = 7.8;      // GRIP: the hardest it will corner, in m/s²; on a dry road that leans it about 38 degrees
-export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, slide: 0, skidding: false, hand: 0, gas: 0, grab: 0, tilt: 0, front: 0, rear: 0, fall: 0, side: 1, nx: 0, ny: 0, still: 0, gear: 0, shift: 0 });
+export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, slide: 0, skidding: false, hand: 0, gas: 0, grab: 0, tilt: 0, front: 0, rear: 0, fall: 0, tip: 0, spin: 0, whirl: 0, side: 1, nx: 0, ny: 0, still: 0, gear: 0, shift: 0 });
 
-export const FALL = 3.4;                                      // seconds from hitting the ground to riding again
+export const FALL = 3.6, RISE = 1.25, MOUNT = .5;            // seconds left when the fall begins, when the bike is lifted, and when the rider swings back on
 export function crash(b, knock) {                             // a hard enough hit throws the rider off, away from what was hit
-  if (b.car || knock < 8.5 || b.fall > 0) return false;
+  if (knock < 8.5 || b.fall > 0) return false;
   const right = b.nx * Math.cos(b.heading) - b.ny * Math.sin(b.heading); b.side = Math.abs(right) > .15 ? Math.sign(right) : b.lean < 0 ? -1 : 1;
-  b.fall = FALL; b.speed *= .4; b.heaveV -= .8; return true;
+  b.fall = FALL; b.speed = Math.min(6, b.speed * .5); b.heaveV -= .8; b.tip = b.side * (1.6 + knock * .05); b.whirl = b.side * Math.min(2.6, .8 + knock * .1); b.spin = 0; return true;
 }
 
 export function step(b, input, walls, onRoad, dt) {
-  const before = b.speed, down = b.fall > 0; if (down) { b.fall = Math.max(0, b.fall - dt); input = { throttle: 0, brake: 1, steer: 0 }; }
+  const before = b.speed, down = b.fall > 0; if (down) { b.fall = Math.max(0, b.fall - dt); input = { throttle: 0, brake: .6, steer: 0 }; if (b.fall < RISE) { b.heading += b.spin; b.spin = b.whirl = 0; } }
   const skid = !!input.skid && b.speed > 1.5 && b.height === 0;
   const top = input.sprint ? 31.4 : 32.1;                  // both reach about 100 km/h once drag is counted; sprint gets there sooner
   // changing up lets go of the power for a moment; low gears pull harder, and a closed throttle holds the bike back
@@ -54,9 +54,13 @@ export function step(b, input, walls, onRoad, dt) {
   const bars = b.speed * Math.tan(b.steer) / 1.05, quick = Math.max(0, Math.min(1, (b.speed - 3) / 5)); b.tilt += (Math.atan(b.speed * bars / 9.81) - b.tilt) * (1 - Math.exp(-dt * 9)); const turn = bars + (9.81 * Math.tan(b.tilt) / Math.max(3, b.speed) - bars) * quick;
   // rear wheel locked: the back steps out and the bike comes round faster than it could by leaning
   b.slide += ((skid ? input.steer * .7 * Math.min(1, b.speed / 7) : 0) - b.slide) * Math.min(1, dt * (skid ? 4 : 6)); if (Math.abs(b.slide) < .002) b.slide = 0;
-  b.skidding = b.height === 0 && b.speed > 1.5 && (skid || down || input.brake > .9 && b.speed > 7);
+  b.skidding = b.height === 0 && b.speed > 1.5 && (skid || down && b.fall > RISE || input.brake > .9 && b.speed > 7);
   b.heading += (turn + b.slide * 1.7 * Math.min(1, b.speed / 5)) * dt;
-  b.lean += (down && b.fall > .9 ? b.side * 1.32 - b.lean : b.tilt + b.slide * .3 - b.lean) * Math.min(1, dt * (down ? 6 : 22));
+  if (!down) b.lean += (b.tilt + b.slide * .3 - b.lean) * Math.min(1, dt * 22);
+  else if (b.fall > RISE) {                                  // it topples, bounces once or twice on its side, and spins round as it slides
+    b.tip += b.side * 13 * Math.sin(Math.min(1.4, Math.abs(b.lean) + .05)) * dt; b.lean += b.tip * dt; if (b.lean * b.side > 1.32) { b.lean = b.side * 1.32; if (b.tip * b.side > 1.5) b.heaveV += .25; b.tip *= Math.abs(b.tip) > .6 ? -.27 : 0; }
+    b.spin += b.whirl * dt; b.whirl *= Math.exp(-dt * 2.3);
+  } else { const k = Math.max(0, Math.min(1, (b.fall - MOUNT) / (RISE - MOUNT - .1))); b.lean = b.side * 1.32 * k * k * (3 - 2 * k); b.tilt = 0; }
   if (input.hop && b.height === 0) b.rise = 3.2;
   b.rise -= 9.81 * dt;
   b.height = Math.max(0, b.height + b.rise * dt);
