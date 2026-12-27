@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sculpt, tinted } from './street.js';
 import { stay } from './folk.js';
-import { AARTI, BRIDGE, deck, onPier } from './plots.js';
+import { onCauseway, AARTI, BRIDGE, deck, onPier } from './plots.js';
 import { clock } from './look.js';
 import { causeway, lamp } from './causeway.js';
 
@@ -29,10 +29,14 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   const SARIS = ['#c4283a', '#e9862a', '#d8a11e', '#2f7d5b', '#b03a86', '#3a5fa8'], SHIRTS = ['#f4f0e6', '#e8e2d2', '#b9c7d6', '#e9862a', '#8b9a72'];
   const fence = [], boxes = [], line = [], awake = [], asleep = [], swim = [], bench = [], stalls = [], sellers = [], bathers = [], bowls = [], shoes = [], sit = { stepman: [], stepwoman: [], benchman: [], benchwoman: [], floorman: [], floorwoman: [] };
   let last = 0; const busy = ([x, y], r = 4) => Math.hypot(x - AARTI[0], y - AARTI[1]) < r || Math.hypot(x - BRIDGE.to[0], y - BRIDGE.to[1]) < r * 3;      // room for the aarti and the way onto the bridge
-  for (const [ax, ay, bx, by] of shores) {
+  for (const [ax, ay, bx, by, bare] of shores) {      // bare: the island, where only the line of floats and the geese are
     const l = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / l, dy = (by - ay) / l, nx = -dy, ny = dx, a = Math.atan2(dy, dx), face = Math.atan2(-nx, ny), at = (d, o) => [ax + dx * d + nx * o, ay + dy * d + ny * o];
     if (l < 14) continue;                                       // n points at the water; d runs along the shore, o out over the water
     const near = Math.hypot((ax + bx) / 2 - 11, (ay + by) / 2 - 243) < 25;                     // beside the bridge the line is a fence with a rail
+    if (bare) {                                                 // one line of floats right round the island, past the decks and the corners, with geese on it
+      for (let d = -8.2; d < l + 9.7; d += 3) { const p = at(d, 9.7); if (onCauseway(...p, 10, -9) || Math.hypot(p[0] - AARTI[0], p[1] - AARTI[1]) < 15) continue; line.push([...p, WATER, a, 1]); if (Math.sin(d * .11 + ax) > .5) (rnd() < .4 ? awake : asleep).push([...p, WATER + .07, rnd() * 6.28, .85 + rnd() * .25, '#f1ede2']); }
+      continue;
+    }
     if (l > 30) for (let d = 9.5; d < l - (near ? 6 : 9.5); d += 3) (near ? fence : line).push([...at(d, 8), WATER, a, 1]);
     if (l > 34) for (let d = 9; d < l - 8; d += 46) boxes.push([...at(d, -1.3), 0, a, 1]);
     for (let d = 10; !near && l > 30 && d < l - 10; d += .7 + rnd() * .8) { if (Math.sin(d * .11 + ax) < .35) continue; (rnd() < .4 ? awake : asleep).push([...at(d, 8), WATER + .07, rnd() * 6.28, .85 + rnd() * .25, rnd() < .16 ? '#a48a6a' : '#f1ede2']); }

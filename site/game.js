@@ -19,6 +19,7 @@ import { Purse, SHOP, clockText } from './save.js';
 import { LINES, ASK, THANKS, GUIDE, say, nearest } from './talk.js';
 import { fest } from './fest.js';
 import { rain } from './weather.js';
+import { isle, grove, onIsle } from './isle.js';
 import { fallen } from './fallen.js';
 import { solidCars } from './tumble.js';
 import { camera as photographer } from './photo.js';
@@ -160,7 +161,7 @@ async function build(city) {
   const lay = (mesher, order, name, metres, look, wear = m => m) => { const m = mesher.mesh(wear(layer(name, metres, order, look))); m.receiveShadow = true; m.renderOrder = order - 10; scene.add(m); };
   const lawn = new Mesher(); for (const g of city.green) lawn.flat(ccw(pairs(g)), .012, rgb('#7f8f4c'));
   lay(lawn, 2, 'grass', 2.2);
-  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#ac9684')), 1, 'paving', 3, {}, m => soaked(worn(m)));   // the stone walk around Brahma Sarovar
+  lay(sheet(ccw([...SARVAR]).map(a => new THREE.Vector2(...a)), holes.filter((_, i) => Math.abs(area(ponds[i])) > 60000), .008, rgb('#b38f82')), 1, 'paving', 3, {}, m => soaked(worn(m)));   // the stone walk around Brahma Sarovar
 
   // streets: a dusty shoulder, then the carriageway, then paint
   const shoulder = new Mesher(), tarmac = new Mesher(), lines = new Mesher(); for (const m of [shoulder, tarmac, lines]) m.lane = [];
@@ -215,6 +216,7 @@ async function build(city) {
       const nx = -(by - ay) / l, ny = (bx - ax) / l, [px, py] = mitre[i], [qx, qy] = mitre[(i + 1) % p.length];
       if (onCauseway((ax + bx) / 2, (ay + by) / 2)) { quay.wall(bx, by, ax, ay, -1.4, .02, rgb('#9a9184'), [0, 0, 1, 0, 1, 1, 0, 1]); quay.wall(bx, by, ax, ay, -1.4, -.6, rgb('#4a4c38'), [0, 0, 1, 0, 1, 1, 0, 1]); continue; }
       if (big && island((ax + bx) / 2, (ay + by) / 2)) { quay.wall(bx, by, ax, ay, -1.4, .02, rgb('#a5412f'), [0, 0, 1, 0, 1, 1, 0, 1]); quay.wall(bx, by, ax, ay, -1.4, -.62, rgb('#3d4430'), [0, 0, 1, 0, 1, 1, 0, 1]); continue; }
+      if (deck((ax + bx) / 2 - nx * .6, (ay + by) / 2 - ny * .6)) { quay.wall(bx, by, ax, ay, -1.4, .02, rgb('#d9d2ca'), [0, 0, 1, 0, 1, 1, 0, 1]); continue; }      // under a deck
       bathing.push([ax, ay, bx, by]); const cuts = big ? Math.max(1, Math.round(l / 2.6)) : 1;    // slab by slab, each worn differently
       for (let k = 0; k < 5; k++) for (let q = 0; q < cuts; q++) {
         const o = k * TREAD, z = -k * .2, worn = .8 + rnd() * .34, c = rgb(['#c79c84', '#bb8a72', '#8d6650', '#5d5138', '#454a2c'][k]).map((v, i) => v * worn * (i === 1 && k > 1 ? 1 + rnd() * .16 : 1)), mix = (a, b, f) => a + (b - a) * f, P0 = [ax + px * o, ay + py * o], P1 = [bx + qx * o, by + qy * o], O0 = [ax + px * (o + TREAD), ay + py * (o + TREAD)], O1 = [bx + qx * (o + TREAD), by + qy * (o + TREAD)];
@@ -271,7 +273,8 @@ async function build(city) {
   const planted = grown.filter(([x, y]) => covered(x, y, 18)), clear = (x, y) => { const r = roads.nearest(x, y, 8); return !(r && r.d < r.line[4] / 2 + 2.5) && !walls.nearest(x, y, 2.4) && !planted.some(([u, v]) => Math.hypot(u - x, v - y) < 1); };
   const { shores: ghatLine, upper } = banks(kit(), ponds.filter(p => Math.abs(area(p)) > 60000), edges(SARVAR), island, clear), climbs = (x, y) => upper.runs.some(r => { const d = (x - r.ax) * r.dx + (y - r.ay) * r.dy, o = (x - r.ax) * r.dy - (y - r.ay) * r.dx; return r.ramp !== null && o > 5 && o < 13 && d > r.ramp - 8 && d < r.ramp + 32; });
   const species = trees(), stands = species.map(() => []);
-  for (const [x, y] of grown) { if (Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || atKoop(x, y, 3) || atFair(x, y, 4) || Math.hypot(x - AARTI[0] + 6, y - AARTI[1]) < 17 || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
+  grove(stands, (x, y) => Math.hypot(x - RATH[0], y - RATH[1]) > 19 && Math.hypot(x - FLAG[0], y - FLAG[1]) > 13 && clear(x, y));
+  for (const [x, y] of grown) { if (onIsle(x, y) || Math.hypot(x - 36, y - 199) < 44 || Math.hypot(x - RATH[0], y - RATH[1]) < 19 || Math.hypot(x - FLAG[0], y - FLAG[1]) < 9 || atKoop(x, y, 3) || atFair(x, y, 4) || Math.hypot(x - AARTI[0] + 6, y - AARTI[1]) < 17 || onCauseway(x, y) || covered(x, y) || climbs(x, y)) continue; const k = rnd(); stands[k < .55 ? 0 : k < .78 ? 1 : 2].push([x, y, 0, rnd() * 6, .75 + rnd() * .5]); }
   const belt = species.map(() => []); { const [w, s, e, n] = LIMIT, C = Math.cos(TILT), T = Math.sin(TILT); for (let i = 0, N = lite ? 420 : 950; i < N; i++) {      // a belt of trees behind the houses, so the land does not end in a bare line
     const o = 38 + rnd() ** 1.5 * 120, k = rnd() * 4, t = rnd(), [u, v] = k < 1.3 ? [w + (e - w) * t, n + o] : k < 2.6 ? [w + (e - w) * t, s - o] : k < 3.3 ? [w - o, s + (n - s) * t] : [e + o, s + (n - s) * t], x = u * C - v * T, y = u * T + v * C; if (!walls.nearest(x, y, 3)) belt[rnd() < .6 ? 0 : 1].push([x, y, 0, rnd() * 6, .8 + rnd() * .75]); } }
   scatter(footprint(5.2, 5.2), stands.flat().map(([x, y, , a, k]) => [x, y, 0, a, k]), 60, lite ? 60 : 110, contact());
@@ -291,7 +294,7 @@ async function build(city) {
   const court = rath(kit(), RATH, -.15), yard = new Mesher(); yard.flat(ccw(court.corners.map(a => [...a])), .02, rgb('#c9b9a0'));
   await document.fonts.load('700 40px Mukta', 'क').catch(() => {});   // Hindi letters for the shop boards
   koop(kit(), yard, rgb); lay(yard, 3, 'paving', 2.4);
-  tower(kit(), 678, 150); tricolour(kit(), ...FLAG);
+  tower(kit(), 678, 150); tricolour(kit(), ...FLAG); isle({ ...kit(), lite }, roads, shine);
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
   progress(.95); await pause();
   litter(kit(), ghatLine, upper.runs, clear);

@@ -381,8 +381,7 @@ export function pipeline(renderer, scene, camera) {
         #endif
         c = film(c * vec3(1.16, 1.1, 1.02)); d.y = max(d.y, .015);
         vec3 far = texture2D(tSky, vec2(atan(d.z, d.x) / 6.28318 + .5, asin(d.y) / 3.14159 + .5), 5.).rgb;
-        float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22); float up = (mat3(world) * p).y + world[3].y + .7, low = exp(-max(up, 0.) / 4.5) * smoothstep(25., 260., length(p)) * mix(.3, .2, mist);      // a thin haze lies on the water and the fields
-        c = mix(c, far, clamp(f + low + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
+        float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22);         c = mix(c, far, clamp(f + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
       } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + (1. - dark) * (1. - mist) * .16 * smoothstep(.22, 0., d.y)) + texture2D(tGlow, v).rgb * dark * .4;
       c = srgb(clamp(c, 0., 1.)); c = mix(c, c * c * (3. - 2. * c), .22); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.03);
       c *= 1. - .22 * pow(length(v - .5) * 1.25, 3.); gl_FragColor = vec4(c, 1.); }` });

@@ -41,8 +41,8 @@ function sunsetSky() {                                           // a hazy winte
 }
 
 // how strong the sky light is, the sun, light from above and from the ground, glitter and body of the water; haze: metres until things fade; mist: how much the sky hides the sun
-const CLEAR = [{ ambient: 1.4, sun: '#ffd9a6', power: 4.6, above: '#dbe6f5', below: '#d9a873', glint: '#fff0d8', water: '#505f49', foam: '#e6e8e2', haze: 850, mist: 0 },
-  { ambient: .62, sun: '#ff9a52', power: 3.4, above: '#e6bd9f', below: '#8a5a44', glint: '#ffae62', water: '#59604a', foam: '#c9a78c', haze: 850, mist: 0, paint: sunsetSky }];
+const CLEAR = [{ ambient: 1.4, sun: '#ffd9a6', power: 4.6, above: '#dbe6f5', below: '#d9a873', glint: '#fff0d8', water: '#3f7a68', foam: '#e6e8e2', haze: 850, mist: 0 },
+  { ambient: .62, sun: '#ff9a52', power: 3.4, above: '#e6bd9f', below: '#8a5a44', glint: '#ffae62', water: '#4d6455', foam: '#c9a78c', haze: 850, mist: 0, paint: sunsetSky }];
 const LOOKS = [CLEAR,                                          // by weather (clear, rain), then by time (day, evening)
   [{ ...CLEAR[0], ambient: .8, sun: '#e8eef2', power: .5, above: '#c3ced8', below: '#8d8578', glint: '#4c5054', water: '#4a544a', haze: 400, mist: 1, paint: () => overcast('#66707a', '#a5abac') }, { ...CLEAR[1], ambient: .42, sun: '#d9b9a4', power: .45, above: '#a7a2ad', below: '#5c4f4a', glint: '#3d3632', water: '#40443c', haze: 340, mist: 1, paint: () => overcast('#454b5b', '#8a7d7c') }]];
 const AZ = 243 * Math.PI / 180, UP = 8 * Math.PI / 180, LOW = [Math.sin(AZ) * Math.cos(UP), Math.sin(UP), -Math.cos(AZ) * Math.cos(UP)];      // where the winter sun goes down here: west-south-west
