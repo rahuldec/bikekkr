@@ -86,7 +86,7 @@ export function ghatLife({ join, box, rod, ball, lathe, tube, scatter, place, sc
   }
   for (const i of range(M - 2)) slab(seg * (i + 1.5), .19, 0, seg + .02, .34, .46, i % 2 ? '#8f4537' : '#874033');
   for (const u of [.9, L - .9]) { parts.push([box(.75, .62, .75), RED, u, lift(u) + .3], ...lamp({ rod, ball, lathe, tube }, 2, false).map(([g, c, x = 0, y = 0, z = 0, ...rest]) => [g, c, x + u, y + lift(u) + .6, z, ...rest])); }
-  walls.add(...spot(.6, 0), ...spot(L - .6, 0));
+  for (const s of [-.13, .13]) walls.add(...spot(.6, s), ...spot(L - .6, s));      // both sides of the kerb down the middle
   place(join(parts), ...spot(0, 0), 0, turn, stone);
   const top = new Mesher(), col = [.62, .4, .3]; for (const i of range(N)) { const u = L * i / N, v = L * (i + 1) / N, h = q => lift(q) + .05, q = [[u, -HALF], [v, -HALF], [v, HALF], [u, HALF]].map(([a, o]) => { const [x, y] = spot(a, o); return [x, h(a), -y]; }); top.quad(...q, [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], col); }
   const road = top.mesh(photo('paving', 2.4, { flat: true, roughness: .95 })); road.receiveShadow = true; scene.add(road);

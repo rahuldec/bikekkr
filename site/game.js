@@ -555,12 +555,12 @@ async function main() {
     { const w = !foot.level && walker.wade(foot.x, foot.y, 5), to = w && w.o > -1 ? [w.x - w.nx, w.y - w.ny] : [foot.x, foot.y]; settle(...to, foot.heading, foot.level); }
     foot = null; swap = true;
   };
-  // what is within reach on foot, besides people and vehicles: food carts, the temple bells, dogs and cows
-  let thing = null; const WARES = [['Buy chai (5 coins)', 'chai'], ['Buy vegetables (5 coins)', 'sabzi'], ['Eat gol gappe (5 coins)', 'gol']];
+  // what is within reach on foot, besides people and vehicles: vegetable carts, the temple bells, dogs and cows
+  let thing = null;
   const within = () => {
     if (!foot || foot.boat || foot.sit || foot.board || foot.level) return null; const s = Math.sin(foot.heading), c = Math.cos(foot.heading), all = [];
     const add = (x, y, far, name, does) => { const dx = x - foot.x, dy = y - foot.y, d = Math.hypot(dx, dy); if (d < far && (d < .9 || (dx * s + dy * c) / d > -.2)) all.push({ d: d / far, x, y, name, does }); };
-    carts.forEach(([x, y], i) => add(x, y, 2.6, WARES[i % 3][0], () => { const line = purse.spend(5) ? null : tr('Not enough coins. Missions and lifts earn more.'); sound?.play(line ? 'step' : 'coin', x, y, .7); if (line) card('Food cart', line); else sound?.play(WARES[i % 3][1], x, y, .7); return 'reach'; }));
+    for (const [x, y] of carts) add(x, y, 2.6, 'Buy vegetables (5 coins)', () => { const line = purse.spend(5) ? null : tr('Not enough coins. Missions and lifts earn more.'); sound?.play(line ? 'step' : 'coin', x, y, .7); if (line) card('Food cart', line); else sound?.play('sabzi', x, y, .7); return 'reach'; });
     for (const g of bells.list) add(g.x, g.y, 1.9, 'Ring the bell', () => { g.ring(); sound?.play('bell', g.x, g.y, 1, 20); return 'reach'; });
     for (const a of crowd.list) if (a.kind === 'dog' && a.chase <= 0) add(a.x, a.y, 1.9, 'Pet the dog', () => { Object.assign(a, { stare: 2.2, goal: null, follow: true, timer: 30 }); setTimeout(() => { a.follow = false; }, 30000); sound?.play('bark1', a.x, a.y, .35, 6, 1.2); return 'pet'; }); else if (a.kind === 'cow') add(a.x, a.y, 2.2, 'Greet the cow', () => { sound?.play('moo1', a.x, a.y, .5); return 'pray'; });
     return all.sort((p, q) => p.d - q.d)[0] ?? null;
@@ -791,6 +791,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, fall: (k, v) => { crash(b, k); rider.spill.start(b, [Math.sin(b.heading) * v, Math.cos(b.heading) * v]); }, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, lot, use: () => thing, bells, player, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, fall: (k, v) => { crash(b, k); rider.spill.start(b, [Math.sin(b.heading) * v, Math.cos(b.heading) * v]); }, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, lot, carts, use: () => thing, bells, player, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); put($('status'), 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'); });

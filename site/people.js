@@ -1,7 +1,7 @@
 // How people, cows and dogs look while they move. walk.js decides where they go; the graphics card swings the limbs.
 import * as THREE from 'three';
 import { cow, dog, tinted } from './street.js';
-import { BREATH, MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
+import { now, BREATH, MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
 import { deck } from './plots.js';
 
 const COATS = ['#a67a4c', '#ac845a', '#96693f', '#b08d66', '#855d39', '#2e2724', '#a67a4c', '#c4b194'], HIDES = ['#efe8dc', '#d9cdbb', '#8f8a86', '#a8734a', '#f4f0e8'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
@@ -39,7 +39,7 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), hue = new THREE.Color(), eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;
-  return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera) {
+  return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera) { now.value = performance.now() / 1000 % 5000;
     camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); for (const l of beasts) l.mesh.count = 0; const seen = [];
     for (const list of [crowd.list, stills]) for (const a of list) {
       if (a.away) continue;
