@@ -13,6 +13,7 @@ export class Purse {
   }
   keep() { try { this.store.setItem(KEY, JSON.stringify({ coins: this.coins, best: this.best, owned: [...this.owned], flag: this.flag })); } catch { /* private window or full: it lasts until the page closes */ } }
   earn(n) { this.coins += n; this.keep(); return n; }
+  spend(n) { if (this.coins < n) return false; this.coins -= n; this.keep(); return true; }
   // a mission done in so many seconds; true when that beats the old time
   beat(key, seconds) { const t = Math.max(1, Math.ceil(seconds)), better = !this.best[key] || t < this.best[key]; if (better) { this.best[key] = t; this.keep(); } return better; }
   take(id) {                                                  // buys it, or puts on or takes off what is owned; false when there are too few coins

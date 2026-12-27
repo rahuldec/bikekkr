@@ -38,12 +38,9 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
   }); }, cows = herd(cow, MOVE, [[.045, 40], [.075, 130]]), dogs = herd(dog, TROT, [[lite ? .022 : .0135, 16], [.03, 60]], furry), beasts = [...cows, ...dogs], beast = a => a.kind === 'cow' || a.kind === 'dog';
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), hue = new THREE.Color(), eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
-  const seat = { k: 0, row: 0, at: 0 }, smooth = k => k * k * (3 - 2 * k);      // the player settling down or getting up
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;
-  return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera, me) {                          // me: the player on foot, when to be seen
+  return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera) {
     camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); for (const l of beasts) l.mesh.count = 0; const seen = [];
-    if (me) { const pace = runs(me.speed); const gone = Math.min(.1, crowd.clock - seat.at); seat.at = crowd.clock; if (me.sit) seat.row = clips[me.sit.clip][0]; seat.k = Math.max(0, Math.min(1, seat.k + gone / (me.sit ? .7 : -.45)));
-      if (seat.k) look.add('hero', 0, me.x, me.h, me.y, me.heading, 1, '#ffffff', me.speed > .3 ? WALK + me.cycle % 1 * STEPS : clips.idle[0] + crowd.clock * BREATH % clips.idle[1], seat.row, smooth(seat.k)); else if (me.speed > .55) look.add('hero', 0, me.x, me.h, me.y, me.heading, 1, '#ffffff', WALK + me.cycle % 1 * STEPS, clips.run[0] + me.cycle % 1 * clips.run[1], pace); else look.add('hero', 0, me.x, me.h, me.y, me.heading, 1, '#ffffff', WALK + me.cycle % 1 * STEPS, clips.idle[0] + crowd.clock * BREATH % clips.idle[1], 1 - me.speed / .55); }
     for (const list of [crowd.list, stills]) for (const a of list) {
       if (a.away) continue;
       const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > (a.kind === 'cow' ? 1e9 : a.kind === 'dog' ? 90 : REACH) || d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;      // too far, or behind the camera

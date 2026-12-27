@@ -30,7 +30,7 @@ export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, 
 
 export const FALL = 3.6, RISE = 1.25, MOUNT = .5;            // seconds left when the fall begins, when the bike is lifted, and when the rider swings back on
 export function crash(b, knock) {                             // a hard enough hit throws the rider off, away from what was hit
-  if (knock < 8.5 || b.fall > 0) return false;
+  if (b.car || knock < 8.5 || b.fall > 0) return false;
   const right = b.nx * Math.cos(b.heading) - b.ny * Math.sin(b.heading); b.side = Math.abs(right) > .15 ? Math.sign(right) : b.lean < 0 ? -1 : 1;
   b.fall = FALL; b.speed = Math.min(6, b.speed * .5); b.heaveV -= .8; b.tip = b.side * (1.6 + knock * .05); b.whirl = b.side * Math.min(2.6, .8 + knock * .1); b.spin = 0; return true;
 }

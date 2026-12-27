@@ -16,12 +16,12 @@ export function effects(scene) {
   const puff = (x, y, up, vx, vy, size, life, smoke, strength) => { const i = next++ % N, r = () => Math.random() - .5; born[i] = { life, full: life, x: x + r() * .2, y: y + r() * .2, up, vx: vx + r() * 2, vy: vy + r() * 2, vu: .5 + Math.random() * .7, size, smoke, strength }; look[i * 4 + 3] = Math.random() * 40; };
   return { meshes: [cloud], size(h) { cloud.material.uniforms.tall.value = h; }, burst(b, n = 16) { for (let i = 0; i < n; i++) puff(b.x, b.y, .2, (Math.random() - .5) * 3, (Math.random() - .5) * 3, .5, 1.3, 0, .5); },
     update(dt, b, dusty) {
-      const face = b.heading + b.slide, hx = Math.sin(face), hy = Math.cos(face), rear = .6, x = b.x - hx * rear, y = b.y - hy * rear, grounded = b.height < .05;
+      const face = b.heading + b.slide, hx = Math.sin(face), hy = Math.cos(face), rear = b.car ? 1.23 : .6, x = b.x - hx * rear, y = b.y - hy * rear, grounded = b.height < .05;
       const rate = !grounded ? 0 : b.skidding ? 46 : dusty && b.speed > 2.5 ? Math.min(34, b.speed * 2.6) : 0; owed = Math.min(6, owed + rate * dt);
       while (owed > 1) { owed--; const back = b.speed * .25, smoke = b.skidding && !dusty ? 1 : 0; puff(x, y, .08, Math.sin(b.heading) * back, Math.cos(b.heading) * back, smoke ? .4 : .5, smoke ? 1 : 1.7, smoke, smoke ? .34 : Math.min(.6, .2 + b.speed * .03)); }
       if (b.skidding && grounded) {
-        for (const [k, o] of [0].entries()) {
-          const w = .045, u = x + hy * o, v = y - hx * o, a = [u - hy * w, v + hx * w, u + hy * w, v - hx * w], was = last[k];
+        for (const [k, o] of (b.car ? [-.63, .63] : [0]).entries()) {      // one line for a bike, two for a car
+          const w = b.car ? .07 : .045, u = x + hy * o, v = y - hx * o, a = [u - hy * w, v + hx * w, u + hy * w, v - hx * w], was = last[k];
           if (was && Math.hypot(was[0] - a[0], was[1] - a[1]) > .12) { const i = mark++ % M; mp.set([was[0], .012, -was[1], was[2], .012, -was[3], a[0], .012, -a[1], a[2], .012, -a[3]], i * 12); mg.attributes.position.needsUpdate = true; last[k] = a; } else last[k] ??= a;
         }
       } else last.length = 0;

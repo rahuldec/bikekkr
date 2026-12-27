@@ -51,7 +51,7 @@ export class Run {
   ready() { return false; }
   say(me) {
     if (!this.on) return this.won ? t('{0}: done.', this.name) : t('Time is up. Open Missions to try again.');
-    const { pass, pick, drop, name } = this.leg, close = this.far(me) < 25; if ((pick || drop) && me.foot) return t('Get on the bike');
+    const { pass, pick, drop, name } = this.leg, close = this.far(me) < 25; if ((pick || drop) && me.foot) return t('Get on a bike or into a car');
     return t(pass ? this.stage ? 'Next: {0}' : 'Cross the start line at {0}' : pick ? close ? 'Stop beside them' : 'Someone is waiting at {0}' : close ? 'Stop at the golden light' : drop ? 'Take them to {0}' : 'Go to {0}', name);
   }
 }

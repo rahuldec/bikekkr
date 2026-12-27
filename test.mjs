@@ -194,6 +194,32 @@ import { Foot, WALK, RUN } from './site/foot.js';
 }
 console.log('on foot ok');
 
+{                                                             // the Alto: pulls to about 100, brakes, reverses, grips in bends, follows walls and never goes through one
+  const { drive, room, RATIOS } = await import('./site/alto.js'), open = new Lines(20), car = (x = 0, y = 0, h = 0, speed = 0) => Object.assign(newBike(x, y, h), { car: true, speed }), go = (b, n, input, walls = open) => { let knock = 0; for (let i = 0; i < n; i++) knock = Math.max(knock, drive(b, { throttle: 0, brake: 0, steer: 0, back: input.brake > 0, ...input }, walls, true, 1 / 60)); return knock; };
+  let b = car(); go(b, 360, { throttle: 1 }); assert(b.speed > 13 && b.speed < 22, 'sixty in about six seconds'); go(b, 3000, { throttle: 1 }); assert(b.speed > 24 && b.speed < 29 && b.gear === 4); go(b, 400, { brake: 1 }); assert(b.speed < 0 && b.speed >= -5.5, 'then reverses'); go(b, 120, { throttle: 1 }); assert(b.speed > 0, 'and drives off again');
+  for (const v of [5, 12, 25]) { b = car(0, 0, 0, v); let most = 0; for (let i = 0; i < 90; i++) { const h = b.heading, sp = b.speed; go(b, 1, { throttle: .4, steer: 1 }); most = Math.max(most, (b.heading - h) * 60 * sp); } assert(b.heading > .15 && most < 7.6, `grip at ${v}`); }
+  const wall = new Lines(20); wall.add(-60, 30, 60, 30); for (const h of [0, .4, -.8, 1.3]) for (const v of [6, 27]) { b = car(0, 20, h, v); const knock = go(b, 240, { throttle: 1 }, wall); assert(knock > 0 && [1.7, 0, -1.7].every(o => b.y + Math.cos(b.heading) * o < 30.1), `held by the wall at ${h}, ${v}`); }
+  b = car(0, 28, 1.35, 10); go(b, 90, { throttle: .5 }, wall); assert(b.speed > 6 && b.x > 10, 'slides along it'); assert(room(wall, 0, 10, 0) && !room(wall, 0, 28.5, 0)); assert(RATIOS.length === 5);
+  const back = car(0, 25, Math.PI, 0); go(back, 300, { brake: 1 }, wall); assert(back.y < 28.4 && Math.abs(back.speed) < 1, 'backing into it stops too');
+}
+{                                                             // jumping, the outside of the bridge rail, getting in and out, and where vehicles are parked
+  const { offBridge, onDeck } = await import('./site/plots.js'), { Boarding, SEAT, spot } = await import('./site/board.js'), { parkings } = await import('./site/lot.js'), none = new Lines(20), f = new Foot(none, new Upper([], none), []), man = (x, y, heading = 0) => ({ x, y, h: null, level: 0, heading, speed: 0, cycle: 0, sit: null });
+  let p = man(500, 0); f.step(p, [0, 0], false, null, 1 / 60); assert(f.jump(p) && !f.jump(p), 'no second jump in the air'); let top = 0, n = 0; while (p.air && n < 200) { f.step(p, [0, 0], false, null, 1 / 60); top = Math.max(top, p.h); n++; } assert(top > .5 && top < .8 && n > 30 && n < 55 && Math.abs(p.h) < .01 && p.land > 0, `jump ${top} m, ${n} frames`);
+  const { from: [ax, ay], to: [bx, by], half } = BRIDGE, l = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / l, uy = (by - ay) / l, at = (u, o) => [ax + ux * u + uy * o, ay + uy * u - ux * o], rails = new Lines(20); for (const s of [-1, 1]) rails.add(...at(0, s * half), ...at(l, s * half)); const g = new Foot(rails, new Upper([], rails), []); let high = 0, over = 0;
+  for (const o of [-6, -4.6, -4, -3.5, 0, 2, 3.5, 4, 4.6, 6]) for (const a of [-.7, -.3, 0, .3, .7]) for (const u of [-3, 6, l + 3]) { p = man(...at(u, u === 6 && Math.abs(o) < 4 ? Math.sign(o || 1) * 4.6 : o)); const dir = u > l ? -1 : 1, c = Math.cos(a), s = Math.sin(a), go = [dir * (ux * c + uy * s), dir * (uy * c - ux * s)]; for (let i = 0; i < 500; i++) { g.step(p, go, true, null, 1 / 60); if (i % 90 === 30) g.jump(p); const side = offBridge(p.x, p.y); if (side !== null && !p.air && !onDeck(p.x, p.y)) { if (Math.abs(side) > half) high = Math.max(high, p.h); else over = Math.max(over, p.h); } } }
+  assert(high < .35 && over > 1.3, `beside the bridge ${high}, on it ${over}`);
+  for (const car of [true, false]) for (const turn of [0, 1.9]) for (const [r, u] of [[-1.9, 0], [1.9, 0], [0, 2.9], [0, -2.9], [-1.6, -2.2]]) {
+    const v = { x: 500, y: 0, heading: turn, level: 0, car }, q = man(...spot(v, [r, u])); f.step(q, [0, 0], false, null, 1 / 60); const m = new Boarding(q, v), stages = new Set(); let done = false, i = 0; for (; i < 600 && !done; i++) { done = m.step(1 / 60, f, [v], false); stages.add(m.stage); }
+    const [sx, sy] = spot(v, SEAT(v).seat), jumpy = m.all; assert(done && jumpy < 8 && Math.hypot(q.x - sx, q.y - sy) < .02 && Math.abs(q.h - SEAT(v).seat[2]) < .02 && stages.has('open') && (!car || v.open === 0), `in from ${r},${u}: ${done} ${jumpy}`);
+    const to = f.off(v), end = { x: to.x, y: to.y, h: 0, heading: 0 }, out = new Boarding(to, v, end); done = false; for (i = 0; i < 200 && !done; i++) done = out.step(1 / 60, f, [v], false); assert(done && Math.hypot(to.x - end.x, to.y - end.y) < .01 && to.h < .01 && !to.clip, 'and out again');
+  }
+  const lots = parkings(new Traffic(city.roads, 0), walls, () => true); assert(lots.filter(v => v.car).length >= 5 && lots.filter(v => !v.car).length >= 4, `${lots.length} parked`);
+}
+{                                                             // the bridge to the temple can be walked from end to end over the bathing steps, both ways
+  const { from: [ax, ay], to: [bx, by] } = BRIDGE, l = Math.hypot(bx - ax, by - ay), none = new Lines(20), f = new Foot(none, new Upper([], none), [[37, 239, -15, 248], [218, 211, 44, 239]]);
+  for (const [x, y, k] of [[ax, ay, 1], [bx, by, -1]]) { const p = { x, y, h: null, level: 0, heading: 0, speed: 0, cycle: 0, sit: null }, go = [k * (bx - ax) / l, k * (by - ay) / l]; p.heading = Math.atan2(...go); let hop = 0; for (let i = 0; i < 360; i++) { const X = p.x, Y = p.y; f.step(p, go, true, null, 1 / 60); hop = Math.max(hop, Math.hypot(p.x - X, p.y - Y)); } assert(hop < .1 && (p.x - x) * go[0] + (p.y - y) * go[1] > 25, `over the bridge: ${hop}`); }
+}
+console.log('alto, jump, bridge rail, boarding and parking ok');
 import { Mission, TIME, LAMPS } from './site/mission.js';
 {                                                             // the mission: two stops, then five lamps in the water, before time runs out
   const m = new Mission([0, 0], [100, 0], [50, 50]), at = (x, y, more) => ({ x, y, speed: 0, level: 0, ...more }), foot = at(52, 50, { h: -.8 });
