@@ -819,7 +819,7 @@ async function main() {
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && !b.car && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
-    film.render(now / 1000, night.haze * (1 + (1 - flight) * 5)); if (shoot) { shoot = false; snapshot(renderer.domElement); }
+    film.render(now / 1000, night.haze * (1 + (1 - flight) * 5), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])]); if (shoot) { shoot = false; snapshot(renderer.domElement); }
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
