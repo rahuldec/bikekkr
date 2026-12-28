@@ -16,7 +16,8 @@ import { peopleLook, runs } from './people.js';
 import { STRIDE, loadFolk, posed, stills } from './folk.js';
 import { Foot } from './foot.js';
 import { ambience } from './ambience.js';
-import { flock } from './flock.js';
+import { flock, aloft, PIGEON } from './flock.js';
+import { alive } from './alive.js';
 import { Mission, Run, GHAT, dare, link } from './mission.js';
 import { t as tr, label as put, speak as translate, inHindi, HI } from './lang.js';
 import { Purse, SHOP, clockText } from './save.js';
@@ -303,7 +304,7 @@ async function build(city) {
   tower(kit(), 678, 150); tricolour(kit(), ...FLAG); isle({ ...kit(), lite }, roads, shine);
   streetLife(city, { join, box, rod, ball, lathe, tube, scatter, Mesher, scene, far, walls, lite });
   progress(.95); await pause();
-  litter(kit(), ghatLine, upper.runs, clear);
+  litter(kit(), ghatLine, upper.runs, clear); Object.assign(life, alive(kit(), ghatLine, WATER, shine));
   const lawns = city.green.map(g => { const p = pairs(g), xs = p.map(a => a[0]), ys = p.map(a => a[1]); return { e: edges(p), x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   const isLawn = (x, y) => !court.inside(x, y) && !atKoop(x, y) && lawns.some(l => x > l.x0 && x < l.x1 && y > l.y0 && y < l.y1 && l.e.reduce((r, [ax, ay, bx, by]) => (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !r : r, false)) && !covered(x, y) && !climbs(x, y) && !(d => d && d.d < d.line[4] / 2 + 1.2)(roads.nearest(x, y, 7));
   const stoneWalk = (x, y) => edges(SARVAR).every(([ax, ay, bx, by]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax) > -1), offRoad = (x, y, more) => { const r = roads.nearest(x, y, 9); return !r || r.d > r.line[4] / 2 + more; };
@@ -472,7 +473,7 @@ async function main() {
   const ground0 = stills.filter(a => a.clip === 'idle' && a.h === 0 && paved(a.x, a.y)); for (const a of ground0) { crowd.settle(a); stills.splice(stills.indexOf(a), 1); }      // people standing on the ghats can step aside and look round, like those in the street
   city.life.man.forEach(([x, y, a], i) => { if (i % 10 === 0) crowd.settle({ kind: 'dog', x: x / 10 + 1.1, y: y / 10, heading: a, size: .85 + i % 7 * .03 }); }); life.stalls.forEach(([x, y, , turn], i) => { if (i % 3 !== 1) crowd.settle({ kind: 'dog', x: x + Math.cos(turn) * 2.2, y: y + Math.sin(turn) * 2.2, heading: i, size: .88 + i % 5 * .04 }); });      // dogs live where there are people and flower sellers
   for (let i = 0; i < (lite ? 14 : 44); i++) { const [x, y] = fair(-30 + rnd() * 78, (rnd() - .5) * 12); crowd.settle({ kind: i % 2 ? 'woman' : 'man', x, y, heading: rnd() * 6 }); }      // people looking round the stalls
-  const walker = new Foot(walls, upper, bathing), geese = flock(scene, life.geese, lite); water.hidden.push(geese.mesh); unseen.push(geese.mesh);
+  const walker = new Foot(walls, upper, bathing), geese = flock(scene, life.geese, lite), pigeons = flock(scene, life.pigeons, lite, PIGEON), sky = aloft(scene, lite); { const up = [geese.mesh, pigeons.mesh, ...sky.meshes]; water.hidden.push(...up); unseen.push(...up); }
   let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0, drone = false, orbit = 0, shots = false, since = 0, crane = false; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
   // the boat: rides on the eastern tank, steered by the player or by the boatman on his round
   const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
@@ -658,7 +659,7 @@ async function main() {
   const hush = () => { muted = !muted; label('soundkey', muted ? 'Sound: off' : 'Sound: on'); };
   // the cheat: type 112 (on a phone, the button in the menu) and the police leave you alone; again, and they are back
   let friend = false, typed = ''; const cheat = () => { if (arrest) return; friend = !friend; label('copkey', friend ? 'Police: off' : 'Police: on'); chat = null; if (friend) police.end(0); police.heat = 0; card('Cheat code 112', friend ? 'The police will not chase you now. Ride as fast as you like.' : 'The police are back. Stay under 80 km/h.'); }; $('copkey').onclick = () => { skip(); cheat(); $('view').focus(); };
-  const taps = { KeyS: () => { if (!foot && b.speed <= 0) b.still = .3; }, KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, Space: () => { if (foot && !foot.board && !(foot.busy > 0)) { if (foot.sit) foot.sit = null; else walker.jump(foot); } }, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
+  const taps = { KeyS: () => { if (!foot && b.speed <= 0) b.still = .3; }, KeyM: toggleMap, KeyV: turnView, KeyR: reset, KeyB: () => { if (foot) return; if (!muted) horn(b.car); crowd.honked(b); geese.fright(b, 22, call); pigeons.fright(b, 16, call); }, KeyN: hush, KeyL: turnNight, KeyH: () => document.body.classList.toggle('bare'), KeyJ: () => { hop = !foot; }, Space: () => { if (foot && !foot.board && !(foot.busy > 0)) { if (foot.sit) foot.sit = null; else walker.jump(foot); } }, KeyF: board, KeyE: rest, KeyG: mission, KeyC: droneKey, KeyT: speak, KeyX: turnWeather, KeyP: () => { shoot = true; } };
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('button,a') && ['Space', 'Enter'].includes(e.code)) return;
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
@@ -717,7 +718,7 @@ async function main() {
     brim = hold(foot ?? b, dt) ? 1.5 : Math.max(0, brim - dt);
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: b.car ? 3.45 : 2, W: b.car ? 1.5 : .8, solid: true }] : b.fall && rider.spill.now ? [{ x: rider.spill.now.x, y: -rider.spill.now.z, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: 1.7, W: 1.7, solid: true }] : [];      // traffic waits for a man on the ground
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked, ...police.units]);
-    crowd.update(dt, me); geese.update(dt, me, call);
+    crowd.update(dt, me); geese.update(dt, me, call); pigeons.update(dt, me, call);
     if (arrest) { arrested(dt, me); if (police.held) police.update(dt, { x: me.x, y: me.y, speed: 0 }); } else if (flight === 1) {
       const news = police.update(dt, { x: me.x, y: me.y, speed: friend ? 0 : Math.abs(me.speed), away: !!foot?.boat || me.level > 1.9, down: b.fall > 0 && !foot }), jeep = police.units[0];
       if (news === 'chase' || news === 'star' || police.on && (cried -= dt) < 0) { cried = 6 + Math.random() * 4; if (jeep) cry('chase', jeep.x, jeep.y, 1, 45, 3.5); }
@@ -820,10 +821,10 @@ async function main() {
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && !b.car && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
-    film.render(now / 1000, night.haze * (1 + (1 - flight) * 10), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])]); if (shoot) { shoot = false; snapshot(renderer.domElement); }
+    sky.update(now / 1000); film.render(now / 1000, night.haze * (1 + (1 - flight) * 10), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])]); if (shoot) { shoot = false; snapshot(renderer.domElement); }
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, fall: (k, v) => { crash(b, k); rider.spill.start(b, [Math.sin(b.heading) * v, Math.cos(b.heading) * v]); }, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, lot, police, posts, get arrest() { return arrest; }, carts, use: () => thing, bells, player, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, pigeons, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, fall: (k, v) => { crash(b, k); rider.spill.start(b, [Math.sin(b.heading) * v, Math.cos(b.heading) * v]); }, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, lot, police, posts, get arrest() { return arrest; }, carts, use: () => thing, bells, player, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); put($('status'), 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'); });
