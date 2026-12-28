@@ -290,7 +290,7 @@ export function waterSurface(polys, level) {
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`;
-  const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3f5a3c', roughness: .08, metalness: .2 }));      // phones, and far away: the same waves under a sky that is not a mirror picture
+  const plain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#3a7360', roughness: .08, metalness: .2 }));      // phones, and far away: the same waves under a sky that is not a mirror picture
   plain.material.onBeforeCompile = m => {
     Object.assign(m.uniforms, extra, { time: clock, normalSampler: { value: n } }); m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 spotAt;').replace('#include <project_vertex>', '#include <project_vertex>\nspotAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
     m.fragmentShader = m.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 spotAt; uniform float time;\n${SEA}`).replace('#include <map_fragment>', 'float wind; vec3 waves = sea(vec2(spotAt.x, -spotAt.z), wind); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), waves.z * .88);')

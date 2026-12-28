@@ -647,14 +647,14 @@ async function main() {
   const reset = () => { if (foot?.boat) ashore(); if (foot) { b.x = foot.x; b.y = foot.y; foot = null; } for (const r of [40, 200, 3000]) { const n = traffic.lines.nearest(b.x, b.y, r); if (n) { const [ax, ay, bx, by, { w }] = n.line, away = (bx - ax) * n.x + (by - ay) * n.y > 0, h = away ? facing(bx, by, ax, ay) : facing(ax, ay, bx, by), side = Math.min(2, w / 4); b = fresh(n.x - Math.cos(h) * side, n.y + Math.sin(h) * side, h);      // the left lane of a street, not a footpath against a wall, and facing the sarovar
       snap = true; return; } } };
 
-  const held = new Set(); let aim = null, flight = calm ? 1 : lite ? .5 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
-  const skip = () => { flight = show = 1; }; document.body.classList.toggle('intro', !calm);
+  const held = new Set(); let aim = null, flight = calm ? 1 : 0, show = calm ? 1 : 0;   // flight runs 0 to 1 as the camera comes down over the city, then show as it goes round the bike
+  let daylight = true; const dusk = () => { if (daylight) { daylight = false; turnNight(); } }, skip = () => { flight = show = 1; dusk(); }; document.body.classList.toggle('intro', !calm);
   const SHOTS = [[4.6, [-2.5, 1.15, -2.7], [-3, .75, -.5], [0, .6, .02], 40], [3.4, [-1.05, 1.02, -1.75], [-1.5, .98, -.5], [0, .78, -.2], 38], [3.8, [1.9, .5, 2], [2.4, 1.15, .4], [0, .56, .05], 40]];   // seconds, camera from and to, what it looks at (right, up, back from the bike), lens
   const fly = on => { drone = on; if (on) third = true; swap = true; $('dronekey').setAttribute('aria-pressed', on); label('viewkey', 'Inside view'); $('viewkey').setAttribute('aria-pressed', 'false'); }, droneKey = () => { shots = false; fly(!drone); };
   const turnView = () => { shots = false; if (drone) { fly(false); return; } third = !third; snap = true; $('viewkey').setAttribute('aria-pressed', !third); label('viewkey', third ? 'Inside view' : 'Outside view'); }; $('viewkey').onclick = () => { skip(); turnView(); $('view').focus(); };
   const turnWeather = () => { night.set(+night.lit, (night.weather + 1) % 2); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('weatherkey', ['Weather: clear', 'Weather: rain'][night.weather]); };
   let shoot = false; const snapshot = photographer($, () => tr('Brahma Sarovar, Kurukshetra'));
-  const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('nightkey', night.next); }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight();      // the ride opens in the evening
+  const turnNight = () => { night.turn(); renderer.shadowMap.needsUpdate = true; around.all(b.x, -b.y); label('nightkey', night.next); }; $('nightkey').onclick = () => { skip(); turnNight(); $('view').focus(); }; turnNight(); turnNight();      // the drone shot is by day and the ride opens in the evening; painting that sky now keeps the change quick
   const hush = () => { muted = !muted; label('soundkey', muted ? 'Sound: off' : 'Sound: on'); };
   // the cheat: type 112 (on a phone, the button in the menu) and the police leave you alone; again, and they are back
   let friend = false, typed = ''; const cheat = () => { if (arrest) return; friend = !friend; label('copkey', friend ? 'Police: off' : 'Police: on'); chat = null; if (friend) police.end(0); police.heat = 0; card('Cheat code 112', friend ? 'The police will not chase you now. Ride as fast as you like.' : 'The police are back. Stay under 80 km/h.'); }; $('copkey').onclick = () => { skip(); cheat(); $('view').focus(); };
@@ -687,7 +687,7 @@ async function main() {
   const call = (o, k) => sound?.play(k, o.x, o.y, k === 'goose' ? .5 : .35, 12, .92 + Math.random() * .16), on = (...k) => +k.some(c => held.has(c));
 
   const eye = new THREE.Vector3(), look = new THREE.Vector3(); let last = performance.now(), tick = 0;
-  const high = V(-250, 620, -1150), centre = V(-10, 0, 250);
+  const high = V(-250, 620, -1150), centre = V(-10, 0, 250); high.sub(centre).multiplyScalar(Math.max(1, .62 / camera.aspect)).add(centre);      // a tall phone screen starts further back, so the whole sarovar fits
   const meet = me => !me.car ? [traffic.bump(me), crowd.bump(me), traffic.bump(me, me.foot ? [] : [...lot, ...posts, ...police.units])] : ENDS.flatMap(o => {      // a car is felt along its whole length
     const s = Math.sin(me.heading) * o, c = Math.cos(me.heading) * o, at = Object.assign({}, me, { x: me.x + s, y: me.y + c }), x = at.x, y = at.y, k = [traffic.bump(at), crowd.bump(at), traffic.bump(at, [...lot, ...posts, ...police.units])]; me.x += at.x - x; me.y += at.y - y; me.speed = me.speed < 0 ? me.speed : Math.min(me.speed, at.speed); if (Math.max(...k) > .8) { me.nx = at.nx; me.ny = at.ny; } return k;
   });
@@ -776,6 +776,7 @@ async function main() {
       if (show === 1) snap = true;
     }
     if (show === 1 && document.body.classList.contains('intro')) { document.body.classList.remove('intro'); camera.fov = 62; camera.updateProjectionMatrix(); snap = true; }
+    if (show * SHOTS.reduce((n, x) => n + x[0], 0) >= SHOTS[0][0]) dusk();      // at the first cut, so the light never jumps within a shot
     rider.rider.visible = show === 1 && !foot; rider.shade.visible = b.height < .02;
     if (flight < 1) {
       flight = Math.min(1, flight + dt / 6.5);
@@ -819,7 +820,7 @@ async function main() {
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && !b.car && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
-    film.render(now / 1000, night.haze * (1 + (1 - flight) * 5), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])]); if (shoot) { shoot = false; snapshot(renderer.domElement); }
+    film.render(now / 1000, night.haze * (1 + (1 - flight) * 10), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])]); if (shoot) { shoot = false; snapshot(renderer.domElement); }
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
