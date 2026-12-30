@@ -592,7 +592,7 @@ async function main() {
   for (const [id, f] of [['board', board], ['rest', rest], ['missionkey', mission], ['dronekey', () => droneKey()], ['talk', speak], ['weatherkey', () => turnWeather()], ['photokey', () => { shoot = true; }], ['soundkey', () => hush()], ['roadkey', () => reset()], ['boatkey', () => { if (foot?.boat) ashore(); else embark(true); }]]) $(id).onclick = () => { skip(); startEngine(); f(); view.focus(); };
   let b = null; visit(VIEWS[0]); let third = true, snap = true, hop = false;
   for (const v of VIEWS) {
-    const el = document.createElement('button'); put(el, v[0]); $(lite ? 'places' : 'go').append(el);
+    const el = document.createElement('button'); put(el, v[0]); $('places').append(el);
     el.onclick = () => { skip(); b = visit(v); snap = true; if (v[0] === 'Evening aarti') { if (!night.lit) turnNight(); const [x, y] = rite.place; foot = Object.assign(walker.off(b), { x, y, heading: rite.heading, yaw: rite.heading, tilt: .2 }); } $('view').focus(); };      // among the people, on the way down the middle
   }
   // city map: click to land on the nearest street
@@ -679,8 +679,7 @@ async function main() {
     el.addEventListener('pointermove', e => { const to = down && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]'); if (to && to !== down && to.parentNode === el.parentNode && to.dataset.key !== 'KeyB') press(to); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => press(null));
   }
-  // phones: a short row of buttons, and the rest in a menu
-  if (lite) { $('tools').append(...['photokey', 'boatkey', 'roadkey', 'weatherkey', 'nightkey', 'dronekey', 'viewkey', 'soundkey', 'copkey'].map($), $('fullkey')); $('menu').addEventListener('click', e => { if (e.target.closest('button') || e.target === $('menu')) $('menu').close(); }); $('menukey').onclick = () => { skip(); startEngine(); $('menu').showModal(); }; }
+  $('menu').addEventListener('click', e => { if (e.target.closest('button') || e.target === $('menu')) $('menu').close(); }); $('menukey').onclick = () => { skip(); startEngine(); $('menu').showModal(); }; $('menu').onclose = () => $('view').focus();      // or Space would press Menu again
   $('fullkey').hidden = !document.fullscreenEnabled; $('fullkey').onclick = () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }; document.addEventListener('fullscreenchange', () => label('fullkey', document.fullscreenElement ? 'Leave full screen' : 'Full screen'));
   $('langkey').onclick = () => { setHindi(!inHindi()); if (!$('card').hidden) card(...asked); $('view').focus(); };
   const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); }; if (lite) { awake(); document.addEventListener('visibilitychange', awake); }      // the boat tour needs no touching, so the phone would go dark
