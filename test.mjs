@@ -298,3 +298,14 @@ console.log('boat ok');
   speak(true, { createTreeWalker: () => ({ nextNode: () => false }), documentElement: {} }); jobs[1].start(); assert.equal(jobs[1].say({ x: 90, y: 0 }), 'यहाँ से शुरू करें: गोल चक्कर'); assert.equal(t('{0}, {1} m', 'Vyas Gaudiya Math', 20), 'व्यास गौड़ीय मठ, 20 मी'); assert.equal(t('no such line'), 'no such line');
 }
 console.log('hindi ok');
+
+{ // bevelled boxes: closed all round, facing outward, the same size and the same 24 corners
+  const { BoxGeometry } = await import('./site/vendor/three.module.js'), { bevel } = await import('./site/bevel.js');
+  for (const [s, runs] of [[[1, 2, 3]], [[.05, .5, 4]], [[1, 2, 3], true]]) {
+    const g = bevel(new BoxGeometry(...s), ...s, runs), p = g.attributes.position.array, ix = g.index.array, key = v => [...p.slice(v * 3, v * 3 + 3)].map(n => n.toFixed(5)).join(), seen = new Set(); let volume = 0;
+    for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]], [a, b, c] = t.map(v => p.slice(v * 3, v * 3 + 3)); volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; t.forEach((v, k) => { const e = key(v) + '>' + key(t[(k + 1) % 3]); assert(!seen.has(e), 'no edge used twice the same way'); seen.add(e); }); }
+    for (const e of seen) assert(seen.has(e.split('>').reverse().join('>')), 'no gaps'); const full = s[0] * s[1] * s[2]; assert(volume > full * .9 && volume < full, 'faces point outward');
+    g.computeBoundingBox(); assert(Math.abs(g.boundingBox.max.x * 2 - s[0]) < 1e-6 && p.length === 72);
+  }
+  assert(bevel(new BoxGeometry(1, 1, .006), 1, 1, .006).index.count === 36, 'thin things stay plain'); console.log('bevels ok');
+}

@@ -48,7 +48,13 @@ export function coated(m, iron) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCoat;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
       vec2 cAt = vec2(vCoat.x + vCoat.z * .83, vCoat.y + vCoat.z * .21); float cBlot = ${lite ? 'wNoise' : 'wCloud'}(cAt * 2.3), cNear = 1. - smoothstep(5., 22., length(vViewPosition)), cRust = 0.; diffuseColor.rgb *= .9 + .2 * cBlot;
       ${iron ? `cRust = smoothstep(.66, .7, wNoise(cAt * 23.) * .55 + cBlot * .5) * cNear; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .075, .035) * (.7 + .6 * wNoise(cAt * 60.)), cRust * clamp(.12 + diffuseColor.r * 3., 0., .85));` : ''}
-      float cDust = (1. - smoothstep(.0, .7, vCoat.y)) * (.3 + .5 * cBlot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .21), cDust * .3);`)
+      float cDust = (1. - smoothstep(.0, .7, vCoat.y)) * (.3 + .5 * cBlot); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .29, .21), cDust * .3);
+      ${lite ? '' : `// close up: hairline scratches, and corners rubbed pale where hands and wheels catch them. Only a tight bend counts as a corner, so poles stay painted
+      float cClose = 1. - smoothstep(3., 9., length(vViewPosition)), cScratch = smoothstep(.8, .86, wNoise(cAt * vec2(5., 170.)) * .7 + cBlot * .4) * cClose, cBend = length(fwidth(normalize(vNormal))) / max(length(fwidth(vViewPosition)), 1e-5), cEdge = smoothstep(28., 60., cBend) * smoothstep(.35, .65, cBlot) * cClose;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .7 + vec3(.16, .145, .125), clamp(cEdge * .55 + cScratch * .3, 0., .6));`}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${lite ? '' : `if (cClose > 0.) { float h = (wNoise(cAt * 42.) + .5 * wNoise(cAt * 105.)) * .0007 * cClose; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)); }      // brush marks and small dents`}`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - cRust;')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (cBlot - .5) * .5 + cRust * .5 + cDust * .3, .12, 1.);`);
   };
   m.customProgramCacheKey = () => key() + 'coat' + !!iron; return m;
