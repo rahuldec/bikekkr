@@ -179,10 +179,10 @@ export function troupe(scene, { people }, most) {              // most: how many
 // one person posed limb by limb: the player's rider. Places are in the bike's frame (x right, y up, z back); the person faces -z.
 const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 0, 9, 10, 11, 2, 13, 14, 15, 0, 17, 18, 19], UP = new THREE.Vector3(0, 1, 0);
 export function posed({ people }, name, dye) {
-  const p = people[name], { cells, head, pose, rig } = poser(p, false), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { ...p, bones, rows: 1 };
+  const p = people[name], { cells, head, pose, rig, fist } = poser(p, false), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { ...p, bones, rows: 1 };
   const g = p.lods[0].clone(); g.setAttribute('act', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); const mesh = new THREE.InstancedMesh(g, moved(new THREE.MeshStandardMaterial({ map: p.map, roughness: .82, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), own, true), 1);
   mesh.customDepthMaterial = moved(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), own, false); mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI)); mesh.setColorAt(0, new THREE.Color(dye)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-  return { mesh, head, rig, cells, fresh() { bones.needsUpdate = true; }, pose(...a) { pose(...a); bones.needsUpdate = true; } };
+  return { mesh, head, rig, cells, fist, fresh() { bones.needsUpdate = true; }, pose(...a) { pose(...a); bones.needsUpdate = true; } };
 }
 function poser(p, hold) {                                     // hold: whether to show the hands
   const v = (x, y, z) => new THREE.Vector3(x, y, z), J = p.joints.map(j => v(...j)), cells = new Float32Array(BONES * 12), Q = J.map(() => new THREE.Quaternion()), X = J.map(() => v()), turn = new THREE.Quaternion(), flip = a => v(-a.x, a.y, -a.z), d = v(), m = new THREE.Matrix4(), one = v(1, 1, 1), none = v(1e-4, 1e-4, 1e-4), o = v();

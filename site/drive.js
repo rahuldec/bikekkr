@@ -69,7 +69,7 @@ export class Traffic {
     this.honks.length = 0;
     for (const v of [...this.list]) if (Math.hypot(v.x - me.x, v.y - me.y) > 285) this.drop(v);
     if (this.list.length < this.count) this.spawn(me, 190, 270);
-    const mine = { x: me.x, y: me.y, hx: Math.sin(me.heading), hy: Math.cos(me.heading), speed: me.speed, L: me.car ? 3.45 : 2, W: me.car ? 1.5 : .8, me: true, solid: true }, all = [...this.list, mine, ...walking];
+    const mine = { x: me.x, y: me.y, hx: Math.sin(me.heading), hy: Math.cos(me.heading), speed: me.speed, L: me.car ? 4 : 2, W: me.car ? 1.8 : .8, me: true, solid: true }, all = [...this.list, mine, ...walking];
     for (const v of this.list) {
       const K = KINDS[v.kind], reach = 7 + v.speed * 2.4; let gap = 1e9, block = null, lead = 0;
       v.ghost -= dt; v.stun -= dt; v.quiet -= dt;

@@ -1,7 +1,7 @@
 // Where bikes and cars stand waiting to be taken: beside the road nearest to each place, clear of walls, water and the lane. No graphics here, so test.mjs can run it in Node.
-import { room } from './alto.js';
+import { room } from './thar.js';
 const PLACES = [                                               // near where, a car's colour or null for a bike
-  [-27, 72, '#b01a20'], [-34, 86, null], [-60, -20, '#e9e9e4'], [-76, 60, null], [-10, 262, '#2a5f93'], [60, 262, null], [150, 262, '#c9ccce'], [-154, 380, null], [310, 262, '#6f757a'], [-90, -240, '#b01a20'], [-110, -236, null], [560, 60, '#f1f1ee']];
+  [-27, 72, '#a3161c'], [-34, 86, null], [-60, -20, '#25282b'], [-76, 60, null], [-10, 262, '#1d6a70'], [60, 262, null], [150, 262, '#e6e5df'], [-154, 380, null], [310, 262, '#5c6166'], [-90, -240, '#a3161c'], [-110, -236, null], [560, 60, '#a8844c']];
 export function parkings(traffic, walls, dry, places = PLACES, taken = []) {
   const out = [];
   for (const [x, y, hue] of places) {
@@ -9,7 +9,7 @@ export function parkings(traffic, walls, dry, places = PLACES, taken = []) {
     for (let along = 0; along < 60 && !best; along = along > 0 ? -along : 4 - along) for (const side of [-1, 1]) for (const more of hue === 'jeep' ? [3.6, 4.4, 2.6, 1.9] : car ? [2.6, 1.9, 3.4, 4.4] : [2.2, 1.4, 3]) {
       const o = side * (w / 2 + more), px = n.x + dx * along - dy * o, py = n.y + dy * along + dx * o, heading = side > 0 ? Math.atan2(-dx, -dy) : Math.atan2(dx, dy), s = Math.sin(heading), c = Math.cos(heading), lane = traffic.lines.nearest(px, py, 12);      // as the traffic goes, on the left
       if (best || lane && lane.d < lane.line[4].w / 2 + (car ? 1.2 : .7) || !dry(px, py) || [...out, ...taken].some(q => Math.hypot(q.x - px, q.y - py) < 6)) continue;
-      if (!room(walls, px, py, heading) || (car ? [1.34, 1.9] : [-.75]).some(r => walls.nearest(px + c * r, py - s * r, .35)) || car && walls.nearest(px, py, 1.1)) continue; best = { x: px, y: py, heading, car, hue };
+      if (!room(walls, px, py, heading) || (car ? [1.5, 2] : [-.75]).some(r => walls.nearest(px + c * r, py - s * r, .35)) || car && walls.nearest(px, py, 1.1)) continue; best = { x: px, y: py, heading, car, hue };
     }
     if (best) out.push(best);
   }

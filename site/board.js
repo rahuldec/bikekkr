@@ -1,6 +1,6 @@
 // Getting in and out, step by step: walk round to the door, open it, sit down, shut it; or swing a leg over the bike. No graphics here, so test.mjs can run it in Node.
 // Places are in the vehicle's own frame: metres to the right, metres forward, height.
-export const SEAT = v => v.car ? { stand: [1.34, .1], seat: [.33, -.04, .46], clip: 'bench', move: .75 } : { stand: [-.74, -.18], seat: [0, -.24, .8], clip: 'ride', move: .6 };
+export const SEAT = v => v.car ? { stand: [1.5, .12], seat: [.36, -.2, .93], clip: 'bench', move: .75 } : { stand: [-.74, -.18], seat: [0, -.24, .8], clip: 'ride', move: .6 };
 export const spot = (v, [r, f]) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return [v.x + c * r + s * f, v.y - s * r + c * f]; };
 const near = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
@@ -16,7 +16,7 @@ export class Boarding {
   step(dt, walker, solid, run) {
     const { p, v, to } = this, { stand, seat, clip, move } = SEAT(v); this.t += dt; this.all += dt;
     if (this.stage === 'walk') {
-      const s = Math.sin(v.heading), c = Math.cos(v.heading), X = p.x - v.x, Y = p.y - v.y, side = Math.sign(stand[0]), over = (X * c - Y * s) * side, along = X * s + Y * c, end = (along < stand[1] ? -1 : 1) * (v.car ? 2.75 : 1.6), wide = Math.abs(stand[0]) * .7;
+      const s = Math.sin(v.heading), c = Math.cos(v.heading), X = p.x - v.x, Y = p.y - v.y, side = Math.sign(stand[0]), over = (X * c - Y * s) * side, along = X * s + Y * c, end = (along < stand[1] ? -1 : 1) * (v.car ? 3 : 1.6), wide = Math.abs(stand[0]) * .7;
       const goal = spot(v, over > wide ? stand : Math.abs(along) < Math.abs(end) - .3 ? [Math.min(over, -Math.abs(stand[0])) * side, end] : [stand[0] * 1.15, end]);      // on the far side: round the nearer end
       const gx = goal[0] - p.x, gy = goal[1] - p.y, d = Math.hypot(gx, gy), [tx, ty] = spot(v, stand), left = Math.hypot(tx - p.x, ty - p.y);
       if (left < .22 || this.all > 5) { p.speed = 0; if (left > .6) [p.x, p.y] = [tx, ty]; this.next('open'); if (v.car) v.open = 1; return false; }

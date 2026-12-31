@@ -25,7 +25,7 @@ export class Foot {
   }
   // where the player stands after getting off: beside the bike, on whichever side is free
   off(b) {
-    const s = Math.sin(b.heading), c = Math.cos(b.heading), walls = b.level > 1.9 ? this.upper.walls : this.walls, free = k => ![.4, .7, 1].some(t => walls.nearest(b.x + c * k * t, b.y - s * k * t, R)), side = (b.car ? [1.34, -1.34] : [-.85, .85]).find(free) ?? 0;      // a rider gets down on the left, an Indian driver on the right
+    const s = Math.sin(b.heading), c = Math.cos(b.heading), walls = b.level > 1.9 ? this.upper.walls : this.walls, free = k => ![.4, .7, 1].some(t => walls.nearest(b.x + c * k * t, b.y - s * k * t, R)), side = (b.car ? [1.5, -1.5] : [-.85, .85]).find(free) ?? 0;      // a rider gets down on the left, an Indian driver on the right
     return { x: b.x + c * side, y: b.y - s * side, heading: b.heading, speed: 0, level: b.level ?? 0, h: null, lean: 0, fall: 0, height: 0, cycle: 0, sit: null, foot: true, air: false, rise: 0, land: 0, thud: 0 };
   }
   jump(p) { if (p.air || p.sit || p.boat || p.h === null || p.h < -.5) return false; p.air = true; p.rise = LEAP + Math.min(.5, p.speed * .1); return true; }
@@ -38,7 +38,7 @@ export class Foot {
     const clear = (x, y, gap) => { const d = Math.hypot(p.x - x, p.y - y); if (d < gap && d) { p.x = x + (p.x - x) / d * gap; p.y = y + (p.y - y) / d * gap; } };
     for (let i = 0; i < n; i++) {
       p.x += Math.sin(p.heading) * p.speed * dt / n; p.y += Math.cos(p.heading) * p.speed * dt / n;
-      for (const v of [].concat(bike ?? [])) if (Math.abs((v.level ?? 0) - p.level) < 1) for (const k of v.car ? [-1.2, -.4, .4, 1.2] : [-.55, 0, .55]) clear(v.x + Math.sin(v.heading) * k, v.y + Math.cos(v.heading) * k, v.car ? 1 : .5);
+      for (const v of [].concat(bike ?? [])) if (Math.abs((v.level ?? 0) - p.level) < 1) for (const k of v.car ? [-1.4, -.5, .5, 1.4] : [-.55, 0, .55]) clear(v.x + Math.sin(v.heading) * k, v.y + Math.cos(v.heading) * k, v.car ? 1.1 : .5);
       for (let k = 0; k < 3; k++) { const h = walls.nearest(p.x, p.y, R); if (!h || !h.d) break; clear(h.x, h.y, R); }
       const side = up ? null : offBridge(p.x, p.y), KEEP = BRIDGE.half + .85; if (side !== null && !onDeck(p.x, p.y) && Math.abs(side) > BRIDGE.half && Math.abs(side) < KEEP) { const { from: [u, v], to: [w, z] } = BRIDGE, l = Math.hypot(w - u, z - v), more = Math.sign(side) * Math.min(KEEP - Math.abs(side), dt * 5); p.x += (z - v) / l * more; p.y -= (w - u) / l * more; }      // on the steps beside the bridge: clear of its wall, never up on the outside of the rail
       const { at: [ax, ay], out: [ox, oy], long, half } = PIER, o = (p.x - ax) * ox + (p.y - ay) * oy, t = (p.x - ax) * oy - (p.y - ay) * ox;
