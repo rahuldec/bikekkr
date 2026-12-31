@@ -6,7 +6,7 @@ import { Lines, newBike, step, crash, FALL, RISE, GEARS } from './bike.js';
 import { shine, shineOn, evening } from './night.js';
 import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
-import { KINDS, Traffic } from './drive.js';
+import { KINDS, over, Traffic } from './drive.js';
 import { fleet } from './fleet.js';
 import { drive, room, ENDS, RATIOS } from './alto.js';
 import { Boarding, swing as swingDoor } from './board.js';
@@ -780,6 +780,7 @@ async function main() {
     if (behind && !drone) {                                   // a house in the way: come in closer rather than look through its wall
       const gx = wantEye.x - me.x, gy = -wantEye.z - me.y; let free = 1; for (let i = 2; i <= 10; i++) if (solid.nearest(me.x + gx * i / 10, me.y + gy * i / 10, .5)) { free = Math.max(.45, (i - 1.4) / 10); break; }
       open = moved ? free : open + (free - open) * (1 - Math.exp(-dt * (free < open ? 14 : 2.5))); if (open < .995) wantEye = V(me.x + gx * open, wantEye.y + (1 - open) * .8, me.y + gy * open);
+      if (!roof && !inside(me.x, me.y) && !foot?.boat) wantEye.y = Math.max(wantEye.y, up + over([...traffic.list, ...lot, ...posts, ...police.units], me, wantEye.x, -wantEye.z));      // traffic pulled up close behind: look over it
     }
     if (drone) {                                              // high and slow, circling; on the ghats it stays over the water, or the arcade would be in the way
       orbit += dt * .1; const w = !foot?.boat && walker.wade(me.x, me.y, 45), a = w ? Math.atan2(w.nx, w.ny) + Math.sin(orbit * 1.5) * .95 : (foot ? foot.yaw : chase) + Math.PI + orbit, wide = 21 + Math.sin(orbit * 1.7) * 5, high = 8.5 + Math.sin(orbit * 1.3 + 1) * 3 + (foot ? Math.sin(foot.tilt) * 8 : 0); wantEye = V(me.x + Math.sin(a) * wide, up + high, me.y + Math.cos(a) * wide); wantLook = V(me.x - Math.sin(a) * 7, up + 2.4, me.y - Math.cos(a) * 7);

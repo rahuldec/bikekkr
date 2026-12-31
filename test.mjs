@@ -48,7 +48,8 @@ console.log('ok');
 
 // ---------- traffic, on the real map ----------
 import { readFileSync } from 'node:fs';
-import { Traffic, KINDS } from './site/drive.js';
+import { Traffic, KINDS, over } from './site/drive.js';
+{ const me = { x: 0, y: 0 }, at = (kind, y, x = 0) => [{ kind, x, y, hx: 0, hy: 1 }]; assert(over(at('rick', -3.8), me, 0, -4.4) > 2.2); assert(over(at('bus', -7), me, 0, -4.4) > 3.4); for (const l of [[], at('rick', -9), at('car', 5), at('bus', -4, 2.4)]) assert.equal(over(l, me, 0, -4.4), 0, 'nothing in the way'); }
 import { LIMIT, TILT, hold, deck, BRIDGE } from './site/plots.js';
 const city = JSON.parse(readFileSync(new URL('./site/city.json', import.meta.url)));
 const STREET = [[70, 13520, -5000, 13520, 2000]];             // one straight made-up road, for the tests of a single person or dog
