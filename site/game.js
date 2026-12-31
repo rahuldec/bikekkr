@@ -23,7 +23,7 @@ import { Mission, Run, GHAT, dare, link } from './mission.js';
 import { t as tr, label as put, speak as translate, inHindi, HI } from './lang.js';
 import { Purse, SHOP, clockText } from './save.js';
 import { LINES, ASK, THANKS, GUIDE, say, nearest, COPS } from './talk.js';
-import { FAST, FINE, Police } from './police.js';
+import { BRIBE, FAST, FINE, Police } from './police.js';
 import { fest } from './fest.js';
 import { rain } from './weather.js';
 import { isle, grove, onIsle } from './isle.js';
@@ -555,12 +555,16 @@ async function main() {
   const officer = (x, y, heading, look) => { const a = { kind: 'police', x, y, hx: Math.sin(heading), hy: Math.cos(heading), speed: 0, phase: 0, size: 1.03 + look * .04, look, sway: look * 40, run: 0, stare: 0 }; stills.push(a); return a; }, beat = (p, f, r) => [p.x + p.hx * f + p.hy * r, p.y + p.hy * f - p.hx * r];
   const officers = posts.flatMap(p => [[2.9, -.3, .5], [.9, -1.5, -Math.PI / 2 - .4]].map(([f, r, a], i) => officer(...beat(p, f, r), p.heading + a, (i + .5) / 2)));
   let arrest = null; const dark = $('busted'), cry = (kind, x, y, loud = .9, ref = 12, left = 4) => { const line = say(COPS, kind); sound?.play(line.sound, x, y, loud, ref); chat = { a: { x, y, stare: 0 }, ...line, left, far: true }; };
+  const bribe = me => { const s = arrest; if (!s?.cop || !purse.spend(BRIBE)) return; arrest = null; dark.hidden = true; swap = true; Object.assign(s.cop, { bought: true, speed: 0 }); police.end(30); sound?.play('coin', me.x, me.y, .8); chat = { a: s.cop, hindi: 'ठीक सै, जा। पर किसे तै ना बताइए!', english: 'All right, go. But tell nobody!', left: 4, far: true }; };
   // the arrest, step by step: off the vehicle with hands up, an officer walks over, a few words, then the police post and a fine
   const arrested = (dt, me) => {
     const s = arrest, was = s.t, jeep = [...police.units].sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y))[0] ?? posts[0], past = t => was < t && s.t >= t; s.t += dt; if (!foot && !leaving && !b.fall && s.t < 10) leaving = true;
     if (foot && !foot.board && !foot.air && s.t < 10.2) { foot.sit = null; Object.assign(foot, { clip: 'jai', busy: .3, speed: 0, turnTo: Math.atan2(jeep.x - foot.x, jeep.y - foot.y) }); }
     if (!s.cop && jeep.speed < .5 && s.t > .8) { s.cop = officer(jeep.x + jeep.hy * 1.5, jeep.y - jeep.hx * 1.5, Math.atan2(jeep.hx, jeep.hy), .3); }
     if (s.cop) { const c = s.cop, dx = me.x - c.x, dy = me.y - c.y, d = Math.hypot(dx, dy) || 1, want = d > 1.5 ? Math.min(d > 9 ? 5.5 : 3.4, d) : 0; c.hx = dx / d; c.hy = dy / d; c.speed += (want - c.speed) * Math.min(1, dt * 6); c.x += c.hx * c.speed * dt; c.y += c.hy * c.speed * dt; c.phase += c.speed * dt * 4.6; }
+    // he can be paid to look away; the scene waits for the answer, and closing the card is a no
+    if (s.t > 6.4 && s.cop && foot && !s.asked) { s.asked = true; card('Settle it here?', () => tr('For {0} coins he lets you go and you keep your mission. You have {1}.', BRIBE, purse.coins), ...(purse.coins < BRIBE ? [] : [['Give a bribe', () => bribe(me)]])); put($('cardacts').lastChild, 'Take the fine'); }
+    if (s.asked && !$('card').hidden) s.t = Math.min(s.t, 7.1);
     if (past(.3)) cry('bust', jeep.x, jeep.y, 1, 20, 3.4); if (past(4)) cry('plea', me.x, me.y, 1, 12, 3.2); if (past(7.2)) cry('fine', (s.cop ?? me).x, (s.cop ?? me).y, 1, 12, 3);
     dark.hidden = false; dark.classList.toggle('shut', s.t > 9 && s.t < 11.6);
     if (past(10.2)) {                                        // while the screen is dark
@@ -724,6 +728,7 @@ async function main() {
       if (news === 'chase' || news === 'star' || police.on && (cried -= dt) < 0) { cried = 6 + Math.random() * 4; if (jeep) cry('chase', jeep.x, jeep.y, 1, 45, 3.5); }
       if (news === 'lost') { if (jeep) cry('lost', jeep.x, jeep.y, .8, 60, 4); card('You got away', tr('The police have lost you. {0} coins.', purse.earn(10))); } if (news === 'caught') { card(); chat = null; arrest = { t: 0 }; buzz([80, 60, 160]); }
     }
+    { const i = stills.findIndex(a => a.bought && Math.hypot(a.x - me.x, a.y - me.y) > 60); if (i >= 0) stills.splice(i, 1); }      // the officer who was paid stays behind until nobody can see him go
     cars.force.length = 0; cars.force.push(...posts, ...police.units); { const w = police.stars; $('wanted').hidden = !w; document.body.classList.toggle('held', !!arrest); document.body.classList.toggle('chased', w > 0); if (w) { $('stars').textContent = '★'.repeat(w) + '☆'.repeat(3 - w); $('grip').style.transform = `scaleX(${police.hold.toFixed(2)})`; label('wantedsay', arrest ? 'Arrested' : police.hold > .35 ? 'They are closing in!' : 'Police! Get away or stop'); } } if (flight === 1) {
       const job = task, leg = job.leg, now = job.update(dt, me); if (leg?.who && !aboard) leg.who.follow = true;
       if (now === 'got' || now === 'won') { if (leg?.pick) board1(leg); else if (leg?.drop) alight(b); else if (job.key === 'daan') sound?.play('ram1', me.x, me.y, .7); if (now === 'won') reward(job, me); else chime(1, me.x, me.y); } else if (now === 'late') { quit(); tell('late'); card(job.name, () => tr('Time is up. Try once more.'), ['Try again', () => begin(job)]); } if (now === 'got') buzz(40);

@@ -1,5 +1,5 @@
 // Haryana Police: ride too fast and a jeep comes after you, siren on. Get far away and they give up; stop, fall or let them stay close and you are arrested. No graphics here, so test.mjs can run it in Node.
-export const FAST = 80 / 3.6, FINE = 20;                     // metres a second that brings them out; coins
+export const FAST = 80 / 3.6, FINE = 20, BRIBE = 30;         // metres a second that brings them out; coins
 const TOPS = [0, 26, 28, 30], KEEP = 170, WIDE = .95, LOSE = 70, turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Police {
