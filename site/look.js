@@ -320,7 +320,7 @@ export function waterSurface(polys, level) {
     for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.) : vogelDiskSample(i - 1, 4, phi) * .36 * M; dark += 1. - LOOK(o, 0.); }
     if (dark < .01 || dark > 4.99) shadow = dark < .01 ? 1. : 0.; else {
       for (int i = 0; i < 4; i++) { vec2 o = vogelDiskSample(i, 4, phi) * .36 * M; tall += (1. - LOOK(o, 1.5)) * 3. + (1. - LOOK(o, 6.)) * 7.; }      // how many metres off is what blocks the sun
-      float r = clamp(.04 + tall / max(dark, 1.) * .036, .04, .42) * M; shadow = 0.; for (int i = 0; i < 16; i++) { vec2 o = vogelDiskSample(i, 16, phi) * r; shadow += LOOK(o, 0.) / 16.; }
+      float r = clamp(.04 + tall / max(dark, 1.) * .036, .04, .42) * M; shadow = 0.; for (int i = 0; i < 10; i++) { vec2 o = vogelDiskSample(i, 10, phi) * r; shadow += LOOK(o, 0.) * .1; }
     }
     ` + fade) + chunk.slice(to);
   // the ground leans away from the light, so its own depth changes across the area looked at
@@ -369,22 +369,24 @@ export function pipeline(renderer, scene, camera) {
   const small = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), glow = [small(), small()], wide = lite ? glow : [small(), small()];      // the glow at two sizes: a tight one round each light and a broad soft one; phones make do with one
   const vert = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const head = 'varying vec2 v; uniform sampler2D tCol, tDep, tIn, tSoft, tBeams, tSky; uniform mat4 proj, world; uniform vec2 px; uniform float haze; vec3 at(vec2 p) { float z = proj[3][2] / (texture2D(tDep, p).r * 2. - 1. + proj[2][2]); return vec3((p * 2. - 1.) * z / vec2(proj[0][0], proj[1][1]), -z); }\n';
-  const shade = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, fragmentShader: head + `void main() {
+  const shade = new THREE.ShaderMaterial({ defines: lite ? { NEAR: 7 } : { NEAR: 11, BOUNCE: 1 }, uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, fragmentShader: head + `void main() {
     vec3 p = at(v); if (p.z < -110.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
     vec3 r = at(v + vec2(px.x, 0.)) - p, l = p - at(v - vec2(px.x, 0.)), t = at(v + vec2(0., px.y)) - p, b = p - at(v - vec2(0., px.y));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
     float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, sum = 0.;
-    for (int i = 0; i < 9; i++) {
-      float k = (float(i) + .5) / 9., R = mix(.12, 1.7, k * k), a = spin + float(i) * 2.4;
+    for (int i = 0; i < NEAR; i++) {      // from the crack under a tyre to the shade under a balcony
+      float k = (float(i) + .5) / float(NEAR), R = mix(.12, 2.8, k * k), a = spin + float(i) * 2.4;
       vec2 o = vec2(cos(a), sin(a)) * R * proj[1][1] * .5 / -p.z; o.x *= px.x / px.y; o = clamp(o, -.12, .12);
       vec3 d = at(v + o) - p; float L = length(d);
       sum += max(0., dot(d / max(L, 1e-4), n) - .06 - .0012 * -p.z) * smoothstep(R * 2.2, R * .4, L);
     }
-    // light bounced once off what stands close by: a red wall warms the floor beside it
-    vec3 near = vec3(0.); for (int i = 0; i < 7; i++) {
+    vec3 near = vec3(0.);
+    #ifdef BOUNCE      // light bounced once off what stands close by: a red wall warms the floor beside it
+    for (int i = 0; i < 7; i++) {
       float R = mix(.5, 4.5, (float(i) + .5) / 7.), a = spin + 1.2 + float(i) * 2.4; vec2 o = vec2(cos(a), sin(a)) * R * proj[1][1] * .5 / -p.z; o.x *= px.x / px.y; o = clamp(o, -.25, .25); vec2 q = v + o; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) continue;
       vec3 d = at(q) - p; float L = length(d); near += min(texture2D(tCol, q).rgb, vec3(3.)) * max(0., dot(d / max(L, 1e-4), n) - .08) * smoothstep(7., 1.5, L); }
-    gl_FragColor = vec4(near / 7., clamp(1. - sum / 9. * 2.3, 0., 1.)); }` });
+    #endif
+    gl_FragColor = vec4(near / 7., clamp(1. - sum / float(NEAR) * 3., 0., 1.)); }` });
   const blur = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, fragmentShader: head + `void main() {
     float z = at(v).z, w = 0.; vec4 s = vec4(0.);
     for (int i = -2; i <= 1; i++) for (int j = -2; j <= 1; j++) { vec2 q = v + (vec2(i, j) + .5) * px; float k = 1. / (.05 + abs(at(q).z - z)); s += texture2D(tIn, q) * k; w += k; }
@@ -398,7 +400,7 @@ export function pipeline(renderer, scene, camera) {
     vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { vec2 q = v + (vec2(i & 1, i >> 1) - .5) * px * ${lite ? 4 : 2}.; vec3 c = min(texture2D(tCol, q).rgb, vec3(9.)); float l = max(c.r, max(c.g, c.b)); s += c * smoothstep(1.3, 3.2, l) * step(texture2D(tDep, q).r, .99999); }
     gl_FragColor = vec4(s * .25, 1.); }` });
   const spread = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, fragmentShader: `varying vec2 v; uniform sampler2D tGlow; uniform vec2 step1; void main() { vec3 s = vec3(0.); float w = 0.; for (int i = -6; i <= 6; i++) { float k = exp(-float(i * i) / 14.); s += texture2D(tGlow, v + step1 * float(i)).rgb * k; w += k; } gl_FragColor = vec4(s / w, 1.); }` });
-  const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? { TAPS: 5 } : { TAPS: 12, AO: 1 }, fragmentShader: head + `uniform sampler2D tGlow, tWide; uniform vec3 sun, move, low, high; uniform float rich; uniform vec4 keep[${KEEP}]; uniform float dark, mist, focus, blurry;
+  const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? { TAPS: 5 } : { TAPS: 12, BEAMS: 1 }, fragmentShader: head + `uniform sampler2D tGlow, tWide; uniform vec3 sun, move, low, high; uniform float rich; uniform vec4 keep[${KEEP}]; uniform float dark, mist, focus, blurry;
     float soft(float z) { return blurry * clamp(abs(1. - focus / max(z, .1)) - .3, 0., .7); }      // how far out of focus something z metres away is, as a share of the picture's height
     bool rides(vec3 p) { vec3 w = (world * vec4(p, 1.)).xyz; for (int i = 0; i < ${KEEP}; i++) if (w.y > keep[i].y - .7 && distance(w, keep[i].xyz) < keep[i].w) return true; return false; }
     // what the bike rushes past smears along its way across the picture; only the camera's travel counts, so looking around stays clear
@@ -413,19 +415,17 @@ export function pipeline(renderer, scene, camera) {
     vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
     void main() {
       vec3 p = at(v), c = seen(p), d = normalize(mat3(world) * p); float z = texture2D(tDep, v).r, toSun = max(0., dot(d, sun)), dusk = pow(toSun, 5.) * .24 + pow(toSun, 40.) * .3; dusk *= (1. - dark) * (1. - mist);
-      #ifdef AO
+      #ifdef BEAMS
         vec2 air = mix(texture2D(tBeams, v).rg, vec2(0., 1.), mist); dusk *= mix(.35, 1., air.g);
       #endif
       if (z < 1.) {
-        #ifdef AO
           vec4 g = texture2D(tSoft, v); float a = mix(1., g.a, smoothstep(.9, 2.6, length(p))); vec3 own = c / (max(c.r, max(c.g, c.b)) + .12); c *= mix(vec3(a), vec3(1.), .35 * vec3(1., .82, .7) * a); c += own * g.rgb * .9;
-        #endif
         c += (texture2D(tGlow, v).rgb * .6 + texture2D(tWide, v).rgb * .8) * mix(.3, .6, dark);
         c = film(c * vec3(1.16, 1.1, 1.02)); d.y = max(d.y, .015);
         vec3 far = texture2D(tSky, vec2(atan(d.z, d.x) / 6.28318 + .5, asin(d.y) / 3.14159 + .5), 5.).rgb;
         float f = 1. - exp(-pow(length(p) / haze, 1.6) * 2.2); far = mix(far, mix(vec3(.86, .78, .66), vec3(.03, .03, .05), dark), .22);         c = mix(c, far, clamp(f + .05 * smoothstep(10., 140., length(p)), 0., 1.)); c += (1. - c) * vec3(1., .74, .42) * dusk * smoothstep(25., 330., length(p));      // dust in the air lights up towards the sun
       } else c += (1. - c) * vec3(1., .78, .5) * (dusk * .8 + (1. - dark) * (1. - mist) * .16 * smoothstep(.22, 0., d.y)) + (texture2D(tGlow, v).rgb * .5 + texture2D(tWide, v).rgb) * mix(.1, .5, dark);
-      #ifdef AO
+      #ifdef BEAMS
         c += (1. - clamp(c, 0., 1.)) * mix(vec3(1., .86, .66), vec3(1., .66, .36), step(.01, dark)) * air.r * (.03 + .26 * pow(toSun, 4.));
       #endif
       c = srgb(clamp(c, 0., 1.)); c = mix(c, c * c * (3. - 2. * c), .22); float tone = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(tone), c, rich) * mix(low, high, smoothstep(.05, .8, tone));      // the grade: one tint for shadows, another for highlights
@@ -440,8 +440,8 @@ export function pipeline(renderer, scene, camera) {
       u.keep.value.forEach((k, i) => movers[i] ? k.set(...movers[i]) : k.set(0, -99, 0, 0));
       u.focus.value = focus; u.blurry.value += ((lite ? 0 : blurry) - u.blurry.value) * .08;      // the lens eases from one setting to the next
       renderer.setRenderTarget(main); renderer.render(scene, camera);
-      if (!lite) { const pass = (m, to, from) => { quad.material = m; u.tIn.value = from?.texture ?? null; renderer.setRenderTarget(to); renderer.render(page, flat); }; pass(shade, ao); pass(blur, soft, ao);
-        if (u.mist.value < 1 && sun.shadow.map) { u.tSun.value = sun.shadow.map.depthTexture; u.sunAt.value.copy(sun.shadow.matrix); pass(march, shafts); pass(blur, beams, shafts); } }
+      const pass = (m, to, from) => { quad.material = m; u.tIn.value = from?.texture ?? null; renderer.setRenderTarget(to); renderer.render(page, flat); }; pass(shade, ao); pass(blur, soft, ao);
+      if (!lite && u.mist.value < 1 && sun.shadow.map) { u.tSun.value = sun.shadow.map.depthTexture; u.sunAt.value.copy(sun.shadow.matrix); pass(march, shafts); pass(blur, beams, shafts); }
       quad.material = bright; renderer.setRenderTarget(glow[0]); renderer.render(page, flat); quad.material = spread;
       const smear = (from, [a, b]) => { for (const [src, to, x, y] of [[from, b, 1.5, 0], [b, a, 0, 1.5]]) { u.tGlow.value = src.texture; u.step1.value.set(x / a.width, y / a.height); renderer.setRenderTarget(to); renderer.render(page, flat); } };
       smear(glow[0], glow); if (!lite) smear(glow[0], wide); u.tGlow.value = glow[0].texture; u.tWide.value = wide[0].texture;

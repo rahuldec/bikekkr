@@ -80,7 +80,7 @@ class Mesher {
     this.quad([ax, lo, -ay], [bx, lo, -by], [bx, hi, -by], [ax, hi, -ay], [(by - ay) / l, 0, (bx - ax) / l], uv, col);
   }
   block({ x, y, tx, ty, w, d, lo, hi }, col, round) {          // a box standing along the direction tx, ty; round: with bevelled edges
-    if (round && Math.min(w, d, (hi - lo) / 2) >= .02) {
+    if (round && Math.min(w, d, (hi - lo) / 2) >= .05) {
       const g = box(w * 2, hi - lo, d * 2), k = this.p.length / 3, { position: { array: p }, normal: { array: n } } = g.attributes;
       for (let i = 0; i < p.length; i += 3) { const across = -p[i + 2], out = -n[i + 2]; this.p.push(x + tx * p[i] - ty * across, (lo + hi) / 2 + p[i + 1], -(y + ty * p[i] + tx * across)); this.n.push(tx * n[i] - ty * out, n[i + 1], -(ty * n[i] + tx * out)); this.u.push(p[i] + p[i + 2], p[i + 1] + p[i + 2]); this.c.push(...col); }
       for (const i of g.index.array) this.i.push(k + i); return;
@@ -466,7 +466,7 @@ async function main() {
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = aged(photo('plaster', 1.3, { bump: 1.2 }), TILT); progress(.12);
   scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; const hemi = new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45); scene.add(hemi);   // the second colour is sunlight bounced up off the ground
   const sun = new THREE.DirectionalLight('#ffd9a6', 4.6), toSun = light.sun;
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06; if (lite) sun.shadow.radius = 2.2;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 3072); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06; if (lite) sun.shadow.radius = 2.2;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
   const res = await plan; if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);
