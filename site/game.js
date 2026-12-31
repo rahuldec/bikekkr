@@ -57,7 +57,7 @@ const edges = p => p.map((a, i) => [...a, ...p[(i + 1) % p.length]]);
 const middle = p => [p.reduce((s, a) => s + a[0], 0) / p.length, p.reduce((s, a) => s + a[1], 0) / p.length];
 const progress = f => { $('bar').style.transform = `scaleX(${f})`; $('track').setAttribute('aria-valuenow', Math.round(f * 100)); };
 
-const FLOOR = 3.2, WATER = -0.74, FAR = 850, NEAR = lite ? 40 : 75;
+const FLOOR = 3.2, CHAMFER = .14, WATER = -0.74, FAR = 850, NEAR = lite ? 40 : 75;
 const HOUSE = 0, TEMPLE = 1, BIG = 4;
 const SARVAR = [[-490, 343], [-570, -159], [490, -326], [570, 176]];   // the mapped outer edge of Brahma Sarovar
 const RATH = [-5, 58], FLAG = [-70, 32];
@@ -79,7 +79,12 @@ class Mesher {
     const l = Math.hypot(bx - ax, by - ay) || 1;
     this.quad([ax, lo, -ay], [bx, lo, -by], [bx, hi, -by], [ax, hi, -ay], [(by - ay) / l, 0, (bx - ax) / l], uv, col);
   }
-  block({ x, y, tx, ty, w, d, lo, hi }, col) {                 // a box standing along the direction tx, ty
+  block({ x, y, tx, ty, w, d, lo, hi }, col, round) {          // a box standing along the direction tx, ty; round: with bevelled edges
+    if (round && Math.min(w, d, (hi - lo) / 2) >= .02) {
+      const g = box(w * 2, hi - lo, d * 2), k = this.p.length / 3, { position: { array: p }, normal: { array: n } } = g.attributes;
+      for (let i = 0; i < p.length; i += 3) { const across = -p[i + 2], out = -n[i + 2]; this.p.push(x + tx * p[i] - ty * across, (lo + hi) / 2 + p[i + 1], -(y + ty * p[i] + tx * across)); this.n.push(tx * n[i] - ty * out, n[i + 1], -(ty * n[i] + tx * out)); this.u.push(p[i] + p[i + 2], p[i + 1] + p[i + 2]); this.c.push(...col); }
+      for (const i of g.index.array) this.i.push(k + i); return;
+    }
     const c = [[-w, d], [w, d], [w, -d], [-w, -d]].map(([a, o]) => [x + tx * a + ty * o, y + ty * a - tx * o]), k = this.p.length / 3; c.forEach((a, i) => { const b = c[(i + 1) % 4], l = i % 2 ? d : w; this.wall(...a, ...b, lo, hi, col, [0, lo, l * 2, lo, l * 2, hi, 0, hi]); });
     this.flat(c, hi, col); this.quad(...[3, 2, 1, 0].map(i => [c[i][0], lo, -c[i][1]]), [0, -1, 0], [0, 0, 1, 0, 1, 1, 0, 1], col);
   }
@@ -259,21 +264,26 @@ async function build(city) {
     if (!cells.has(key)) cells.set(key, { holy: new Mesher(), up: new Mesher(), low: new Mesher(), roof: new Mesher(), x: mx, y: my });
     const cell = cells.get(key), h = kind === TEMPLE ? 3.6 : floors * FLOOR, plain = kind === TEMPLE;
     const tint = plain ? sand : kind === BIG ? (rnd() < .5 ? brick : tints[1]) : pick(tints), shift = Math.floor(rnd() * 4) / 4;
-    for (const [ax, ay, bx, by] of edges(p)) {
-      const l = Math.hypot(bx - ax, by - ay); if (l < .05) continue;
-      if (plain) { const n = Math.max(1, Math.round(l / 3.4)); cell.holy.wall(ax, ay, bx, by, 0, h + .3, tint, [0, 0, n, 0, n, 1, 0, 1]); continue; }
-      const bays = Math.max(1, Math.round(l / 3.2)) / 4, a = shift, z = shift + bays;
-      cell.low.wall(ax, ay, bx, by, 0, FLOOR, tint, [a, 0, z, 0, z, 1, a, 1]);
-      if (floors > 1) cell.up.wall(ax, ay, bx, by, FLOOR, h, tint, [a, 0, z, 0, z, floors - 1, a, floors - 1]);
-      cell.roof.wall(ax, ay, bx, by, h, h + .7, tint, [0, 0, 1, 0, 1, 1, 0, 1]);
+    // the corners that stick out are cut off at a slant, as a mason does; the outline without them is for the roof
+    const sides = edges(p), roof = [], cut = sides.map(([ax, ay, bx, by], i) => { const [cx, cy, dx, dy] = sides[(i + 1) % sides.length], u = Math.hypot(bx - ax, by - ay), v = Math.hypot(dx - cx, dy - cy); return !plain && u > .8 && v > .8 && ((bx - ax) * (dy - cy) - (by - ay) * (dx - cx)) / (u * v) > .3 ? CHAMFER : 0; });      // at the end of each side
+    for (const [i, [ax, ay, bx, by]] of sides.entries()) {
+      const l = Math.hypot(bx - ax, by - ay); if (l < .05) { roof.push([ax, ay]); continue; }
+      if (plain) { roof.push([ax, ay]); const n = Math.max(1, Math.round(l / 3.4)); cell.holy.wall(ax, ay, bx, by, 0, h + .3, tint, [0, 0, n, 0, n, 1, 0, 1]); continue; }
+      const bays = Math.max(1, Math.round(l / 3.2)) / 4, on = d => [ax + (bx - ax) * d / l, ay + (by - ay) * d / l], from = cut[(i || sides.length) - 1], to = l - cut[i], put = ([ax, ay], [bx, by], a, z) => {
+        cell.low.wall(ax, ay, bx, by, 0, FLOOR, tint, [a, 0, z, 0, z, 1, a, 1]);
+        if (floors > 1) cell.up.wall(ax, ay, bx, by, FLOOR, h, tint, [a, 0, z, 0, z, floors - 1, a, floors - 1]);
+        cell.roof.wall(ax, ay, bx, by, h, h + .7, tint, [0, 0, 1, 0, 1, 1, 0, 1]);
+      };
+      put(on(from), on(to), shift + bays * from / l, shift + bays * to / l); roof.push(on(from)); if (!cut[i]) continue;
+      const [, , dx, dy] = sides[(i + 1) % sides.length], v = Math.hypot(dx - bx, dy - by); roof.push(on(to)); put(on(to), [bx + (dx - bx) * CHAMFER / v, by + (dy - by) * CHAMFER / v], shift + .002, shift + .012);      // plain wall from beside a window
     }
-    cell.roof.flat(p, h, plain ? tint : slab);
+    cell.roof.flat(roof, h, plain ? tint : slab);
     if (kind === HOUSE) homes.push([cell.roof, p, floors, shift * 4, n, tint]);
     if (kind === HOUSE && rnd() < .6) tanks.push([mx, my, h, 0, 1]);
     if (kind === TEMPLE) towers.push([mx, my, h, 0, Math.min(1.7, size / 9)]);
   }
   const free = (x, y, r) => !solid.nearest(x, y, r), signed = (x, y) => city.signs.some(([a, b, , w]) => Math.hypot(a / 10 - x, b / 10 - y) < Math.min(w / 10, 4.6) / 2 + 1.7), tones = { trim: rgb('#d9d1c2'), iron: rgb('#3f4a50'), dark: rgb('#3a281b') };
-  for (const [m, p, floors, first, n, tint] of homes) for (const part of house(p, floors, FLOOR, first, n, { free, signed, few: lite })) m.block(part, tones[part.tone] ?? tint);
+  for (const [m, p, floors, first, n, tint] of homes) for (const part of house(p, floors, FLOOR, first, n, { free, signed, few: lite })) m.block(part, tones[part.tone] ?? tint, !lite);
   for (const c of cells.values()) for (const [m, mat] of [[c.holy, carvedMat], [c.up, upperMat], [c.low, streetMat], [c.roof, roofMat]]) if (m.i.length) {
     const mesh = m.mesh(mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, c.x, c.y, FAR + S, 0]);
   }
@@ -456,7 +466,7 @@ async function main() {
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = aged(photo('plaster', 1.3, { bump: 1.2 }), TILT); progress(.12);
   scene.background = light.sky; scene.environment = light.env; scene.environmentIntensity = 1.4; const hemi = new THREE.HemisphereLight('#dbe6f5', '#d9a873', .45); scene.add(hemi);   // the second colour is sunlight bounced up off the ground
   const sun = new THREE.DirectionalLight('#ffd9a6', 4.6), toSun = light.sun;
-  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06;
+  sun.castShadow = true; sun.shadow.mapSize.setScalar(lite ? 2048 : 4096); sun.shadow.bias = -.00012; sun.shadow.normalBias = .06; if (lite) sun.shadow.radius = 2.2;
   Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 400 }); scene.add(sun, sun.target);
 
   const res = await plan; if (!res.ok) throw Error(`city.json: HTTP ${res.status}`);

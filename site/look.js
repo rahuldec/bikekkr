@@ -64,7 +64,9 @@ export function photo(name, metres, { flat = false, bump = 1, strength = 1, patc
         float pNear = 1. - smoothstep(2.5, 11., length(vViewPosition)); if (pNear > 0.) { vec3 pf = ${flat ? 'texture2D(pMap, pq.xz * 5.3 + .2).rgb' : 'texture2D(pMap, pq.zy * 4.7).rgb * pw.x + texture2D(pMap, pq.xz * 4.7).rgb * pw.y + texture2D(pMap, pq.xy * 4.7).rgb * pw.z'}; pc *= mix(vec3(1.), pf / pMean, .55 * pNear); }`}
         float pTone = clamp(pc.g, .5, 1.5); diffuseColor.rgb *= mix(vec3(1.), pc, ${strength.toFixed(2)});
         ${flat ? 'vec2 pw2 = vWP.xz; float pool = wet * smoothstep(.05, .42, sin(pw2.x * .83 + sin(pw2.y * .71) * 1.4) * sin(pw2.y * .57 + sin(pw2.x * .39) * 1.9) + .22 * sin(pw2.x * 2.3 + pw2.y * 1.7)); diffuseColor.rgb *= 1. - .4 * wet - .2 * pool;' : 'diffuseColor.rgb *= 1. - .16 * wet;'}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.3 - .38 * pTone), .05, 1.);\n' + (flat ? 'roughnessFactor = mix(roughnessFactor, mix(.42, .06, pool), wet);' : 'roughnessFactor *= 1. - .35 * wet;'))
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.3 - .38 * pTone), .05, 1.);\n'
+        // patches rubbed smooth beside dull ones; glass keeps its own polish
+        + `float pWorn = smoothstep(${name === 'plaster' ? '.96, 1.04' : '.9, 1.1'}, texture2D(pMap, ${flat ? 'pq.xz' : '(pq.xz + pq.y)'} * .19 + .6, 2.).b / pMean.b); if (roughnessFactor > .3) roughnessFactor = clamp(roughnessFactor * mix(1.12, .55, pWorn), .3, 1.);\n` + (flat ? 'roughnessFactor = mix(roughnessFactor, mix(.42, .06, pool), wet);' : 'roughnessFactor *= 1. - .35 * wet;'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 N = normalize((vec4(normal, 0.) * viewMatrix).xyz);
         ${flat ? `vec3 t = texture2D(pNor, pq.xz).xyz * 2. - 1.; t.xy *= 1. - .9 * pool; N = normalize(vec3(t.x * ${bump.toFixed(2)} + N.x, N.y, t.y * ${bump.toFixed(2)} + N.z));` : `vec3 a = texture2D(pNor, pq.zy).xyz * 2. - 1., b = texture2D(pNor, pq.xz).xyz * 2. - 1., c = texture2D(pNor, pq.xy).xyz * 2. - 1.;
@@ -308,6 +310,23 @@ export function waterSurface(polys, level) {
 }
 
 // One pixel that is not a number, in the picture that shiny things reflect, spreads through its smaller copies and turns the whole bike white. So every surface is kept between 0 and 30; max comes first, as it turns such a value into 0.
+// shadows of the sun: sharp where a thing touches the ground, softer the further away it is, and fading out before the shadow map ends (150 m wide, 390 m deep; see game.js). Only the edges pay for it: all lit or all dark is settled in five looks
+{
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, from = chunk.indexOf('vec2 texelSize'), to = chunk.indexOf('* 0.2;', from) + 6; if (from < 0 || to < 6) throw new Error('three.js has changed its shadows');
+  const fade = 'vec2 rim = abs(shadowCoord.xy - .5); shadow = mix(shadow, 1., smoothstep(.43, .495, max(rim.x, rim.y)));';
+  THREE.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, from) + (lite ? chunk.slice(from, to) + fade : `
+    float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, dark = 0., tall = 0.; const float M = 1. / 150., D = 1. / 390.;
+    #define LOOK(o, up) texture(shadowMap, vec3(shadowCoord.xy + (o), shadowCoord.z + dot(o, lean) - (up) * D))
+    for (int i = 0; i < 5; i++) { vec2 o = i == 0 ? vec2(0.) : vogelDiskSample(i - 1, 4, phi) * .36 * M; dark += 1. - LOOK(o, 0.); }
+    if (dark < .01 || dark > 4.99) shadow = dark < .01 ? 1. : 0.; else {
+      for (int i = 0; i < 4; i++) { vec2 o = vogelDiskSample(i, 4, phi) * .36 * M; tall += (1. - LOOK(o, 1.5)) * 3. + (1. - LOOK(o, 6.)) * 7.; }      // how many metres off is what blocks the sun
+      float r = clamp(.04 + tall / max(dark, 1.) * .036, .04, .42) * M; shadow = 0.; for (int i = 0; i < 16; i++) { vec2 o = vogelDiskSample(i, 16, phi) * r; shadow += LOOK(o, 0.) / 16.; }
+    }
+    ` + fade) + chunk.slice(to);
+  // the ground leans away from the light, so its own depth changes across the area looked at
+  if (!lite) THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('bool inFrustum', `vec3 sx = dFdx(shadowCoord.xyz), sy = dFdy(shadowCoord.xyz); float area = sx.x * sy.y - sx.y * sy.x; vec2 lean = abs(area) < 1e-14 ? vec2(0.) : vec2(sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z) / area; lean *= min(1., 3. / max(length(lean), 1e-4));
+      bool inFrustum`);
+}
 THREE.ShaderChunk.opaque_fragment = 'outgoingLight = min(max(outgoingLight, vec3(0.)), vec3(30.));\n' + THREE.ShaderChunk.opaque_fragment;
 
 // ---------- reflections: a small picture of the street around the rider, taken one side at a time ----------
