@@ -23,6 +23,7 @@ import { Mission, Run, GHAT, dare, link } from './mission.js';
 import { t as tr, label as put, speak as translate, inHindi, HI } from './lang.js';
 import { Purse, SHOP, clockText } from './save.js';
 import { LINES, ASK, THANKS, GUIDE, say, nearest, COPS } from './talk.js';
+import { house } from './house.js';
 import { BRIBE, FAST, FINE, Police } from './police.js';
 import { fest } from './fest.js';
 import { rain } from './weather.js';
@@ -77,6 +78,10 @@ class Mesher {
   wall(ax, ay, bx, by, lo, hi, col, uv) {
     const l = Math.hypot(bx - ax, by - ay) || 1;
     this.quad([ax, lo, -ay], [bx, lo, -by], [bx, hi, -by], [ax, hi, -ay], [(by - ay) / l, 0, (bx - ax) / l], uv, col);
+  }
+  block({ x, y, tx, ty, w, d, lo, hi }, col) {                 // a box standing along the direction tx, ty
+    const c = [[-w, d], [w, d], [w, -d], [-w, -d]].map(([a, o]) => [x + tx * a + ty * o, y + ty * a - tx * o]), k = this.p.length / 3; c.forEach((a, i) => { const b = c[(i + 1) % 4], l = i % 2 ? d : w; this.wall(...a, ...b, lo, hi, col, [0, lo, l * 2, lo, l * 2, hi, 0, hi]); });
+    this.flat(c, hi, col); this.quad(...[3, 2, 1, 0].map(i => [c[i][0], lo, -c[i][1]]), [0, -1, 0], [0, 0, 1, 0, 1, 1, 0, 1], col);
   }
   mesh(material) {
     const g = new THREE.BufferGeometry();
@@ -242,7 +247,7 @@ async function build(city) {
   const kit = () => ({ join, box, rod, ball, lathe, tube, scatter, place, scene, photo, stone, iron, walls, roads, lite });
   // buildings, in blocks so that distant ones can be skipped
   const { upper: upperMat, street: streetMat, carved: carvedMat } = wallMaterials(), roofMat = photo('plaster', 3);
-  const cells = new Map(), tanks = [], towers = [], S = 220;
+  const cells = new Map(), tanks = [], towers = [], homes = [], S = 220;
   const tints = ['#f0dcb4', '#f5efe2', '#e8b98c', '#dcc3a0', '#cfe0d8', '#f0c9b4', '#e6d27e', '#c98f70', '#d8d4ca', '#b9cfe0', '#efe3c6'].map(rgb);
   const brick = rgb('#c07a58'), sand = rgb('#d6a582'), slab = rgb('#a79f92');
   for (const [n, b] of city.buildings.entries()) {
@@ -263,9 +268,12 @@ async function build(city) {
       cell.roof.wall(ax, ay, bx, by, h, h + .7, tint, [0, 0, 1, 0, 1, 1, 0, 1]);
     }
     cell.roof.flat(p, h, plain ? tint : slab);
+    if (kind === HOUSE) homes.push([cell.roof, p, floors, shift * 4, n, tint]);
     if (kind === HOUSE && rnd() < .6) tanks.push([mx, my, h, 0, 1]);
     if (kind === TEMPLE) towers.push([mx, my, h, 0, Math.min(1.7, size / 9)]);
   }
+  const free = (x, y, r) => !solid.nearest(x, y, r), signed = (x, y) => city.signs.some(([a, b, , w]) => Math.hypot(a / 10 - x, b / 10 - y) < Math.min(w / 10, 4.6) / 2 + 1.7), tones = { trim: rgb('#d9d1c2'), iron: rgb('#3f4a50'), dark: rgb('#3a281b') };
+  for (const [m, p, floors, first, n, tint] of homes) for (const part of house(p, floors, FLOOR, first, n, { free, signed, few: lite })) m.block(part, tones[part.tone] ?? tint);
   for (const c of cells.values()) for (const [m, mat] of [[c.holy, carvedMat], [c.up, upperMat], [c.low, streetMat], [c.roof, roofMat]]) if (m.i.length) {
     const mesh = m.mesh(mat); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh); far.push([mesh, c.x, c.y, FAR + S, 0]);
   }

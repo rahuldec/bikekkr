@@ -309,3 +309,10 @@ console.log('hindi ok');
   }
   assert(bevel(new BoxGeometry(1, 1, .006), 1, 1, .006).index.count === 36, 'thin things stay plain'); console.log('bevels ok');
 }
+{                                                             // the houses: the same each time, different from one another, nothing hangs low or stands in a neighbour's way, and phones get fewer parts
+  const { house } = await import('./site/house.js'), p = [[0, 0], [12.8, 0], [12.8, 10], [0, 10]], all = { free: () => true, signed: () => false, few: false }, make = (n, o = {}) => house(p, 3, 3.2, n % 4, n, { ...all, ...o }), many = [...Array(60).keys()].map(n => make(n));
+  assert.deepEqual(make(5), make(5)); assert(new Set(many.map(m => JSON.stringify(m))).size > 40, 'they differ');
+  for (const b of many.flat()) assert(b.hi > b.lo && b.w > 0 && b.d > 0 && b.lo > 3 && b.hi < 12.2 && b.x > -1.1 && b.x < 13.9 && b.y > -1.1 && b.y < 11.1, JSON.stringify(b));
+  const deep = b => b.d === .5 && b.tone === 'trim'; assert(many.flat().some(deep)); assert(![...Array(60).keys()].some(n => make(n, { free: () => false }).some(deep)), 'no balcony into a neighbour'); assert(![...Array(60).keys()].some(n => make(n, { signed: () => true }).some(b => deep(b) && b.lo < 4)), 'nor through a shop board');
+  assert([...Array(60).keys()].reduce((n, i) => n + make(i, { few: true }).length, 0) < many.flat().length * .7); console.log('houses ok');
+}
