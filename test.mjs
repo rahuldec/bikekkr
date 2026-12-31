@@ -163,6 +163,13 @@ console.log('upper walk and people file ok');
   const lean = brake => { const c = newBike(0, 0, 0); c.speed = 15; for (let i = 0; i < 40; i++) step(c, { throttle: 0, brake, steer: 1 }, open, true, 1 / 60); return c.lean; }; assert(lean(0) > .4 && lean(0) < .7 && lean(1) < lean(0), 'leans into a bend');
 }
 { const b = newBike(0, 0, 0); for (let i = 0; i < 1800; i++) step(b, { throttle: 1, brake: 0, steer: 0 }, new Lines(20), true, 1 / 60); assert(b.speed > 26 && b.speed < 30, 'the bike reaches 100 without Shift'); }
+{                                                             // the bike's own behaviour: power comes in gradually, two brakes, balance, a wheel that locks, revs
+  const open = new Lines(20), at = v => Object.assign(newBike(0, 0, 0), { speed: v, gear: v > 15 ? 3 : v > 10 ? 2 : v > 5 ? 1 : 0 }), run = (b, input, n) => { const log = []; for (let i = 0; i < n; i++) { step(b, { throttle: 0, brake: 0, steer: 0, ...input }, open, true, 1 / 60); log.push({ ...b }); } return log; };
+  const off = run(at(0), { throttle: 1 }, 60); assert(off[9].speed < off[59].speed / 10 && off[59].speed > 3, 'it gathers speed');
+  const stop = run(at(16), { brake: 1 }, 40), first = 16 - stop[2].speed, later = stop[30].speed - stop[33].speed; assert(first > .1 && later > first * 1.7, 'the back brake bites first, the front does the work'); assert(stop[35].locked && stop[35].back < stop[35].roll - 1, 'the back wheel stops turning'); assert(stop[35].pitch < -.05, 'the fork dives');
+  const hit = at(10); hit.nx = 1; assert(!crash(hit, 5)); const shaken = run(hit, { throttle: .3 }, 150), most = Math.max(...shaken.map(b => Math.abs(b.lean))); assert(most > .08 && most < .4 && Math.abs(shaken.at(-1).lean) < .01, `thrown off balance and caught: ${most}`);
+  const pull = run(at(0), { throttle: 1 }, 500), up = pull.findIndex(b => b.gear === 1); assert(pull[up].rpm > 5500 && Math.min(...pull.slice(up, up + 30).map(b => b.rpm)) < pull[up].rpm - 1500 && pull.every(b => b.rpm < 7500), 'revs climb, and drop at each change up');
+}
 console.log('ride ok');
 
 // ---------- off the bike ----------

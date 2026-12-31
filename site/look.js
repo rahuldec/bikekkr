@@ -388,7 +388,7 @@ export function surroundings(renderer, scene, hidden) {
 }
 
 // ---------- the final image: corner shading, haze that matches the sky, film colour ----------
-const KEEP = 3, SHUTTER = 1 / 80;                           // motion blur: looks along the smear; things that travel with the view and stay sharp
+const KEEP = 3, SHUTTER = 1 / 120;                           // motion blur: looks along the smear; things that travel with the view and stay sharp
 export function pipeline(renderer, scene, camera) {
   const main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const half = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), ao = half(), soft = half(), shafts = half(), beams = half(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.Scene(); quad.frustumCulled = false; page.add(quad);

@@ -379,7 +379,7 @@ function makeRider(folk) {
     return a.clone().addScaledVector(v, k).add(P(0, v.z * -out * h, v.y * out * h));
   };
   const stop = new THREE.Mesh(box(.11, .05, .012), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, .35, .2) })); stop.position.set(0, .738, .972); body.add(stop);
-  let gone = 0, was = null, count = 0, rested = 0, spun = 0, rolled = 0; const spill = fallen(who, rider, root, bars, body);
+  let gone = 0, was = null, count = 0, rested = 0; const spun = [0, 0], rolled = [0, 0]; const spill = fallen(who, rider, root, bars, body);
   return { root, rider, shade, spill, twin() {                // the same bike once more, standing by itself
     const g = new THREE.Group(), copy = body.clone(true); copy.children[body.children.indexOf(stop)].visible = false; copy.traverse(m => { if (m.material === silver) m.material = still; }); copy.rotation.set(0, 0, .15); g.add(copy, shade.clone()); scene.add(g); return g;
   }, mirrors(renderer, b, hidden) {          // the view behind, for the mirrors
@@ -392,7 +392,7 @@ function makeRider(folk) {
     const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y) + (b.level ?? 0), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy) + (b.slope ?? 0)) / 1.2), -b.heading - b.slide - b.spin, 0, 'YXZ'); stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
     travel(Math.min(.12, b.front - b.heave - .66 * b.pitch), Math.min(.1, b.rear - b.heave + .6 * b.pitch));             // the wheels stay on the ground while the springs move
-    const go = b.roll - rolled; rolled = b.roll; spun += Math.sign(go) * Math.min(Math.abs(go), .42); bars.rotation.y = -b.steer; back.rotation.x = front.rotation.x = -spun;      // five spokes: any faster per frame and they would seem to stand still or turn backwards
+    [b.roll, b.back].forEach((at, i) => { const go = at - rolled[i]; rolled[i] = at; spun[i] += Math.sign(go) * Math.min(Math.abs(go), .42); }); bars.rotation.y = -b.steer; front.rotation.x = -spun[0]; back.rotation.x = -spun[1];      // five spokes: any faster per frame and they would seem to stand still or turn backwards
     rider.quaternion.copy(body.quaternion); rider.position.set(0, b.heave * .6, 0);
     for (const m of arms) {
       const hand = P(m.s * .32, .18, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = inside ? P(m.s * .3, 1.2, .5) : P(m.s * .2, 1.35, .04);
@@ -440,8 +440,9 @@ function hear(traffic, b) {
 }
 function rev(b, throttle, on) {
   if (!engine) return;
-  if (b.shift > 0) throttle *= .2; const hz = Math.max(12 + throttle * 5, b.car ? Math.abs(b.speed) / RATIOS[b.gear] * 58 : Math.max(0, b.speed) / GEARS[b.gear] * 46) * (b.car ? 1.15 : 1), t = audio.currentTime;
-  engine.src.playbackRate.setTargetAtTime(hz / 14, t, .09); engine.low.frequency.setTargetAtTime(b.car ? 380 + throttle * 700 : 700 + throttle * 1500, t, .1); engine.gain.gain.setTargetAtTime(muted || !on ? 0 : .16 + throttle * .16, t, .08);
+  if (b.shift > 0) throttle *= .2; const revs = b.rpm && !b.car ? b.rpm / 6700 : 0, hz = revs ? b.rpm / 120 : Math.max(12 + throttle * 5, b.car ? Math.abs(b.speed) / RATIOS[b.gear] * 58 : Math.max(0, b.speed) / GEARS[b.gear] * 46) * (b.car ? 1.15 : 1), t = audio.currentTime;
+  // higher revs sound brighter and louder; with the throttle shut it goes dull and hums down through the gears
+  engine.src.playbackRate.setTargetAtTime(hz / 14, t, revs ? .04 : .09); engine.low.frequency.setTargetAtTime(b.car ? 380 + throttle * 700 : 560 + revs * 700 + throttle * 1300, t, .08); engine.gain.gain.setTargetAtTime(muted || !on ? 0 : .14 + revs * .05 + throttle * .14, t, .08);
 }
 function ground(b, dusty, onRoad) {                          // tyres, wind and loose earth
   if (!engine) return; const t = audio.currentTime, on = muted ? 0 : 1, set = (v, loud) => v.gain.gain.setTargetAtTime(loud * on, t, .06);
@@ -714,7 +715,7 @@ async function main() {
   const meet = me => !me.car ? [traffic.bump(me), crowd.bump(me), traffic.bump(me, me.foot ? [] : [...lot, ...posts, ...police.units])] : ENDS.flatMap(o => {      // a car is felt along its whole length
     const s = Math.sin(me.heading) * o, c = Math.cos(me.heading) * o, at = Object.assign({}, me, { x: me.x + s, y: me.y + c }), x = at.x, y = at.y, k = [traffic.bump(at), crowd.bump(at), traffic.bump(at, [...lot, ...posts, ...police.units])]; me.x += at.x - x; me.y += at.y - y; me.speed = me.speed < 0 ? me.speed : Math.min(me.speed, at.speed); if (Math.max(...k) > .8) { me.nx = at.nx; me.ny = at.ny; } return k;
   });
-  let cried = 0, thumped = 0; const drift = [0, 0]; let pace = 1 / 60, trail = 0, chase = 0, swing = 0, had = 0, open = 1, eyeUp = 0, idle = 0, circled = false, brim = 0, peek = 0;      // peek: how far the view is turned from straight ahead
+  let cried = 0, thumped = 0; const drift = [0, 0]; let pace = 1 / 60, trail = 0, lay = 0, chase = 0, swing = 0, had = 0, open = 1, eyeUp = 0, idle = 0, circled = false, brim = 0, peek = 0;      // peek: how far the view is turned from straight ahead
   function frame(now) {
     const raw = Math.min(.1, Math.max(0, (now - last) / 1000)), dt = pace = raw > .05 || raw < .004 ? raw : pace + (raw - pace) * .2; last = now;      // screens deliver frames a little unevenly; the ride should not
     const road = roads.nearest(b.x, b.y, 8);
@@ -764,7 +765,7 @@ async function main() {
     const face = foot?.yaw ?? b.heading, s = Math.sin(face), c = Math.cos(face), roof = me.level, up = foot ? foot.h : b.height + deck(b.x, b.y) + roof;
     const moved = snap, k = snap || !behind ? 1 : 1 - Math.exp(-dt * 7), push = Math.max(-9, Math.min(8, (b.speed - had) / Math.max(dt, .004))), late = b.speed / (7 + Math.abs(b.speed) * .15) + push * .075; had = b.speed; if (snap) tick = 0; snap = false;      // it falls back when the bike pulls away and closes in under braking
     trail += (late - trail) * (moved ? 1 : 1 - Math.exp(-dt * 3)); const turn = Math.atan2(Math.sin(b.heading - chase), Math.cos(b.heading - chase)); if (moved) { chase += turn; swing = 0; } else for (let i = 0; i < 3; i++) { swing += (64 * Math.atan2(Math.sin(b.heading - chase), Math.cos(b.heading - chase)) - 16 * swing) * dt / 3; chase += swing * dt / 3; }      // the camera hangs off the bike and only swings late, so the bike never jitters on screen
-    if (foot || moved) peek = 0; const cs = Math.sin(chase + peek), cc = Math.cos(chase + peek), ls = Math.sin(b.heading + peek), lc = Math.cos(b.heading + peek), tallCar = b.car ? .35 : 0, back = (b.car ? 5.6 : 4.4) + trail, ahead = 5 - trail, bend = b.fall ? 0 : b.lean * 1.5; let wantEye, wantLook;
+    if (foot || moved) peek = 0; const cs = Math.sin(chase + peek), cc = Math.cos(chase + peek), ls = Math.sin(b.heading + peek), lc = Math.cos(b.heading + peek), tallCar = b.car ? .35 : 0, back = (b.car ? 5.6 : 4.4) + trail, ahead = 5 - trail; lay += ((b.fall ? 0 : b.lean) - lay) * (moved ? 1 : 1 - Math.exp(-dt * 5)); const bend = lay * 1.5; let wantEye, wantLook;
     if (foot) {
       const low = Math.cos(foot.tilt), high = Math.sin(foot.tilt), D = !roof && inside(me.x, me.y) ? 2.3 : 3.3, D2 = foot.boat ? 8.5 : D, tall = foot.sit ? (foot.sit.clip === 'pray' ? 1.6 : .75) : 1.6;
       wantEye = behind ? V(me.x - s * low * D2, Math.max(up + 1.45 + high * D2, roof + .35 + (roof ? 0 : deck(me.x - s * low * D2, me.y - c * low * D2))), me.y - c * low * D2) : V(me.x + s * .14, up + tall, me.y + c * .14);
@@ -810,8 +811,8 @@ async function main() {
     }
     camera.lookAt(look);
     if (!calm) {                                              // speed widens the view and rattles it a little; people who asked for less motion get none of this
-      camera.rotateZ(-(b.fall > 0 || foot || drone ? 0 : b.lean) * (third ? .2 : .5));
-      const t = now / 1000, j = shake * .09 + (smooth ? .00025 : .0016) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
+      camera.rotateZ(-(foot || drone ? 0 : third ? lay * .2 : b.fall ? 0 : b.lean * .5));
+      const t = now / 1000, j = shake * .09 + (smooth ? .00012 : .0009) * Math.min(1, b.speed / 14) * (b.height ? 0 : 1); camera.rotateX(Math.sin(t * 41) * j + Math.sin(t * 67 + 1) * j * .6); camera.rotateY(Math.sin(t * 37 + 2) * j * .7);
       const wide = 62 + Math.min(16, Math.max(0, me.speed - 5) * .7); if (shown === 1 && Math.abs(wide - camera.fov) > .02) { camera.fov += (wide - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     }
     const cell = 150 / sun.shadow.mapSize.x, tx = Math.round(me.x / cell) * cell, ty = Math.round(me.y / cell) * cell;
