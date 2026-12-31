@@ -310,10 +310,25 @@ export function waterSurface(polys, level) {
 }
 
 // One pixel that is not a number, in the picture that shiny things reflect, spreads through its smaller copies and turns the whole bike white. So every surface is kept between 0 and 30; max comes first, as it turns such a value into 0.
+const WIDE = 2040;
+// long shadows of houses, walls and trees beyond the reach of the sharp map. It holds only what stands still: things that move would leave their shadow behind until the next redraw
+export function distant(renderer, scene, sun, splits, movers) {
+  const light = new THREE.DirectionalLight('#000', 0), at = new THREE.Vector3(1e9, 0, 0), dir = new THREE.Vector3(), now = new THREE.Vector3(); light.castShadow = true; light.shadow.mapSize.setScalar(WIDE); light.shadow.bias = -.0008; light.shadow.normalBias = .35; light.shadow.autoUpdate = false;
+  Object.assign(light.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 10, far: 1100 }); scene.add(light, light.target);
+  const nowhere = new THREE.PerspectiveCamera(1, 1, .1, 1), dot = new THREE.WebGLRenderTarget(1, 1); nowhere.position.y = 9e4; nowhere.lookAt(0, 1e5, 0);      // the map is drawn as part of a picture, so one of a single empty dot is taken
+  return () => {
+    now.subVectors(sun.position, sun.target.position).normalize(); if (at.distanceTo(sun.target.position) < 110 && dir.distanceTo(now) < .001 && light.shadow.map) return;
+    at.copy(sun.target.position); dir.copy(now); light.target.position.copy(at); light.position.copy(at).addScaledVector(dir, 550); light.updateMatrixWorld(); light.target.updateMatrixWorld();
+    const still = new Set(splits.flatMap(l => [l.near, l.away])), off = []; const visit = o => { if (movers.includes(o)) { if (o.visible) { off.push([o, 'visible']); o.visible = false; } return; } if (o.isInstancedMesh && o.castShadow && !still.has(o) && !o.frustumCulled) { off.push([o, 'castShadow']); o.castShadow = false; } o.children.forEach(visit); }; visit(scene);
+    const extra = splits.map(l => l.away).filter(o => !o.castShadow); for (const o of extra) o.castShadow = true;      // far trees cast none in the sharp map
+    light.shadow.needsUpdate = true; sun.shadow.autoUpdate = false; renderer.setRenderTarget(dot); renderer.render(scene, nowhere); renderer.setRenderTarget(null); sun.shadow.autoUpdate = true; for (const o of extra) o.castShadow = false; for (const [o, k] of off) o[k] = true;
+  };
+}
 // shadows of the sun: sharp where a thing touches the ground, softer the further away it is, and fading out before the shadow map ends (150 m wide, 390 m deep; see game.js). Only the edges pay for it: all lit or all dark is settled in five looks
 {
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, from = chunk.indexOf('vec2 texelSize'), to = chunk.indexOf('* 0.2;', from) + 6; if (from < 0 || to < 6) throw new Error('three.js has changed its shadows');
   const fade = 'vec2 rim = abs(shadowCoord.xy - .5); shadow = mix(shadow, 1., smoothstep(.43, .495, max(rim.x, rim.y)));';
+  // computers have a second map, 600 m wide and rarely redrawn, that takes over there (distant, below); it is told apart by its size
   THREE.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, from) + (lite ? chunk.slice(from, to) + fade : `
     float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, dark = 0., tall = 0.; const float M = 1. / 150., D = 1. / 390.;
     #define LOOK(o, up) texture(shadowMap, vec3(shadowCoord.xy + (o), shadowCoord.z + dot(o, lean) - (up) * D))
@@ -322,9 +337,21 @@ export function waterSurface(polys, level) {
       for (int i = 0; i < 4; i++) { vec2 o = vogelDiskSample(i, 4, phi) * .36 * M; tall += (1. - LOOK(o, 1.5)) * 3. + (1. - LOOK(o, 6.)) * 7.; }      // how many metres off is what blocks the sun
       float r = clamp(.04 + tall / max(dark, 1.) * .036, .04, .42) * M; shadow = 0.; for (int i = 0; i < 10; i++) { vec2 o = vogelDiskSample(i, 10, phi) * r; shadow += LOOK(o, 0.) * .1; }
     }
-    ` + fade) + chunk.slice(to);
+    `) + chunk.slice(to);
   // the ground leans away from the light, so its own depth changes across the area looked at
-  if (!lite) THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('bool inFrustum', `vec3 sx = dFdx(shadowCoord.xyz), sy = dFdy(shadowCoord.xyz); float area = sx.x * sy.y - sx.y * sy.x; vec2 lean = abs(area) < 1e-14 ? vec2(0.) : vec2(sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z) / area; lean *= min(1., 3. / max(length(lean), 1e-4));
+  if (!lite) THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow( sampler2DShadow', `
+    #if NUM_DIR_LIGHT_SHADOWS > 1
+      float wideShadow() { vec3 q = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; q.z += directionalLightShadows[1].shadowBias; vec2 rim = abs(q.xy - .5); float edge = max(rim.x, rim.y); if (edge > .5 || q.z > 1.) return 1.;
+        float phi = interleavedGradientNoise(gl_FragCoord.xy) * PI2, s = 0.; for (int i = 0; i < 4; i++) s += texture(directionalShadowMap[1], vec3(q.xy + vogelDiskSample(i, 4, phi) * 1.3 / FARSIZE, q.z)) * .25; return mix(s, 1., smoothstep(.42, .5, edge)); }
+    #endif
+    float getShadow( sampler2DShadow`.replace('FARSIZE', WIDE.toFixed(1))).replace('float shadow = 1.0;', `if (shadowMapSize.x == ${WIDE.toFixed(1)}) return 1.;\n      float shadow = 1.0;`).replace('return mix( 1.0, shadow, shadowIntensity );', `
+      vec2 rim = abs(shadowCoord.xy - .5); float gone = smoothstep(.43, .495, max(rim.x, rim.y));
+      #if NUM_DIR_LIGHT_SHADOWS > 1
+        if (gone > 0.) shadow = mix(shadow, wideShadow(), gone);
+      #else
+        shadow = mix(shadow, 1., gone);
+      #endif
+      return mix( 1.0, shadow, shadowIntensity );`).replace('bool inFrustum', `vec3 sx = dFdx(shadowCoord.xyz), sy = dFdy(shadowCoord.xyz); float area = sx.x * sy.y - sx.y * sy.x; vec2 lean = abs(area) < 1e-14 ? vec2(0.) : vec2(sy.y * sx.z - sx.y * sy.z, sx.x * sy.z - sy.x * sx.z) / area; lean *= min(1., 3. / max(length(lean), 1e-4));
       bool inFrustum`);
 }
 THREE.ShaderChunk.opaque_fragment = 'outgoingLight = min(max(outgoingLight, vec3(0.)), vec3(30.));\n' + THREE.ShaderChunk.opaque_fragment;
@@ -361,7 +388,7 @@ export function surroundings(renderer, scene, hidden) {
 }
 
 // ---------- the final image: corner shading, haze that matches the sky, film colour ----------
-const KEEP = 3, SHUTTER = 1 / 45;                           // motion blur: looks along the smear; things that travel with the view and stay sharp
+const KEEP = 3, SHUTTER = 1 / 80;                           // motion blur: looks along the smear; things that travel with the view and stay sharp
 export function pipeline(renderer, scene, camera) {
   const main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
   const half = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), ao = half(), soft = half(), shafts = half(), beams = half(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.Scene(); quad.frustumCulled = false; page.add(quad);
@@ -403,10 +430,12 @@ export function pipeline(renderer, scene, camera) {
   const finish = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, depthTest: false, depthWrite: false, defines: lite ? { TAPS: 5 } : { TAPS: 12, BEAMS: 1 }, fragmentShader: head + `uniform sampler2D tGlow, tWide; uniform vec3 sun, move, low, high; uniform float rich; uniform vec4 keep[${KEEP}]; uniform float dark, mist, focus, blurry;
     float soft(float z) { return blurry * clamp(abs(1. - focus / max(z, .1)) - .3, 0., .7); }      // how far out of focus something z metres away is, as a share of the picture's height
     bool rides(vec3 p) { vec3 w = (world * vec4(p, 1.)).xyz; for (int i = 0; i < ${KEEP}; i++) if (w.y > keep[i].y - .7 && distance(w, keep[i].xyz) < keep[i].w) return true; return false; }
+    // edges a little stronger, never past what is already around them, so nothing gets a halo
+    vec3 crisp(vec3 c) { vec2 e = px * .5; vec3 a = texture2D(tCol, v + vec2(e.x, 0.)).rgb, b = texture2D(tCol, v - vec2(e.x, 0.)).rgb, f = texture2D(tCol, v + vec2(0., e.y)).rgb, g = texture2D(tCol, v - vec2(0., e.y)).rgb; return clamp(c + (c - (a + b + f + g) * .25) * .55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g)))); }
     // what the bike rushes past smears along its way across the picture; only the camera's travel counts, so looking around stays clear
     vec3 seen(vec3 p) {
-      vec3 c = texture2D(tCol, v).rgb, o = p + move; vec2 go = (o.xy / -min(o.z, -.3) - p.xy / -p.z) * vec2(proj[0][0], proj[1][1]) * .5; float l = length(go); go *= min(1., .07 / max(l, 1e-5));
-      float wide = soft(-p.z), many = ${lite ? 5 : 9}.; if (l < .0012 || rides(p)) { if (wide < .0006 || wide < .0025 && texture2D(tDep, v).r == 1.) return c; go = vec2(0.); many = wide < .0025 ? 5. : 12.; }      // the slight softness of riding needs few samples, and none in the smooth sky
+      vec3 c = texture2D(tCol, v).rgb, o = p + move; vec2 go = (o.xy / -min(o.z, -.3) - p.xy / -p.z) * vec2(proj[0][0], proj[1][1]) * .5; float l = length(go); go *= min(1., .04 / max(l, 1e-5)) * smoothstep(.16, .5, length(v - .5)); l = length(go);      // only the edges of the view streak; where one is riding to stays clear
+      float wide = soft(-p.z), many = ${lite ? 5 : 9}.; if (l < .0012 || rides(p)) { if (wide < .0006 || wide < .0025 && texture2D(tDep, v).r == 1.) return crisp(c); go = vec2(0.); many = wide < .0025 ? 5. : 12.; }      // the slight softness of riding needs few samples, and none in the smooth sky
       float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), n = 1.;
       for (int i = 0; i < TAPS; i++) { if (float(i) >= many) break; float k = (float(i) + spin) / many, a = float(i) * 2.4 + spin * 6.28; vec2 q = v + go * (k - .5) + vec2(cos(a) * proj[0][0] / proj[1][1], sin(a)) * sqrt(k) * wide; if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) continue;
         vec3 s = at(q); if (rides(s) || s.z > p.z && soft(-s.z) < wide * .5) continue; c += min(texture2D(tCol, q).rgb, vec3(9.)); n += 1.; }      // sharp things in front do not smear into what is behind them
@@ -436,7 +465,7 @@ export function pipeline(renderer, scene, camera) {
     render(time, haze, movers = [], sun, focus = 10, blurry = 0) {                         // movers: [x, height, z, radius] of the player's vehicle and those keeping up with it; none: no motion blur
       const dt = time - then; clock.value = then = time; u.haze.value = haze;
       went.subVectors(camera.position, was); was.copy(camera.position); const jump = !(went.length() < 3 && dt > .001 && dt < .1);      // a cut to another place is not speed
-      if (jump || !movers.length) u.move.value.set(0, 0, 0); else u.move.value.lerp(went.multiplyScalar(SHUTTER / dt * Math.min(1, went.length() / dt / 20)).applyQuaternion(turned.copy(camera.quaternion).invert()), .35);
+      if (jump || !movers.length) u.move.value.set(0, 0, 0); else u.move.value.lerp(went.multiplyScalar(SHUTTER / dt * Math.min(1, Math.max(0, went.length() / dt - 7) / 14)).applyQuaternion(turned.copy(camera.quaternion).invert()), .35);
       u.keep.value.forEach((k, i) => movers[i] ? k.set(...movers[i]) : k.set(0, -99, 0, 0));
       u.focus.value = focus; u.blurry.value += ((lite ? 0 : blurry) - u.blurry.value) * .08;      // the lens eases from one setting to the next
       renderer.setRenderTarget(main); renderer.render(scene, camera);

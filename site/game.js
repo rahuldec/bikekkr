@@ -4,7 +4,7 @@ import { asphalt, wild, plants, contact, footprint, lapping } from './ground.js'
 import * as THREE from 'three';
 import { Lines, newBike, step, crash, FALL, RISE, GEARS } from './bike.js';
 import { shine, shineOn, evening } from './night.js';
-import { lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
+import { distant, lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
 import { streetLife, sculpt, shape } from './street.js';
 import { KINDS, over, Traffic } from './drive.js';
 import { fleet } from './fleet.js';
@@ -460,7 +460,7 @@ async function main() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const camera = new THREE.PerspectiveCamera(62, 1, .08, 3500); camera.layers.enable(1);
   let sharp = 1, quick = 0, mean = 1 / 60, wait = 120, before = 0;      // image resolution, lowered when the computer cannot keep up
-  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); fx?.size(innerHeight * renderer.getPixelRatio() * .85); };
+  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * sharp); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); film?.size(); fx?.size(innerHeight * renderer.getPixelRatio() * .85); };
   let film, fx; addEventListener('resize', fit); fit();
   const people3d = loadFolk(), plan = fetch('city.json'); people3d.catch(() => {}); plan.catch(() => {});      // all of it comes down together
   const light = await loadArt(renderer); film = pipeline(renderer, scene, camera); film.size(); stone = aged(photo('plaster', 1.3, { bump: 1.2 }), TILT); progress(.12);
@@ -495,7 +495,7 @@ async function main() {
   const walker = new Foot(walls, upper, bathing), geese = flock(scene, life.geese, lite), pigeons = flock(scene, life.pigeons, lite, PIGEON), sky = aloft(scene, lite); { const up = [geese.mesh, pigeons.mesh, ...sky.meshes]; water.hidden.push(...up); unseen.push(...up); }
   let foot = null, leaving = false, swap = false, sound = null, looked = 0, folkNear = 0, drone = false, orbit = 0, shots = false, since = 0, crane = false; const slide = new THREE.Vector3(), slideTo = new THREE.Vector3();      // foot: the player when off the bike
   // the boat: rides on the eastern tank, steered by the player or by the boatman on his round
-  const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); let told = '';
+  const steppedEdge = new Set(bathing.map(e => e.join())), boat = new Boat(tank.map(e => [...e, steppedEdge.has(e.join()) ? 9.3 : 1.2]), berthed), ship = vessel(scene, { join, box, rod, ball, lathe, tube }, WATER, water.sea); water.hidden.push(...ship.hidden); unseen.push(...ship.hidden); const afar = lite ? () => {} : distant(renderer, scene, sun, splits, [rider.root, player.root, ...ship.hidden]); let told = '';
   const embark = tour => { if (foot?.boat && !tour) return; if (task.on) quit(); if (!foot) { foot = Object.assign(walker.off(b), { yaw: b.heading, tilt: .14 }); leaving = false; } if (!foot.boat) { boat.moor(); Object.assign(foot, { boat: true, sit: { clip: 'bench' }, speed: 0, level: 0, yaw: boat.heading }); snap = true; aim = null; } boat.leg = tour ? 0 : -1; shots = tour && !calm; since = 0; told = tour ? 'Once round the sarovar. Drag to look around.' : ''; narrate(told); };
   const ashore = () => { boat.moor(); shots = false; if (drone) fly(false); const l = PIER.long - 1.6; Object.assign(foot, { boat: false, sit: null, x: PIER.at[0] + PIER.out[0] * l, y: PIER.at[1] + PIER.out[1] * l, h: .13, speed: 0, heading: DOCK.heading + Math.PI / 2, yaw: DOCK.heading + Math.PI / 2 }); snap = true; };
   const sail = (dt, ahead, right, full) => {
@@ -820,7 +820,7 @@ async function main() {
     if (raw > .001 && raw < .1 && flight === 1) {                 // longer gaps mean a hidden tab, not a slow computer
       mean += (raw - mean) * .02; quick = mean < .0175 ? quick + 1 : 0;      // the mean also catches short and long frames taking turns, which looks worst of all
       if (--wait < 0 && before) { if (mean > before * .94) { sharp = Math.min(1, sharp + .15); wait = 3600; fit(); } before = 0; }      // a coarser picture did not help: something else sets the pace, so keep it sharp
-      else if (wait < 0 && mean > .0188 && sharp > .55) { before = mean; sharp -= .15; wait = 150; fit(); } else if (quick > 900 && sharp < 1) { sharp = Math.min(1, sharp + .15); quick = 0; fit(); }
+      else if (wait < 0 && mean > .0188 && (sharp === 1 || sharp * Math.min(devicePixelRatio, 1.5) > 1.06)) { before = mean; sharp -= .15; wait = 150; fit(); } else if (quick > 900 && sharp < 1) { sharp = Math.min(1, sharp + .15); quick = 0; fit(); }
     }
     if ($('map').open) { if (tick % 2 === 0) drawMap(); } else if (tick % 2 === 0) drawMini();
     const by = foot && !foot.boat && beside(); label('board', !foot ? b.car ? 'Get out' : 'Get off' : foot.boat ? (boat.home < 12 ? 'Step ashore' : 'Back to jetty') : by ? by.car ? 'Get in' : 'Get on' : onPier(foot.x, foot.y, 3) ? 'Board boat' : b.car ? 'Call car' : 'Call bike'); document.body.classList.toggle('driving', !!b.car); document.body.classList.toggle('boating', !!foot?.boat); label('boatkey', foot?.boat ? 'End boat ride' : 'Boat tour'); label('rest', foot?.boat ? boat.leg < 0 ? 'Start tour' : 'Steer' : task.ready(foot) ? 'Float a diya' : foot?.sit ? 'Stand up' : thing ? thing.name : 'Sit'); document.body.classList.toggle('walking', !!foot);
@@ -845,7 +845,7 @@ async function main() {
     if (moved || count === 2) { renderer.shadowMap.needsUpdate = true; around.all(me.x, -me.y); } else if (tick % 6 === 3) around.look(me.x, -me.y);      // never on the frame that sorts out what is in range
     if (!foot && !b.car && (moved || (behind ? Math.abs(b.speed) < .5 && count % 40 === 1 : count % (lite || sharp < .9 ? 6 : 3) === 1))) rider.mirrors(renderer, b, unseen);
     water.turn.now = moved || count < 3 || tick % 2 === 0;      // the ripples hide that the reflection is redrawn every second frame, and the street picture above takes the others
-    sky.update(now / 1000); film.render(now / 1000, night.haze * (1 + (1 - flight) * 10), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])], sun, camera.position.distanceTo(V(me.x, up + 1, me.y)), !behind || drone || flight < 1 ? 0 : chat || foot?.sit ? .012 : .003); if (shoot) { shoot = false; snapshot(renderer.domElement); }
+    sky.update(now / 1000); afar(); film.render(now / 1000, night.haze * (1 + (1 - flight) * 10), calm || foot || flight < 1 ? [] : [[b.x, .8 + up, -b.y, b.car ? 2.5 : 1.6], ...police.units.slice(0, 2).map(u => [u.x, .8, -u.y, 2.7])], sun, camera.position.distanceTo(V(me.x, up + 1, me.y)), !behind || drone || flight < 1 ? 0 : chat || foot?.sit ? .012 : 0); if (shoot) { shoot = false; snapshot(renderer.domElement); }
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
