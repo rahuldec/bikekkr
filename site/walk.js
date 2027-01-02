@@ -1,6 +1,7 @@
 // People, cows and dogs: no graphics here, so test.mjs can run it in Node. They keep off walls, look before crossing and get out of the way.
 const PEOPLE = 150, COWS = 200;
 
+export const COW = 1.25;                                      // metres a cow covers in one cycle of four steps
 export class Crowd {
   constructor(life, walls, traffic, count, reach = 1, rnd = Math.random) {
     Object.assign(this, { walls, traffic, count, reach, rnd, list: [], walkers: [], onRoad: [], cries: [], cells: new Map(), strays: new Set(), clock: 0, scan: 0 });      // cries: who called out and why; the sound takes them away
@@ -99,7 +100,7 @@ export class Crowd {
       const cross = a.hx * a.fy - a.hy * a.fx, dot = a.hx * a.fx + a.hy * a.fy, swing = Math.max(-1, Math.min(1, Math.atan2(cross, dot) * Math.min(a.run > 0 ? 25 : 6, 1 / Math.max(dt, .001)) / (cow ? 1.1 : a.run > 0 ? 14 : 5))) * (cow ? 1.1 : a.run > 0 ? 14 : 5) * dt, c = Math.cos(swing), s = Math.sin(swing);
       if (a.fx || a.fy) [a.hx, a.hy] = [a.hx * c - a.hy * s, a.hx * s + a.hy * c];
       a.speed += (want * Math.max(.15, Math.min(1, dot + .3)) - a.speed) * Math.min(1, dt * (a.run > 0 ? 14 : 5)); if (a.speed < .02) a.speed = 0;
-      a.x += a.hx * a.speed * dt; a.y += a.hy * a.speed * dt; a.phase += a.speed * dt * (cow ? 4.2 : dog ? 7.5 / (1 + a.speed * .2) : 4.6 / a.size);
+      a.x += a.hx * a.speed * dt; a.y += a.hy * a.speed * dt; a.phase += a.speed * dt * (cow ? 6.2832 / COW : dog ? 7.5 / (1 + a.speed * .2) : 4.6 / a.size);
       if (a.speed) this.unstick(a); if (dog) a.down += ((a.speed || a.goal || a.stare > 0 || a.look % .1 > .07 ? 0 : 1) - a.down) * Math.min(1, dt * 3);      // most lie down when there is nothing to do
     }
     for (let i = 0; i < this.list.length; i++) for (let j = i + 1; j < this.list.length; j++) {     // nobody stands inside anybody
