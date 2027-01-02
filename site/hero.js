@@ -31,6 +31,7 @@ export function hero(folk, scene) {
     const o = joint * 12, at = [0, 1, 2].map(r => out[o + r * 4] * J[joint][0] + out[o + r * 4 + 1] * J[joint][1] + out[o + r * 4 + 2] * J[joint][2] + out[o + r * 4 + 3]), m = R.makeRotationFromQuaternion(q.setFromEuler(e.set(x, y, 0))).elements;
     for (const b of bones) for (let c = 0; c < 4; c++) { const p = [0, 1, 2].map(r => out[b * 12 + r * 4 + c] - (c === 3 ? at[r] : 0)); for (let r = 0; r < 3; r++) out[b * 12 + r * 4 + c] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + (c === 3 ? at[r] : 0); }
   };
+  const GRIP = { swim: .06, pray: 0, leap: .5, stride: .6, reach: .15, pet: .18, bench: .25, ride: .9 }; let shut = .3;
   let key = 'go', from = null, k = 1, span = .2, clock = 0, last = null, tip = 0, roll = 0, was = [0, 0], yaw = 0, pitch = 0, sink = 0, flat = 0;
   return { root, cells: out, get key() { return key; },
     // p: the player (see foot.js); dt; look: map heading the eyes should turn to
@@ -44,7 +45,7 @@ export function hero(folk, scene) {
       roll += ((free ? Math.max(-.2, Math.min(.2, turn * p.speed * .018)) : 0) - roll) * soft; tip += ((free ? Math.max(-.14, Math.min(.12, push * .02)) : 0) - tip) * soft;      // into the bend, forward to set off, back to stop
       const side = Math.atan2(Math.sin(look - p.heading), Math.cos(look - p.heading)), sees = Math.abs(side) < 1.9 && now !== 'pray' && now !== 'pet'; yaw += ((sees ? Math.max(-.95, Math.min(.95, side)) : 0) - yaw) * (1 - Math.exp(-dt * 5)); pitch = Math.sin(clock * .7) * .02 - flat * .55;
       twist(CHEST, 2, Math.sin(clock * 1.9) * (.012 + .012 * pace), -yaw * .14); twist(NECK, 3, 0, -yaw * .3); twist(HEAD, 4, pitch, -yaw * .5);
-      who.fresh(); root.position.set(p.x, p.h ?? 0, -p.y); root.rotation.set(-tip, -p.heading, -roll); blob.visible = !p.swim && !p.air && !p.sit && !p.board && !p.boat;
+      shut += ((GRIP[now] ?? .3 + .38 * pace) - shut) * (1 - Math.exp(-dt * 7)); who.grip(shut); who.fresh(); root.position.set(p.x, p.h ?? 0, -p.y); root.rotation.set(-tip, -p.heading, -roll); blob.visible = !p.swim && !p.air && !p.sit && !p.board && !p.boat;
       sink += ((p.swim ? 1 : 0) - sink) * (1 - Math.exp(-dt * 6)); flat += ((p.swim ? go : 0) - flat) * (1 - Math.exp(-dt * 3.5));
       if (sink > .01) { root.rotation.x -= flat * 1.36; root.rotateY(-Math.sin(p.cycle * 2 * Math.PI) * .3 * flat); const chest = V(0, 1.3, 0).applyQuaternion(root.quaternion); root.position.x -= chest.x * sink; root.position.z -= chest.z * sink; root.position.y += (.43 + .15 * flat + .02 * Math.sin(clock * 2) - chest.y) * sink; }      // held at the chest, just under the surface
     } };
