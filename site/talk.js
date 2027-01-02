@@ -1,4 +1,4 @@
-// What people say when spoken to. Lines named hr have no voice of their own yet: the speaker calls out Ram Ram and the words are read. sounds.py reads the voice and the Hindi from here, so what is heard and what is read stay the same. No graphics here: test.mjs runs it in Node.
+// What people say when spoken to. sounds.py reads the voice and the Hindi from here, so what is heard and what is read stay the same. No graphics here: test.mjs runs it in Node.
 export const LINES = {
   man: {
     talk1: ['hm_psi', 'राम राम जी! ब्रह्म सरोवर में आपका स्वागत है।', 'Ram Ram! Welcome to Brahma Sarovar.'],
@@ -76,6 +76,6 @@ export const GUIDE = {
 
 // one of the lines in a group, as { sound, hindi, english }, and not the one just heard
 const heard = {};
-export const say = (group, kind, rnd = Math.random) => { const every = Object.entries(group[kind]), all = every.length > 1 ? every.filter(([k]) => k !== heard[kind]) : every, [name, [, hindi, english]] = all[Math.floor(rnd() * all.length)]; heard[kind] = name; return { sound: name.startsWith('hr') ? kind === 'woman' ? 'ram2' : 'ram1' : name, hindi, english }; };
+export const say = (group, kind, rnd = Math.random) => { const every = Object.entries(group[kind]), all = every.length > 1 ? every.filter(([k]) => k !== heard[kind]) : every, [name, [, hindi, english]] = all[Math.floor(rnd() * all.length)]; heard[kind] = name; return { sound: name, hindi, english }; };
 // the nearest person within reach who is free to talk
 export const nearest = (list, me, reach) => { let best = null, far = reach; for (const a of list) { if (!['man', 'woman', 'police'].includes(a.kind) || a.run > 0) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < far) { best = a; far = d; } } return best; };

@@ -304,6 +304,7 @@ console.log('boat ok');
 }
 {                                                             // every sound the game asks for is there
   const names = readFileSync('site/ambience.js', 'utf8').split('\n').slice(1, 3).join().match(/(?<=')\w+(?=')/g); assert(names.length > 35); for (const k of names) assert(readFileSync(`site/sounds/${k}.mp3`).length > 500, k);
+  const { LINES, COPS } = await import('./site/talk.js'); for (const k of Object.values({ ...LINES, ...COPS }).flatMap(Object.keys)) assert(readFileSync(`site/sounds/${k}.mp3`).length > 5000, k);
   console.log('sounds ok');
 }
 {                                                             // Hindi: every line the guide speaks has a sound and matches the screen; a friend's challenge survives the link and nothing else does

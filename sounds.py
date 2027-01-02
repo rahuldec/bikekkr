@@ -10,15 +10,17 @@ SHOUTS = {'man1': ('hm_psi', 'अरे भाई, देख के!'), 'man2': 
 GITA = {'gita1': 'यदा यदा हि धर्मस्य ग्लानिर्भवति भारत। अभ्युत्थानमधर्मस्य तदात्मानं सृजाम्यहम्।', 'gita2': 'कर्मण्येवाधिकारस्ते मा फलेषु कदाचन। मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि।'}
 SHYAM = ('हारे का सहारा', 'बाबा श्याम हमारा')
 JAI = 'हर हर महादेव!'
-TALK = {k: (v, t) for k, v, t in re.findall(r"(\w+): \['(h\w+)', '([^']+)'", open(os.path.join(os.path.dirname(OUT), 'talk.js'), encoding='utf-8').read())}
+SPOKEN = str.maketrans({'ळ': 'ल'})                           # the voice hardly knows this letter; the screen keeps it
+TALK = {k: (v, t.translate(SPOKEN).replace('112', 'एक एक दो')) for k, v, t in re.findall(r"(\w+): \['(h\w+)', '([^']+)'", open(os.path.join(os.path.dirname(OUT), 'talk.js'), encoding='utf-8').read())}
 band = lambda x, lo, hi: sosfilt(butter(2, [lo, hi], 'band', fs=R, output='sos'), x)
 low = lambda x, hz: sosfiltfilt(butter(2, hz, fs=R, output='sos'), x)
 
-def voices():
+def voices(only):
     from mlx_audio.tts.utils import load_model
     from mlx_audio.tts.models.kokoro.pipeline import KokoroPipeline
     name = 'mlx-community/Kokoro-82M-bf16'; pipe = KokoroPipeline(lang_code='h', model=load_model(name), repo_id=name)
     say = lambda text, voice, speed=1.: np.concatenate([np.asarray(r.audio).reshape(-1) for r in pipe(text, voice=voice, speed=speed)])
+    if only and only <= set(TALK): return {}, [], {}, [], {k: say(t, v) for k, (v, t) in TALK.items() if k in only}      # a few spoken lines: nothing else is made
     return {k: say(t, v, 1.08) for k, (v, t) in SHOUTS.items()}, [say(JAI, v, .95) for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, 'hm_omega', .78) for k, t in GITA.items()}, [[say(t, v, .8) for t in SHYAM] for v in ('hm_psi', 'hm_omega', 'hf_beta', 'hf_alpha')], {k: say(t, v) for k, (v, t) in TALK.items()}
 
 def trim(x):
@@ -212,7 +214,7 @@ def save(name, x, loop=False, peak=.8, rate='48k'):
     with tempfile.NamedTemporaryFile(suffix='.wav') as f: sf.write(f.name, x, R); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f.name, '-ac', '1', '-b:a', rate, f'{OUT}/{name}.mp3'], check=True)
     print(f'{name:9} {len(x) / R:5.1f}s rms {np.sqrt(np.mean(x ** 2)):.3f} {os.path.getsize(f"{OUT}/{name}.mp3") // 1024} KB')
 
-os.makedirs(OUT, exist_ok=True); lines, jai, gita, shyam, talk = voices(); LOOP = {'siren', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'}
+os.makedirs(OUT, exist_ok=True); lines, jai, gita, shyam, talk = voices(set(sys.argv[1:])); LOOP = {'siren', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain'}
 MAKE = {**{k: lambda x=x: trim(x) for k, x in talk.items()}, **{k: lambda x=x: loudhailer(x) for k, x in talk.items() if k.startswith('cop')}, 'siren': siren, 'dhol': dhol, 'rain': rain, 'boom': boom, 'coin': coin, 'jai': lambda: together(jai), 'shankh': shankh, **{k: lambda x=x: shout(x) for k, x in lines.items()}, 'murmur': lambda: murmur([lines[k] for k in list(SHOUTS)[:11]]), 'water': water, 'birds': birds, 'crickets': crickets, 'flute': flute,
         'bell': lambda: bell(196, 5), 'goose': goose, 'wings': wings, 'bark1': lambda: bark(560), 'bark2': lambda: np.concatenate([bark(520), bark(610, .15)]), 'step': lambda: foot(False), 'splash': lambda: foot(True),
         **{k: lambda x=x: speaker(x) for k, x in gita.items()}, 'kirtan': lambda: kirtan(shyam), 'city': city, 'moo1': lambda: moo(150), 'moo2': lambda: moo(118), 'peacock': peacock, 'crow': crow, 'train': train}

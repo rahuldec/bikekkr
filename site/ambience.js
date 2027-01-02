@@ -1,6 +1,6 @@
 // The sounds of Brahma Sarovar: loops that swell as you come near, and single sounds from where they happen. sounds.py makes the files.
-import { COPS, GUIDE } from './talk.js';
-const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain', 'siren'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'ask1', 'ask2', 'thanks1', 'thanks2', ...Object.keys(GUIDE), ...Object.values(COPS).flatMap(Object.keys).filter(k => !/^hr\d/.test(k))];
+import { COPS, GUIDE, LINES } from './talk.js';
+const LOOPS = ['chant', 'murmur', 'water', 'birds', 'crickets', 'flute', 'kirtan', 'city', 'dhol', 'rain', 'siren'], ONCE = ['bell', 'goose', 'wings', 'step', 'splash', 'man1', 'man2', 'man3', 'woman1', 'woman2', 'horn1', 'horn2', 'ram1', 'ram2', 'sell1', 'sell2', 'bark1', 'bark2', 'shankh', 'jai', 'chai', 'sabzi', 'gol', 'boat', 'gita1', 'gita2', 'moo1', 'moo2', 'peacock', 'crow', 'train', 'boom', 'coin', 'ask1', 'ask2', 'thanks1', 'thanks2', ...Object.keys(GUIDE), ...Object.values({ ...LINES, ...COPS }).flatMap(Object.keys)];
 const WORDS = { near: { man: ['man1', 'man2', 'man3'], woman: ['woman1', 'woman2'] }, horn: { man: ['horn1'], woman: ['horn2'] }, ram: { man: ['ram1'], woman: ['ram2'] }, bark: { dog: ['bark1', 'bark2'] } }, any = l => l[Math.floor(Math.random() * l.length)];
 
 export function ambience(ctx) {
