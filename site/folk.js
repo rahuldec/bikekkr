@@ -23,7 +23,7 @@ const curve = (keys, t) => {                                  // smooth and endl
 // it starts on the same foot as the walk, so the two blend
 function running(joints, all, clips) {
   const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, D = Math.PI / 180, [at, n] = clips.walk, w = BONES * 12, body = poser({ joints }, true), { J, Q, X, joint, point, cells } = body, e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), foot = i => joints[11].reduce((s, q, j) => s + q * fromHalfFloat(all[(at + i) * w + 11 * 12 + 8 + j]), fromHalfFloat(all[(at + i) * w + 11 * 12 + 11]));
-  body.fist(); let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
+  const loose = poser({ joints }, true); body.fist(); let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
   const set = i => {                                          // the whole body at one moment; returns how far the lower foot hangs below the ground
     const t = i / RUNS - first / n + .95, lead = Math.cos((t - .9) * 2 * Math.PI), turn = (b, x, y, z = 0) => Q[b].setFromEuler(e.set(x, y, z)); let low = 9;
     X[0].copy(J[0]); turn(0, .1, -.13 * lead, .035 * Math.sin((t - .1) * 2 * Math.PI)); joint(1); turn(1, .13, .04 * lead); joint(2); turn(2, .17, .2 * lead); joint(3); turn(3, .1, .06 * lead); joint(4); turn(4, .03, 0);
@@ -41,6 +41,33 @@ function running(joints, all, clips) {
     set(i); const y = [-1, 0, 0, 1].reduce((s, k) => s + drop[(i + k + RUNS) % RUNS], 0) / 4; for (const x of X) x.y -= y; body.write();
     for (let c = 0; c < w; c++) all[(clips.run[0] + i) * w + c] = toHalfFloat(cells[c]);
   }
+  return walking(joints, loose, all, clips, first / n);
+}
+// the walk, in place of the recorded one, whose steps were half as long as they should be and dragged along the ground. A foot lands on its heel, stays where it is while the body passes over it, and leaves from the toes.
+// It starts on the same foot as the jog. Returns how many metres one round covers
+function walking(joints, body, all, clips, first) {
+  const { J, Q, X, joint, point, reach, cells, write } = body, D = Math.PI / 180, w = BONES * 12, [at, n] = clips.walk, v = (x, y, z) => new THREE.Vector3(x, y, z), e = new THREE.Euler(0, 0, 0, 'YXZ'), leg = J[9].distanceTo(J[10]) + J[10].distanceTo(J[11]), long = (joints.sari ? 1.12 : 1.56) * leg, ON = .61, lift = joints.sari ? .05 : .1;
+  const turned = (p, a) => v(p.x, p.y * Math.cos(a) - p.z * Math.sin(a), p.y * Math.sin(a) + p.z * Math.cos(a)), smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const sole = (b, u) => {                                     // the ankle while the foot is down, and how far the heel is up (minus: the toes)
+    const a = u < .09 ? -17 * D * (1 - u / .09) : u > .36 ? 46 * D * smooth((u - .36) / (ON - .36 + .06)) : 0, z = long * (ON * .46 - u), ankle = J[b], ball = J[b + 1].clone().sub(ankle); ball.y = .012 - ankle.y; const pivot = a < 0 ? v(0, -ankle.y, -.055) : ball, p = v(0, ankle.y, z).add(pivot).sub(turned(pivot, a)); return { y: p.y, z: p.z, a };
+  };
+  const foot = (b, u) => {
+    u -= Math.floor(u); if (u <= ON) return sole(b, u); const t = (u - ON) / (1 - ON), p = sole(b, ON), q = sole(b, 0), d = -long * (1 - ON) * .55, h = t * t * (3 - 2 * t), mid = Math.sin(Math.PI * t);
+    return { z: p.z + (q.z - p.z) * h + d * (t ** 3 - 2 * t * t + t) + d * (t ** 3 - t * t), y: p.y + (q.y - p.y) * smooth(t * 1.25) + lift * mid * mid * .55, a: t < .55 ? p.a * (1 - smooth(t / .55)) : q.a * smooth((t - .55) / .45) };
+  };
+  const pair = i => [[9, 0], [17, .5]].map(([b, o]) => ({ b, ...foot(b + 2, i / n - first - .05 + o), x: J[b + 2].x * .72 }));
+  const high = [...Array(n)].map((_, i) => Math.min(J[0].y - .008, ...pair(i).map(f => f.y + Math.sqrt(Math.max(.1, (leg * .997) ** 2 - f.z ** 2 - (f.x - J[f.b].x) ** 2)) - J[f.b].y + J[0].y))), near = (l, i, f) => f([-3, -2, -1, 0, 1, 2, 3].map(k => l[(i + k + n) % n])), low = high.map((_, i) => near(high, i, a => Math.min(...a.slice(2, 5))));
+  for (let i = 0; i <= n; i++) {
+    const feet = pair(i), t = i / n - first - .05, lead = Math.cos(t * 2 * Math.PI), turn = (b, x, y, z = 0) => Q[b].setFromEuler(e.set(x, y, z));      // lead: 1 as the left foot lands
+    X[0].copy(J[0]); X[0].y = near(low, i % n, a => a.slice(1, 6).reduce((s, h) => s + h) / 5); X[0].x += .018 * Math.sin(t * 2 * Math.PI); turn(0, .02, -.09 * lead, -.03 * Math.sin(t * 2 * Math.PI)); joint(1); turn(1, .03, 0); joint(2); turn(2, .035, .09 * lead); joint(3); turn(3, .02, .03 * lead); joint(4); turn(4, 0, 0);
+    for (const [c, s, o] of [[5, 1, 0], [13, -1, .5]]) {
+      const swing = (joints.sari ? 13 : 23) * -Math.cos((t + o - .03) * 2 * Math.PI) + 2, bend = 20 + swing * .45, aim = (x, a) => v(x, -Math.cos(a * D), Math.sin(a * D)).normalize(), f = feet[o ? 1 : 0];
+      joint(c); joint(c + 1); point(c + 1, aim(s * .17, swing)); joint(c + 2); point(c + 2, aim(s * .04, swing + bend)); joint(c + 3); Q[c + 3].copy(Q[c + 2]);
+      joint(c + 4); reach(c + 4, v(f.x, f.y, f.z), v(s * .08, .1, 1)); turn(c + 6, f.a, s * .09); joint(c + 7); turn(c + 7, f.a > 0 ? f.a * .25 : f.a, s * .09);
+    }
+    write(); for (let c = 0; c < w; c++) all[(at + i) * w + c] = THREE.DataUtils.toHalfFloat(cells[c]);
+  }
+  return long;
 }
 
 // a police officer is the clerk in khaki, with a cap and a belt that move with him. Ring by ring: height, middle z, half width, half depth, then the cell of colour (see police.webp)
@@ -112,9 +139,9 @@ export async function loadFolk(base = './people/') {
     const map = await pics.loadAsync(name + '.webp'); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
     const from = new Uint16Array(bin, p.anim, p.frames * BONES * 12), w = BONES * 12, all = new Uint16Array(row * w);
     for (const [k, [at, n]] of Object.entries(info.clips)) if (FINER[k]) finer(from.subarray(at * w), w, n, FINER[k], THREE.DataUtils.fromHalfFloat, (i, c, x) => { all[(clips[k][0] + i) * w + c] = THREE.DataUtils.toHalfFloat(x); }); else for (let i = 0; i <= n; i++) all.set(from.subarray((at + i % n) * w, (at + i % n + 1) * w), (clips[k][0] + i) * w);
-    running(p.joints, all, clips); const lamp = rites(p.joints, all, clips);
+    const stride = running(Object.assign(p.joints, { sari: name === 'mother' || name === 'granny' }), all, clips), lamp = rites(p.joints, all, clips);
     const bones = new THREE.DataTexture(all, BONES * 3, row, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; bones.needsUpdate = true;
-    people[name] = { stride: p.stride, lamp, joints: p.joints, map, faces, name, tone: p.tone, eye: p.eye, palm: p.palm, prays: [clips.pray[0], clips.floorpray[0], clips.clap[0], clips.clap[0] + clips.clap[1]], where: info.faces, bones, rows: row, lods: p.lods.map(l => {
+    people[name] = { stride, lamp, joints: p.joints, map, faces, name, tone: p.tone, eye: p.eye, palm: p.palm, prays: [clips.pray[0], clips.floorpray[0], clips.clap[0], clips.clap[0] + clips.clap[1]], where: info.faces, bones, rows: row, lods: p.lods.map(l => {
       const g = new THREE.BufferGeometry(), put = (k, A, at, size, norm) => g.setAttribute(k, new THREE.BufferAttribute(new A(bin, at, l.n * size), size, norm));
       put('position', Uint16Array, l.pos, 4, true); put('normal', Int8Array, l.nor, 4, true); put('uv', Uint16Array, l.uv, 2, true); put('boneAt', Uint8Array, l.si, 4, false); put('boneBy', Uint8Array, l.sw, 4, true);
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, l.ix, l.t * 3), 1)); return l === p.lods[0] ? rounder(g) : g;
@@ -251,7 +278,7 @@ function poser(p, hold) {                                     // hold: whether t
       for (let b = 0; b < BONES; b++) { const now = turn.copy(Q[b]); Q[b].copy(to).multiply(old[b]).slerp(now, k); } X[0].lerpVectors(at, d.copy(X[0]), k); X[0].y += hop;
       for (let b = 1; b < BONES; b++) { const q = PARENT[b]; X[b].subVectors(J[b], J[q]).applyQuaternion(Q[q]).add(X[q]); } done();
     } };
-  return { cells, head, rig, J, Q, X, joint, point, write, fist, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
+  return { cells, head, rig, J, Q, X, joint, point, reach, write, fist, pose(hip, lean, hands, feet) {        // hands and feet: [left, right]
     X[0].copy(flip(hip)); const back = v(0, Math.cos(lean), Math.sin(lean)); Q[0].setFromUnitVectors(UP, v(0, Math.cos(lean * .4), Math.sin(lean * .4)));
     for (const b of [1, 2]) { joint(b); Q[b].setFromUnitVectors(UP, back); } joint(3); Q[3].setFromUnitVectors(UP, v(0, Math.cos(lean * .5), Math.sin(lean * .5))); joint(4); Q[4].identity();
     for (const [i, s] of [[0, 1], [1, -1]]) {                 // the left of someone facing +z is at +x

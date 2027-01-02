@@ -1,5 +1,6 @@
 // How the player's Mahindra Thar and Alto K10 drive: no graphics here, so test.mjs can run it in Node. It keeps the same numbers as the bike in bike.js, so cameras, dust and maps work for both.
 import { springs } from './bike.js';
+import { ALTO as PETROL, THAR as DIESEL } from './engine.js';
 export const RATIOS = [6.5, 12, 18, 25, 40], ENDS = [1.14, 0, -1.14], WIDE = .84;      // where each gear ends; the car touches things with three circles along its length
 const PULL = [1, .92, .84, .8, .78];
 const THAR = { base: 2.45, wide: WIDE, tyre: .39, roll: .0085, settle: 4.5, rough: .06 }, ALTO = { base: 2.38, wide: .7, tyre: .281, roll: .0045, settle: 7, rough: .1 };      // the Alto is narrow and sits flat, but rough ground holds it back
@@ -11,6 +12,7 @@ export function drive(b, input, walls, onRoad, dt) {
   const back = input.brake > 0 && !!input.back && !input.throttle && b.speed <= 0; b.still = back ? b.still + dt : 0;      // brake still held after stopping: reverse
   if (b.speed < 0 || b.still > .25) b.speed = back ? Math.max(-5.5, b.speed - 3 * dt) : Math.min(0, b.speed + (input.throttle ? 8 : 2.5) * dt);
   else b.speed = Math.max(0, b.speed + (input.throttle * (input.sprint ? 5 : 3.9) * PULL[b.gear] * (b.shift > 0 ? .2 : 1) * Math.max(0, 1 - v / 37) * (locked ? 0 : 1) - (input.throttle ? 0 : .6 * Math.min(1, v / 5)) - Math.max(input.brake * 7.5, locked ? 4.5 : 0) - drag) * dt);
+  const { idle, top } = b.alto ? PETROL : DIESEL, geared = top * Math.abs(b.speed) / RATIOS[b.gear], revs = Math.max(idle, geared, b.shift > 0 ? 0 : idle + (input.throttle || back * .5) * top * .3 * Math.max(0, 1 - v / 5)); b.rpm += (revs - b.rpm) * (1 - Math.exp(-dt * (revs > b.rpm ? 8 : 10)));      // the clutch slips as it moves off
   const turnTo = input.steer - b.hand; b.hand += Math.sign(turnTo) * Math.min(Math.abs(turnTo), dt * (input.steer * b.hand < 0 || !input.steer ? 5.5 : 3));
   b.steer += (b.hand * Math.min(.58, Math.atan(BASE * 6.8 / (v * v + 4))) - b.steer) * (1 - Math.exp(-dt * 9));      // never more lock than the tyres can hold at this speed
   const turn = b.speed * Math.tan(b.steer) / BASE;

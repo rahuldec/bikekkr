@@ -1,17 +1,32 @@
-// What people say when spoken to. sounds.py reads the voice and the Hindi from here, so what is heard and what is read stay the same. No graphics here: test.mjs runs it in Node.
+// What people say when spoken to. Lines named hr have no voice of their own yet: the speaker calls out Ram Ram and the words are read. sounds.py reads the voice and the Hindi from here, so what is heard and what is read stay the same. No graphics here: test.mjs runs it in Node.
 export const LINES = {
   man: {
     talk1: ['hm_psi', 'राम राम जी! ब्रह्म सरोवर में आपका स्वागत है।', 'Ram Ram! Welcome to Brahma Sarovar.'],
     talk2: ['hm_omega', 'शाम की आरती ज़रूर देखना, बहुत सुंदर होती है।', 'Do see the evening aarti. It is beautiful.'],
     talk3: ['hm_psi', 'कुरुक्षेत्र में ही श्री कृष्ण ने अर्जुन को गीता सुनाई थी।', 'It was here in Kurukshetra that Shri Krishna told Arjun the Gita.'],
+    hr1: ['hm_omega', 'राम राम भाई! के हाल सै? घणे दिनां मैं दिख्या।', 'Ram Ram, brother! How are you? I have not seen you in ages.'],
+    hr2: ['hm_psi', 'रै भाई, गाड्डी तो घणी सुथरी सै तेरी!', 'Brother, that is a really fine ride you have!'],
+    hr3: ['hm_omega', 'देसां मैं देस हरियाणा, जित दूध दही का खाणा!', 'Of all lands, Haryana: where the food is milk and curd!'],
+    hr4: ['hm_psi', 'कड़ै जावै सै भाई? घड़ी दो घड़ी बैठ ले, बतळावांगे।', 'Where are you off to, brother? Sit a while and we will chat.'],
+    hr5: ['hm_omega', 'चाल भाई, एक गिलास ठंडी लस्सी हो ज्या!', 'Come on, brother, let us have a glass of cold lassi!'],
+    hr6: ['hm_psi', 'म्हारे कुरुक्षेत्र बरगी जगहां और कितै कोनी।', 'There is nowhere else like our Kurukshetra.'],
+    hr7: ['hm_omega', 'ताऊ न्यूँ कह्या करै, धीरे चालोगे तो सुख पाओगे।', 'Uncle always says: go gently and you will be happy.'],
+    hr8: ['hm_psi', 'खेत मैं गेहूँ खड़्या सै, इबकै फसल घणी बढ़िया होगी।', 'The wheat is standing in the fields. It will be a fine crop this time.'],
   },
   woman: {
     talk4: ['hf_beta', 'मैं यहाँ रोज़ दीया जलाने आती हूँ।', 'I come here every day to light a diya.'],
     talk5: ['hf_alpha', 'सूर्य ग्रहण पर यहाँ लाखों लोग स्नान करने आते हैं।', 'Lakhs of people come to bathe here at a solar eclipse.'],
     talk6: ['hf_beta', 'गीता महोत्सव में ज़रूर आना, बहुत रौनक होती है।', 'Do come to the Gita Mahotsav. It is so lively.'],
+    hr9: ['hf_beta', 'राम राम बेटा! घरां सब राज़ी खुशी सैं?', 'Ram Ram, child! Is everyone well at home?'],
+    hr10: ['hf_alpha', 'बेटा, रोटी खा कै जाइए। सरसों का साग बण्या सै।', 'Eat before you go, child. There is mustard saag today.'],
+    hr11: ['hf_beta', 'मेळे मैं घणी भीड़ सै, संभळ कै चालिए।', 'The fair is very crowded. Go carefully.'],
+    hr12: ['hf_alpha', 'मन्नै तो आरती मैं घणा आनंद आवै सै।', 'The aarti gives me such joy.'],
+    hr13: ['hf_beta', 'मेरी छोरी भी पुलिस मैं भरती होवैगी, देख लिए!', 'My daughter will join the police too, just you see!'],
+    hr14: ['hf_alpha', 'हाय राम! कितणा तेज चलावै सै तूँ!', 'Hai Ram! How fast you drive!'],
+    hr15: ['hf_beta', 'चूरमा बणाया सै, थोड़ा सा चाख ले।', 'I have made churma. Try a little.'],
   },
 };
-// Haryana Police, in Haryanvi: cop over the loudspeaker, bust when they have you, plea is the rider's answer. The first of each line is the voice
+// Haryana Police, in Haryanvi: cop over the loudspeaker, bust when they have caught up, free as they let you go. The first of each line is the voice
 export const COPS = {
   chase: {
     cop1: ['hm_omega', 'रै छोरे! बाइक रोक ले!', 'Oi, lad! Stop that bike!'],
@@ -23,13 +38,14 @@ export const COPS = {
     bust1: ['hm_omega', 'आ ग्या काबू मैं! घणी हवा मैं उड़ै था के?', 'Got you! Thought you were flying, did you?'],
     bust2: ['hm_omega', 'रै ताऊ के ब्याह मैं जावै था के, इतणा तेज?', 'Off to your uncle\'s wedding, were you, at that speed?'],
   },
-  plea: { plea1: ['hm_psi', 'माफ़ कर द्यो साहब! आगे तै कोनी करूँ।', 'Forgive me, sir! I will not do it again.'] },
-  fine: { fine1: ['hm_omega', 'चाल थाणे! चालान कटैगा तेरा।', 'Come along to the station! You are getting a fine.'] },
   free: { free1: ['hm_omega', 'जा भाई, इब आराम तै चलाइए। अर हेलमेट पहर कै!', 'Off you go, brother. Ride gently now, and wear a helmet!'] },
   lost: { lost1: ['hm_omega', 'छोरा तो हाथ तै लिकड़ ग्या!', 'The lad has slipped through our fingers!'] },
   police: {
     beat1: ['hm_omega', 'राम राम भाई! के हाल सै? बाइक धीरे चलाइयो।', 'Ram Ram, brother! How are things? Ride slowly.'],
     beat2: ['hm_omega', 'म्हारा कुरुक्षेत्र धर्म नगरी सै। नियम तै चालो।', 'Our Kurukshetra is a holy city. Keep to the rules.'],
+    hr16: ['hm_omega', 'भाई, कागज पूरे सैं ना? हेलमेट भूलिए मत।', 'Brother, are your papers in order? Do not forget your helmet.'],
+    hr17: ['hm_psi', 'इतणी जल्दी के सै? मंदिर कितै भाजदा कोनी!', 'What is the hurry? The temple is not running away!'],
+    hr18: ['hm_omega', 'कोई दिक्कत हो तो 112 पै फोन करिए।', 'If there is any trouble, ring 112.'],
   },
 };
 export const ASK = { man: { ask1: ['hm_omega', 'भाई, मुझे मंदिर तक छोड़ दोगे?', 'Brother, will you drop me at the temple?'] }, woman: { ask2: ['hf_beta', 'भैया, मुझे मंदिर तक छोड़ दोगे?', 'Brother, will you drop me at the temple?'] } };
@@ -58,7 +74,8 @@ export const GUIDE = {
   tour10: ['hm_psi', 'लीजिए, हम वापस आ गए। अब आप ख़ुद नाव चलाइए, या उतर जाइए।', 'Back at the jetty. Take the tiller yourself, or step ashore.'],
 };
 
-// one of the lines in a group, as { sound, hindi, english }
-export const say = (group, kind, rnd = Math.random) => { const all = Object.entries(group[kind]), [sound, [, hindi, english]] = all[Math.floor(rnd() * all.length)]; return { sound, hindi, english }; };
+// one of the lines in a group, as { sound, hindi, english }, and not the one just heard
+const heard = {};
+export const say = (group, kind, rnd = Math.random) => { const every = Object.entries(group[kind]), all = every.length > 1 ? every.filter(([k]) => k !== heard[kind]) : every, [name, [, hindi, english]] = all[Math.floor(rnd() * all.length)]; heard[kind] = name; return { sound: name.startsWith('hr') ? kind === 'woman' ? 'ram2' : 'ram1' : name, hindi, english }; };
 // the nearest person within reach who is free to talk
 export const nearest = (list, me, reach) => { let best = null, far = reach; for (const a of list) { if (!['man', 'woman', 'police'].includes(a.kind) || a.run > 0) continue; const d = Math.hypot(a.x - me.x, a.y - me.y); if (d < far) { best = a; far = d; } } return best; };

@@ -173,13 +173,14 @@ console.log('upper walk and people file ok');
 console.log('ride ok');
 
 // ---------- off the bike ----------
-import { Foot, WALK, RUN } from './site/foot.js';
+import { AFLOAT, Foot, WALK, RUN } from './site/foot.js';
 {                                                             // water to the north of a stepped edge from (0,0) to (60,0): ground at y < 0
   const edge = [0, 0, 60, 0], walls = new Lines(20); walls.add(...edge); walls.add(0, -20, 60, -20); const up = new Upper([], walls), f = new Foot(walls, up, [edge]), b = { ...newBike(30, -6, 0), level: 0 };
   const go = (p, way, run, n) => { for (let i = 0; i < n; i++) f.step(p, way, run, b, 1 / 60); return p; }, stand = (x, y) => ({ ...f.off(b), x, y });
+  { const g = new Foot(walls, up, [edge], [[[0, 0], [60, 0], [60, 12], [0, 12]]]), s = { ...g.off(b), x: 20, y: 6, h: AFLOAT, swim: true }; for (let i = 0; i < 1500; i++) g.step(s, [0, 1], true, null, 1 / 60); assert(s.swim && s.y > 11 && s.y <= 12, 'a swimmer stays in the water'); }
   let p = f.off(b); assert(Math.abs(p.x - 29.15) < .01 && p.y === -6, 'gets off on the left');
-  p = go(stand(20, -6), [0, 1], false, 60); assert(Math.abs(p.y + 6 - WALK) < .35, 'walks'); p = go(stand(20, -6), [0, 1], true, 900); assert(p.y > 3.6 && p.y < 3.75 && Math.abs(p.h + 1) < .01, 'down the steps to the last one, no further');
-  assert(Math.abs(go(p, [0, -1], false, 900).h) < .001 && p.y > -19.8 && p.y < -8, 'and out again'); go(p, [0, -1], true, 600); assert(p.y > -19.72, 'other walls still hold');
+  p = go(stand(20, -6), [0, 1], false, 60); assert(Math.abs(p.y + 6 - WALK) < .35, 'walks'); p = go(stand(20, -6), [0, 1], true, 900); assert(p.swim && p.y > 15 && Math.abs(p.h - AFLOAT) < .01 && !f.jump(p), 'down the steps, and swims off the last one'); p.y = 6;
+  assert(Math.abs(go(p, [0, -1], false, 900).h) < .001 && !p.swim && p.y > -19.8 && p.y < -8, 'and out again'); go(p, [0, -1], true, 600); assert(p.y > -19.72, 'other walls still hold');
   p = go(stand(30, -10), [0, 1], true, 90); assert(Math.hypot(p.x - 30, p.y + 6) > .9, 'nobody walks through the parked bike'); assert(p.speed > 3 && RUN > WALK);
   let s = f.seat(stand(10, -.9), [], []); assert(s.clip === 'step' && s.y < 0 && Math.abs(s.heading) < 1e-9, 'sits on the top step, facing the water'); assert(f.seat(stand(10, -.9), [], [s]).x !== s.x, 'beside someone, not in their lap');
   s = f.seat(stand(10, -8), [[10, -9, 0, 0]], []); assert(s.clip === 'bench'); assert.equal(f.seat(stand(10, -12), [], []).clip, 'floor'); assert.equal(f.seat({ ...stand(10, 3), h: -1 }, [], []).clip, 'pray');
@@ -227,6 +228,14 @@ console.log('on foot ok');
   const { from: [ax, ay], to: [bx, by] } = BRIDGE, l = Math.hypot(bx - ax, by - ay), none = new Lines(20), f = new Foot(none, new Upper([], none), [[37, 239, -15, 248], [218, 211, 44, 239]]);
   for (const [x, y, k] of [[ax, ay, 1], [bx, by, -1]]) { const p = { x, y, h: null, level: 0, heading: 0, speed: 0, cycle: 0, sit: null }, go = [k * (bx - ax) / l, k * (by - ay) / l]; p.heading = Math.atan2(...go); let hop = 0; for (let i = 0; i < 360; i++) { const X = p.x, Y = p.y; f.step(p, go, true, null, 1 / 60); hop = Math.max(hop, Math.hypot(p.x - X, p.y - Y)); } assert(hop < .1 && (p.x - x) * go[0] + (p.y - y) * go[1] > 25, `over the bridge: ${hop}`); }
 }
+{                                                             // car engines: loops repeat without a click and stay in range, neighbours blend evenly, and the revs climb, drop at a change and settle
+  const { render, blend, ALTO, THAR, RATE } = await import('./site/engine.js'), { drive } = await import('./site/thar.js'), open = new Lines(20);
+  for (const car of [ALTO, THAR]) { for (const load of [0, 1]) for (const rpm of [car.steps[0], car.steps.at(-1)]) { const { data: d, rpm: real } = render(car, rpm, load, RATE); let most = 0, step = 0; for (let i = 1; i < d.length; i++) { most = Math.max(most, Math.abs(d[i])); step = Math.max(step, Math.abs(d[i] - d[i - 1])); } assert(most > .2 && most < 1 && Math.abs(d[0] - d.at(-1)) <= step && Math.abs(real / rpm - 1) < .01, `loop ${rpm}: ${most}`); }
+    for (const r of [0, 900, 2000, 9999]) assert(Math.abs(blend(car.steps, r).reduce((s, v) => s + v * v, 0) - 1) < 1e-6); }
+  for (const alto of [false, true]) { const car = alto ? ALTO : THAR, b = Object.assign(newBike(0, 0, 0), { car: true, alto }), go = (n, throttle, brake = 0) => [...Array(n)].map(() => { drive(b, { throttle, brake, steer: 0 }, open, true, 1 / 60); return [b.rpm, b.gear]; }); go(90, 0); assert(Math.abs(b.rpm - car.idle) < 20, 'idles');
+    const pull = go(600, 1), up = pull.findIndex(p => p[1] === 1); assert(pull[up][0] > car.top * .8 && pull[up + 15][0] < pull[up][0] * .75 && pull.every(p => p[0] <= car.top * 1.03), 'changes up'); go(600, 0, 1); assert(Math.abs(b.rpm - car.idle) < 20, 'back to idling'); }
+}
+console.log('car engines ok');
 console.log('thar, alto, jump, bridge rail, boarding and parking ok');
 import { Mission, TIME, LAMPS } from './site/mission.js';
 {                                                             // the mission: two stops, then five lamps in the water, before time runs out
@@ -285,8 +294,8 @@ console.log('boat ok');
 {                                                             // the police: slow riders are left alone; a fast one is chased, caught when he stops, and lost when he gets far enough away; the jeep never goes through a wall
   const { Police, FAST } = await import('./site/police.js'), { COPS, say } = await import('./site/talk.js'), all = () => true, run = (p, me, speed, seconds, each = () => {}) => { const news = []; for (let i = 0; i < seconds * 60; i++) { me.speed = speed; me.y += speed / 60; const n = p.update(1 / 60, me); if (n) news.push(n); each(); } return news; };
   assert(run(new Police(new Lines(20), all), { x: 0, y: 0 }, FAST - 1, 90).length === 0, 'inside the limit nobody comes');
-  let p = new Police(new Lines(20), all), me = { x: 0, y: 0 }; assert(run(p, me, FAST + 2, 12)[0] === 'chase' && p.units[0].siren); let least = 99; const got = run(p, me, 0, 9, () => { least = Math.min(least, me.y - p.units[0].y); }); assert(got.at(-1) === 'caught' && least > 5 && least < 11, `stops behind him: ${got} ${least}`); assert(p.held && !p.on);
-  p.end(20); assert(!p.stars && !p.units[0].siren && run(p, me, FAST + 3, 15).length === 0, 'left alone for a while'); 
+  let p = new Police(new Lines(20), all), me = { x: 0, y: 0 }; assert(run(p, me, FAST + 2, 12)[0] === 'chase' && p.units[0].siren); let least = 99; const got = run(p, me, 0, 9, () => { least = Math.min(least, me.y - p.units[0].y); }); assert(got.at(-1) === 'caught' && least > 5 && least < 11, `stops behind him: ${got} ${least}`); assert(!p.on, 'a warning, and it is over');
+  assert(!p.stars && !p.units[0].siren && run(p, me, FAST + 3, 15).length === 0, 'left alone for a while'); 
   p = new Police(new Lines(20), all); me = { x: 0, y: 0 }; assert(run(p, me, 28, 60).includes('lost'), 'flat out he gets away');
   p = new Police(new Lines(20), all); me = { x: 0, y: 0 }; assert(run(p, me, FAST + .3, 60).includes('caught'), 'at 80 they box him in');
   const gap = new Lines(20); gap.add(-9, 600, -.7, 600); gap.add(.7, 600, 9, 600); p = new Police(gap, all); me = { x: 0, y: 0 }; let through = 0; const news = run(p, me, FAST + 2, 45, () => { if (p.stars) for (const u of p.units) if (Math.abs(u.y - 600) < .5) through++; }); assert(news[0] === 'chase' && !through && p.units[0].y < 599, `a gap for a bike stops a jeep: ${news} ${through}`);
