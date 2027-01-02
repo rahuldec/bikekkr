@@ -25,8 +25,8 @@ const curve = (keys, t) => {                                  // smooth and endl
 };
 // it starts on the same foot as the walk, so the two blend. In the air the legs follow the angles above; on the ground the foot is held where it landed
 function running(joints, all, clips) {
-  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, D = Math.PI / 180, [at, n] = clips.walk, w = BONES * 12, body = poser({ joints }, true), { J, Q, X, joint, point, reach, cells } = body, e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), foot = i => joints[11].reduce((s, q, j) => s + q * fromHalfFloat(all[(at + i) * w + 11 * 12 + 8 + j]), fromHalfFloat(all[(at + i) * w + 11 * 12 + 11]));
-  const loose = poser({ joints }, true); let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
+  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, D = Math.PI / 180, [at, n] = clips.walk, w = BONES * 12, body = poser({ joints }), { J, Q, X, joint, point, reach, cells } = body, e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), foot = i => joints[11].reduce((s, q, j) => s + q * fromHalfFloat(all[(at + i) * w + 11 * 12 + 8 + j]), fromHalfFloat(all[(at + i) * w + 11 * 12 + 11]));
+  const loose = poser({ joints }); let first = 0; for (let i = 1; i < n; i++) if (foot(i) > foot(first)) first = i;      // when the left foot is furthest forward
   const long = joints.sari ? 1.9 : STRIDE, leg = J[9].distanceTo(J[10]) + J[10].distanceTo(J[11]), near = u => { u -= Math.floor(u); return u > .7 ? u - 1 : u; }, ramp = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   const ground = (b, u) => {                                  // the ankle of a foot on the ground: down almost flat, off from the toes
     const a = u < .05 ? -7 * D * (1 - u / .05) : 58 * D * ramp(.13, DOWN + .07, u), ankle = J[b], px = a < 0 ? -.055 : J[b + 1].z - ankle.z, py = -ankle.y + (a < 0 ? 0 : .012), c = Math.cos(a), s = Math.sin(a), off = Math.max(0, -u, u - DOWN), past = .07 * (1 - Math.exp(-off / .07)), at = u < 0 ? -past : u > DOWN ? DOWN + past : u;      // just off the ground it slows, or the leg would be pulled straight
@@ -115,7 +115,7 @@ const RITES = { arti: 48, clap: 12, jai: 1 };
 function rites(joints, all, clips) {
   const { toHalfFloat } = THREE.DataUtils, w = BONES * 12, track = [], v = (x, y, z) => new THREE.Vector3(x, y, z);
   for (const [clip, n] of Object.entries(RITES)) {
-    const body = poser({ joints }, true), { J, Q, X, joint, cells } = body, size = J[4].y / 1.581;
+    const body = poser({ joints }), { J, Q, X, joint, cells } = body, size = J[4].y / 1.581;
     for (let i = 0; i <= n; i++) {
       const a = i / n * 2 * Math.PI, gap = .035 + .13 * (.5 + .5 * Math.cos(a)), hands = clip === 'arti' ? [v(-.24 + .03 * Math.sin(a * 10), 1.06 + .02 * Math.cos(a * 5), -.3), v(.1 - .25 * Math.sin(a), 1.42 - .24 * Math.cos(a), -.37)] : clip === 'clap' ? [v(-gap, 1.2, -.33), v(gap, 1.2, -.33)] : [v(-.3, 1.8, -.12), v(.3, 1.8, -.12)];
       for (const h of hands) h.multiplyScalar(size); body.pose(v(J[0].x, J[0].y - .012, -J[0].z), clip === 'arti' ? .03 + .03 * Math.cos(a) : .02, hands, [11, 19].map(b => v(-J[b].x, J[b].y, -J[b].z)));
@@ -283,13 +283,19 @@ export function troupe(scene, { people }, most) {              // most: how many
 // one person posed limb by limb: the player's rider. Places are in the bike's frame (x right, y up, z back); the person faces -z.
 const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 0, 9, 10, 11, 2, 13, 14, 15, 0, 17, 18, 19], UP = new THREE.Vector3(0, 1, 0);
 export function posed({ people }, name, dye) {
-  const p = people[name], { cells, head, pose, rig } = poser(p, false), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { ...p, bones, rows: 1, prays: [-9, -9, -9, -9], shut: { value: .3 } };
+  const p = people[name], { cells, head, pose, rig } = poser(p), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { ...p, bones, rows: 1, prays: [-9, -9, -9, -9], shut: { value: .3 } };
   const g = p.lods[0].clone(); g.setAttribute('act', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); const mesh = new THREE.InstancedMesh(g, moved(new THREE.MeshStandardMaterial({ map: p.map, roughness: .82, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), own, true), 1);
   mesh.customDepthMaterial = moved(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), own, false); mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI)); mesh.setColorAt(0, new THREE.Color(dye)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-  return { mesh, head, rig, cells, grip(g) { own.shut.value = g; }, fresh() { bones.needsUpdate = true; }, pose(...a) { pose(...a); bones.needsUpdate = true; } };
+  return { mesh, head, rig, cells, grip(g) { own.shut.value = g; },
+    // one hand (8 left, 16 right) put where at says, in the frame the body stands in; elbow: where its arm comes from, if the body is not posed. only: show nothing but the hands
+    place(b, at, elbow) {
+      const turn = new THREE.Matrix4().makeRotationY(Math.PI), put = (k, m) => { const e = m.elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) cells[k * 12 + r * 4 + c] = e[c * 4 + r]; }, m = turn.clone().multiply(at).multiply(p.palms[b]); put(b, m);
+      if (elbow) { const v = a => new THREE.Vector3(...a), J = v(p.joints[b]), arm = J.clone().sub(v(p.joints[b - 1])).transformDirection(m), w = J.clone().applyMatrix4(m), to = w.clone().sub(elbow.clone().applyMatrix4(turn)).normalize(); put(b - 1, new THREE.Matrix4().makeTranslation(w.x, w.y, w.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(arm, to))).multiply(new THREE.Matrix4().makeTranslation(-w.x, -w.y, -w.z)).multiply(m)); } bones.needsUpdate = true;
+    },
+    only(hands) { g.setDrawRange(hands ? g.userData.hands : 0, Infinity); }, fresh() { bones.needsUpdate = true; }, pose(...a) { pose(...a); bones.needsUpdate = true; } };
 }
-function poser(p, hold) {                                     // hold: whether to show the hands
-  const v = (x, y, z) => new THREE.Vector3(x, y, z), J = p.joints.map(j => v(...j)), cells = new Float32Array(BONES * 12), Q = J.map(() => new THREE.Quaternion()), X = J.map(() => v()), turn = new THREE.Quaternion(), flip = a => v(-a.x, a.y, -a.z), d = v(), m = new THREE.Matrix4(), one = v(1, 1, 1), none = v(1e-4, 1e-4, 1e-4), o = v();
+function poser(p) {
+  const v = (x, y, z) => new THREE.Vector3(x, y, z), J = p.joints.map(j => v(...j)), cells = new Float32Array(BONES * 12), Q = J.map(() => new THREE.Quaternion()), X = J.map(() => v()), turn = new THREE.Quaternion(), flip = a => v(-a.x, a.y, -a.z), d = v(), m = new THREE.Matrix4(), one = v(1, 1, 1), o = v();
   const joint = b => { const q = PARENT[b]; Q[b].copy(Q[q]); X[b].subVectors(J[b], J[q]).applyQuaternion(Q[q]).add(X[q]); }, point = (b, dir) => { d.subVectors(J[b + 1], J[b]).applyQuaternion(Q[b]).normalize(); Q[b].premultiply(turn.setFromUnitVectors(d, dir)); };
   const reach = (b, to, pole) => {                            // two bones from joint b to a place, the middle joint pushed towards pole
     const l1 = J[b].distanceTo(J[b + 1]), l2 = J[b + 1].distanceTo(J[b + 2]), way = to.clone().sub(X[b]), D = Math.min(way.length(), (l1 + l2) * .999), k = (l1 * l1 - l2 * l2 + D * D) / (2 * D); way.normalize();
@@ -298,14 +304,14 @@ function poser(p, hold) {                                     // hold: whether t
   };
   const head = v(), write = () => {
     for (let b = 0; b < BONES; b++) {
-      const size = !hold && (b === 8 || b === 16) ? none : one; m.compose(o.set(0, 0, 0), Q[b], size); const e = m.elements, j = J[b], x = X[b];      // the hands on the grips are drawn by game.js
+      m.compose(o.set(0, 0, 0), Q[b], one); const e = m.elements, j = J[b], x = X[b];
       for (let r = 0; r < 3; r++) { const at = b * 12 + r * 4; cells[at] = e[r]; cells[at + 1] = e[4 + r]; cells[at + 2] = e[8 + r]; cells[at + 3] = x.getComponent(r) - (e[r] * j.x + e[4 + r] * j.y + e[8 + r] * j.z); }
     }
   };
   // for a body that is thrown about: its thirteen points (see tumble.js), a pose made from them, and a mix of the present pose with one kept from before
   const ENDS = [9, 17, 6, 14, 4, 7, 15, 8, 16, 10, 18, 11, 19], TOP = v(0, .1, .02), frame = (l, r, up) => { const x = l.clone().sub(r).normalize(), z = x.clone().cross(up).normalize(); return new THREE.Quaternion().setFromRotationMatrix(m.makeBasis(x, z.clone().cross(x), z)); }, mid = (a, b) => a.clone().add(b).multiplyScalar(.5);
   const spine = mid(J[6], J[14]).sub(mid(J[9], J[17])), low0 = frame(J[9], J[17], spine).invert(), high0 = frame(J[6], J[14], spine).invert(), sunk = mid(J[9], J[17]).sub(J[0]), done = () => { write(); head.copy(flip(X[4])); };
-  const rig = { Q, X, hold(on) { hold = on; }, points: () => ENDS.map(b => b === 4 ? X[4].clone().add(TOP.clone().applyQuaternion(Q[4])) : X[b].clone()),
+  const rig = { Q, X, points: () => ENDS.map(b => b === 4 ? X[4].clone().add(TOP.clone().applyQuaternion(Q[4])) : X[b].clone()),
     fit(P) {
       const [hl, hr, sl, sr, top] = P, up = mid(sl, sr).sub(mid(hl, hr)); Q[0].copy(frame(hl, hr, up)).multiply(low0); X[0].copy(mid(hl, hr)).sub(sunk.clone().applyQuaternion(Q[0])); const chest = frame(sl, sr, up).multiply(high0);
       joint(1); Q[1].slerp(chest, .5); joint(2); Q[2].copy(chest); joint(3); point(3, top.clone().sub(X[3]).normalize()); joint(4);

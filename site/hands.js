@@ -41,8 +41,9 @@ export function hands(p, lods) {
     const m = P.length, grown = (a, more) => { const all = new a.array.constructor((n + 2 * m) * a.itemSize); all.set(a.array.subarray(0, n * a.itemSize)); for (let i = 0; i < 2 * m; i++) all.set(more(i % m, i < m ? 1 : -1), (n + i) * a.itemSize); return new THREE.BufferAttribute(all, a.itemSize, a.normalized); }, pack = (v, s) => [v.x * s, v.y, v.z];
     g.setAttribute('position', grown(position, (i, s) => [...pack(P[i], s).map((x, c) => Math.round((x + [1, .2, 1][c]) / 2.4 * 65535)), 0])); g.setAttribute('normal', grown(g.attributes.normal, (i, s) => [...pack(R[i], s).map(x => Math.round(x * 127)), 0])); g.setAttribute('uv', grown(uv, () => uvs));
     g.setAttribute('boneAt', grown(boneAt, (i, s) => s > 0 ? [8, 7, 0, 0] : [16, 15, 0, 0])); g.setAttribute('boneBy', grown(boneBy, i => { const arm = Math.round(B[i] * 255); return [255 - arm, arm, 0, 0]; })); g.setAttribute('digit', grown(new THREE.BufferAttribute(new Uint8Array(n * 4), 4), i => D[i]));
-    const old = index.array, kept = []; for (let i = 0; i < old.length; i += 3) if (!part[old[i]] || !part[old[i + 1]] || !part[old[i + 2]]) kept.push(old[i], old[i + 1], old[i + 2]); g.setIndex(new THREE.BufferAttribute(new Uint16Array([...kept, ...ix.flatMap(t => t.map(i => i + n)), ...ix.flatMap(([a, b, c]) => [a, c, b].map(i => i + n + m))]), 1));
+    const old = index.array, kept = []; for (let i = 0; i < old.length; i += 3) if (!part[old[i]] || !part[old[i + 1]] || !part[old[i + 2]]) kept.push(old[i], old[i + 1], old[i + 2]); g.userData.hands = kept.length; g.setIndex(new THREE.BufferAttribute(new Uint16Array([...kept, ...ix.flatMap(t => t.map(i => i + n)), ...ix.flatMap(([a, b, c]) => [a, c, b].map(i => i + n + m))]), 1));
   }
+  for (const s of [1, -1]) { const m = new THREE.Matrix4().makeBasis(...[A, U, N].map(a => V(a.x * s, a.y, a.z))).setPosition(J[8].x * s, J[8].y, J[8].z).invert(); (p.palms ??= {})[s > 0 ? 8 : 16] = new THREE.Matrix4().makeBasis(V(0, 0, -1), V(s, 0, 0), V(0, -1, 0)).multiply(m); }      // from the body to a hand of its own: wrist at the middle, fingers to -z, palm down
   return turn;
 }
 

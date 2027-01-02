@@ -17,7 +17,7 @@ const POSES = {
 const FADE = { leap: .1, stride: .12, drop: .22, land: .08, reach: .2, pet: .3, swim: .45, bench: .4, ride: .3, pray: .35, go: .24 };
 
 export function hero(folk, scene) {
-  const who = posed(folk, 'hero', '#ffffff'), root = new THREE.Group(), { clips } = folk, person = folk.people.hero, all = person.bones.image.data, read = THREE.DataUtils.fromHalfFloat, J = person.joints, out = who.cells; who.rig.hold(true); root.add(who.mesh); root.rotation.order = 'YXZ'; scene.add(root); const blob = new THREE.Mesh(footprint(.95, .95), contact()); root.add(blob);      // the dark patch where the shoes meet the ground, or he seems to hover in the shade
+  const who = posed(folk, 'hero', '#ffffff'), root = new THREE.Group(), { clips } = folk, person = folk.people.hero, all = person.bones.image.data, read = THREE.DataUtils.fromHalfFloat, J = person.joints, out = who.cells; root.add(who.mesh); root.rotation.order = 'YXZ'; scene.add(root); const blob = new THREE.Mesh(footprint(.95, .95), contact()); root.add(blob);      // the dark patch where the shoes meet the ground, or he seems to hover in the shade
   const one = {}; for (const [k, [hip, lean, hands, feet]] of Object.entries(POSES)) { who.pose(V(...hip), lean, hands.map(p => V(...p)), feet.map(p => V(...p))); one[k] = out.slice(); }
   const row = r => { const i = Math.floor(r), f = r - i, a = new Float32Array(SIZE); for (let c = 0; c < SIZE; c++) { const x = read(all[i * SIZE + c]); a[c] = f ? x + (read(all[(i + 1) * SIZE + c]) - x) * f : x; } return a; };
   const still = {}, held = k => still[k] ??= row(clips[k][0]), mix = (a, b, k) => { if (k <= 0) return a; if (k >= 1) return b; const c = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) c[i] = a[i] + (b[i] - a[i]) * k; return c; };

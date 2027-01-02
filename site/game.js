@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Lines, newBike, step, crash, FALL, RISE, GEARS } from './bike.js';
 import { shine, shineOn, evening } from './night.js';
 import { distant, lite, loadArt, photo, wallMaterials, trees, grass, waterSurface, pipeline, mirrored, surroundings } from './look.js';
-import { streetLife, sculpt, shape } from './street.js';
+import { streetLife, shape } from './street.js';
 import { KINDS, over, Traffic } from './drive.js';
 import { fleet } from './fleet.js';
 import { drive, room, ENDS } from './thar.js';
@@ -366,13 +366,11 @@ function makeRider(folk) {
   const rear = new THREE.WebGLRenderTarget(lite ? 256 : 640, lite ? 128 : 300, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 }), back2 = new THREE.PerspectiveCamera(34, 2.13, .3, 170), silver = new THREE.MeshBasicMaterial({ map: rear.texture }), still = new THREE.MeshStandardMaterial({ color: '#b9c4c9', roughness: .08, metalness: 1 });      // still: the mirrors of parked bikes
   for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(.0535, 28), t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i) * .56 + (s < 0 ? 0 : .44); t.setXY(i, 1 - u, .12 + t.getY(i) * .76); } const m = new THREE.Mesh(g, silver); m.scale.set(1.12, .76, 1); m.position.set(s * .33, .4, .0165); bars.add(m); }
 
-  const SHIRT = '#1c1e23', SKIN = '#8a5f47';
+  const WRIST = P(0, .042, .082), SHIRT = '#1c1e23', SKIN = '#8a5f47';
   const who = posed(folk, 'hero', SHIRT), helmet = add(rider, join([[ball(.14), '#e9e9e6', 0, 0, 0, [.98, 1.08, 1.12]], [ball(.13), '#15181c', 0, .005, -.04, [1.03, .66, 1.06]], [box(.2, .015, .02), RED, 0, .105, .085]])); rider.add(who.mesh);
   const limb = (r, hex, end = 1.15) => add(rider, join([[rod(r, 1, 14, r * end), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
-  const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.041, SKIN, .64), hand: add(rider, sculpt([[SKIN, 0, .034, .1, .0255, 0, .04, .055, .026], ...[-.029, -.01, .01, .028].flatMap((x, i) => { const r = [.0112, .0118, .0112, .0096][i], z = [-.004, -.009, -.006, .002][i];     // a fist closed round the grip
-      return [[SKIN, x * .55, .037, .06, .019, x, .036, .012 + z, .0135], [SKIN, x, .036, .012 + z, r + .0015, x * 1.04, .025, -.03 + z, r], [SKIN, x * 1.04, .025, -.03 + z, r, x * 1.04, -.008, -.036 + z, r - .0008], [SKIN, x * 1.04, -.008, -.036 + z, r - .0008, x, -.024, -.012, r - .0015]]; }),
-    [SKIN, s * -.02, .034, .066, .018, s * -.046, .018, .036, .0135], [SKIN, s * -.046, .018, .036, .0135, s * -.05, -.006, .008, .0112], [SKIN, s * -.05, -.006, .008, .0112, s * -.042, -.02, -.008, .0095]], .0042, .0055), cloth) }));
-  const watch = add(arms[0].hand, join([[new THREE.TorusGeometry(.028, .0055, 8, 24), '#2a1d16', 0, -.001, .026, [1, 1, 1.9]], [rod(.0165, .008, 20), '#c9a65a', 0, .029, .026], [rod(.0142, .0085, 20), '#f2efe4', 0, .0294, .026], [box(.0012, .001, .011), INK, 0, .0342, .021], [box(.008, .001, .0012), INK, .003, .0342, .026]])); watch.castShadow = false; watch.position.set(0, .036, .1);
+  const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.041, SKIN, .64), hand: add(rider, new THREE.BufferGeometry(), cloth) }));
+  const watch = add(arms[0].hand, join([[new THREE.TorusGeometry(.028, .0055, 8, 24), '#2a1d16', 0, -.001, .026, [1, 1, 1.9]], [rod(.0165, .008, 20), '#c9a65a', 0, .029, .026], [rod(.0142, .0085, 20), '#f2efe4', 0, .0294, .026], [box(.0012, .001, .011), INK, 0, .0342, .021], [box(.008, .001, .0012), INK, .003, .0342, .026]])); watch.castShadow = false; watch.position.copy(WRIST);
   const Y = P(0, 1, 0), d = P(0, 0, 0), turned = new THREE.Quaternion(), AWAY = P(0, 0, 1), BACK2 = new THREE.Quaternion().setFromAxisAngle(Y, Math.PI), FORE2 = BACK2.clone().invert();
   const stretch = (m, a, b) => { d.subVectors(b, a); m.position.copy(a); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(Y, d.normalize()); };
   const bend = (a, b, l1, l2, out) => {                       // where the elbow goes, in the side plane
@@ -389,7 +387,7 @@ function makeRider(folk) {
   }, pose(b, braking, inside, lit, world) {
     glow(lit, braking);
     if (was && Math.hypot(b.x - was[0], b.y - was[1]) < 8) gone += Math.hypot(b.x - was[0], b.y - was[1]); was = [b.x, b.y]; if (count++ % (inside ? 2 : 20) === 0) drawClocks(Math.abs(b.speed) * 3.6, gone, braking);
-    who.mesh.visible = helmet.visible = !inside; for (const m of arms) m.top.visible = m.low.visible = inside; const wrists = [];
+    helmet.visible = !inside; who.only(inside); who.grip(.98); for (const m of arms) m.top.visible = m.low.visible = inside; const wrists = [];
     const hx = Math.sin(b.heading) * .6, hy = Math.cos(b.heading) * .6; root.position.copy(V(b.x, b.height + deck(b.x, b.y) + (b.level ?? 0), b.y)); root.rotation.set(Math.atan((deck(b.x + hx, b.y + hy) - deck(b.x - hx, b.y - hy) + (b.slope ?? 0)) / 1.2), -b.heading - b.slide - b.spin, 0, 'YXZ'); stop.visible = braking;
     body.rotation.z = -b.lean; body.rotation.x = b.pitch; body.position.y = b.heave;
     travel(Math.min(.12, b.front - b.heave - .66 * b.pitch), Math.min(.1, b.rear - b.heave + .6 * b.pitch));             // the wheels stay on the ground while the springs move
@@ -397,13 +395,13 @@ function makeRider(folk) {
     rider.quaternion.copy(body.quaternion); rider.position.set(0, b.heave * .6, 0);
     for (const m of arms) {
       const hand = P(m.s * .32, .18, .1).applyAxisAngle(Y, -b.steer).add(bars.position), sh = inside ? P(m.s * .3, 1.2, .5) : P(m.s * .2, 1.35, .04);
-      m.hand.position.copy(hand); m.hand.rotation.set(0, m.s * -.5 - b.steer, 0); const wrist = P(0, .036, .1).applyEuler(m.hand.rotation).add(hand); wrists.push(wrist); const elbow = bend(sh, wrist, .3, .3, -1);
+      m.hand.position.copy(hand); m.hand.rotation.set(0, m.s * -.5 - b.steer, 0); const wrist = WRIST.clone().applyEuler(m.hand.rotation).add(hand); wrists.push(wrist); const elbow = bend(sh, wrist, .3, .3, -1); m.hand.updateMatrix(); m.at = m.hand.matrix.clone().setPosition(wrist); m.elbow = elbow;
       stretch(m.top, sh, elbow); stretch(m.low, elbow, wrist); if (m === arms[0]) watch.quaternion.copy(m.hand.quaternion).invert().multiply(turned.setFromUnitVectors(AWAY, d.subVectors(elbow, wrist).normalize()));     // the strap goes round the forearm, not the hand
     }
     // stopped, the left foot goes down; at speed the rider crouches, and in a bend moves over to the inside
     rested += ((Math.abs(b.speed) < .7 && !b.fall ? 1 : 0) - rested) * .14; const crouch = Math.min(1, Math.max(0, b.speed - 9) / 16), over = Math.max(-.13, Math.min(.13, b.lean * .2));
-    if (!inside) { who.pose(P(over - rested * .03, .87 - crouch * .015, .22 + crouch * .05), .3 + crouch * .26, wrists, [-1, 1].map(s => s < 0 ? P(-.17 - rested * .2, .355 - rested * .26 + Math.sin(rested * Math.PI) * .05, .09 - rested * .06) : P(.17, .355, .09))); if (b.fall > 0) spill.update(b, world); else spill.forget(); for (const m of arms) m.hand.visible = !spill.now; helmet.quaternion.copy(BACK2).multiply(who.rig.Q[4]).multiply(FORE2); helmet.position.copy(who.head).add(P(0, .06, -.02).applyQuaternion(helmet.quaternion)); }
-    else for (const m of arms) m.hand.visible = true;
+    if (!inside) { who.pose(P(over - rested * .03, .87 - crouch * .015, .22 + crouch * .05), .3 + crouch * .26, wrists, [-1, 1].map(s => s < 0 ? P(-.17 - rested * .2, .355 - rested * .26 + Math.sin(rested * Math.PI) * .05, .09 - rested * .06) : P(.17, .355, .09))); if (b.fall > 0) spill.update(b, world); else spill.forget(); for (const m of arms) { m.hand.visible = !spill.now; if (!spill.now) who.place(m.s < 0 ? 8 : 16, m.at); } if (spill.now) who.grip(.3); helmet.quaternion.copy(BACK2).multiply(who.rig.Q[4]).multiply(FORE2); helmet.position.copy(who.head).add(P(0, .06, -.02).applyQuaternion(helmet.quaternion)); }
+    else for (const m of arms) { m.hand.visible = true; who.place(m.s < 0 ? 8 : 16, m.at, m.elbow); }
   } };
 }
 
@@ -576,7 +574,7 @@ async function main() {
   const visit = ([, x, y, tx, ty]) => { crane = true; foot = null; leaving = false; settle(x, y, facing(x, y, tx, ty)); return b; };
   // b is the vehicle in use; lot holds the others, parked about the sarovar. Any of them may be taken
   const fresh = (x, y, h) => Object.assign(newBike(x, y, h), { car: !!b?.car, alto: !!b?.alto, body: b?.body }), settle = (x, y, h, level = 0) => { b = Object.assign(fresh(x, y, h), { level }); if (b.car && !room(level > 1.9 ? upper.walls : walls, x, y, h)) { if (level > 1.9) { const { far, ...at } = upper.lane(x, y, h); Object.assign(b, at); } else reset(); } };      // a car needs room where the bike fits anywhere
-  const driver = posed(folk, 'hero', '#1c1e23'); driver.grip(.95); driver.rig.hold(true); driver.mesh.visible = false;      // you, at the wheel of the open car
+  const driver = posed(folk, 'hero', '#1c1e23'); driver.grip(.95); driver.mesh.visible = false;      // you, at the wheel of the open car
   const lot = [], park = v => { Object.assign(v, { kind: v.car ? 'jeep' : 'bike', hx: Math.sin(v.heading), hy: Math.cos(v.heading), speed: 0, hand: 0, slide: 0, pitch: 0, heave: 0, quiet: 9 }); if (v.car) v.body ??= (v.alto ? cars.alto : cars.thar)(v.hue); else { v.body ??= rider.twin(); const h = deck(v.x, v.y) + (v.level ?? 0); v.body.position.copy(V(v.x, h, v.y)); v.body.rotation.y = -v.heading; } lot.push(v); };
   for (const p of parkings(traffic, walls, (x, y) => paved(x, y) || !walker.wade(x, y, 6))) park(Object.assign(newBike(p.x, p.y, p.heading), { car: p.car, alto: p.alto, hue: p.hue, level: 0, steer: p.car ? 0 : .25 })); water.hidden.push(...lot.filter(v => v.car).map(v => v.body.root));
   // the police: a jeep and two officers at three places, and the jeeps that come after a fast rider

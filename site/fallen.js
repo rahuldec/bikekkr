@@ -19,10 +19,10 @@ export function fallen(who, rider, root, bars, body) {
   const stand = (x, h, z, face) => { root.updateWorldMatrix(true, false); M.compose(T.set(x, h, z), turn.setFromAxisAngle(UP, -face), one).premultiply(root.matrixWorld.clone().invert()); M.decompose(rider.position, rider.quaternion, V()); };      // face: a map heading
   const local = v => v.clone().applyMatrix4(rider.matrixWorld.clone().invert());
   return {
-    get now() { return now; }, forget() { if (now) { now = null; who.rig.hold(false); } },
+    get now() { return now; }, forget() { if (now) { now = null; } },
     // the body as it sat, thrown at v = [east, north] metres a second
     start(b, v) {
-      model(); const c = Math.cos(b.heading), s = Math.sin(b.heading), points = who.rig.points().map(p => p.applyMatrix4(G).toArray()); now = { stage: 'fly', since: 0, tumble: new Tumble(points, [v[0], -v[1]], [c * b.side * .9, s * b.side * .9]), thud: 0 }; who.rig.hold(true); save(); [now.x, , now.z] = now.tumble.at;
+      model(); const c = Math.cos(b.heading), s = Math.sin(b.heading), points = who.rig.points().map(p => p.applyMatrix4(G).toArray()); now = { stage: 'fly', since: 0, tumble: new Tumble(points, [v[0], -v[1]], [c * b.side * .9, s * b.side * .9]), thud: 0 }; save(); [now.x, , now.z] = now.tumble.at;
     },
     // after the bike is posed for this frame. world: { dt, floor(east, north), walls, cars, hurry }
     update(b, { dt, floor, walls, cars, hurry }) {
