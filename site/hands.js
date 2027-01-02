@@ -6,6 +6,13 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), JOINTS = [0, .46, .73];
 const FINGERS = [[[.5, .16, -.01], [1, .07, 0], .4, .049], [[.525, .052, -.016], [1, .01, 0], .445, .051], [[.505, -.054, -.012], [1, -.05, 0], .41, .048], [[.455, -.15, -.002], [1, -.14, 0], .32, .041], [[.17, .12, .04], [.84, .44, .34], .38, .056]];
 const PALM = [[.06, .165, .1], [.14, .19, .1], [.27, .212, .095], [.4, .218, .084], [.5, .208, .066], [.545, .19, .04], [.56, .15, .012]];      // along, half width, half depth
 
+// more corners and triangles for a body. d: see finger() below and wardrobe.js
+export function grow(g, list, tris) {
+  const n = g.attributes.position.count, grown = (name, size, more) => { const a = g.attributes[name] ?? new THREE.BufferAttribute(new Uint8Array(n * size), size), all = new a.array.constructor((n + list.length) * size); all.set(a.array.subarray(0, n * size)); list.forEach((v, i) => all.set(more(v), (n + i) * size)); g.setAttribute(name, new THREE.BufferAttribute(all, size, a.normalized)); };
+  grown('position', 4, ({ p }) => [(p.x + 1) / 2.4, (p.y + .2) / 2.4, (p.z + 1) / 2.4].map(x => Math.round(x * 65535)).concat(0)); grown('normal', 4, v => [v.n.x, v.n.y, v.n.z].map(x => Math.round(x * 127)).concat(0)); grown('uv', 2, v => v.uv); grown('boneAt', 4, v => v.b); grown('boneBy', 4, v => v.by); grown('digit', 4, v => v.d);
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array([...g.index.array, ...tris.flat().map(i => i + n)]), 1));
+}
+
 // p: joints and the way the palm faces; lods: the bodies, changed in place. Returns what the shader needs to bend the fingers of the left hand; the right one is its mirror image
 export function hands(p, lods) {
   const J = p.joints.map(j => V(...j)), N = V(...p.palm), F = J[8].clone().sub(J[7]).normalize(), A = F.clone(), { fromBufferAttribute } = THREE.Vector3.prototype; A.addScaledVector(N, -A.dot(N)).normalize(); const U = N.clone().cross(A), side = U.clone().addScaledVector(F, -U.dot(F)).normalize(), deep = F.clone().cross(side);      // across the wrist, square to the arm
@@ -38,21 +45,19 @@ export function hands(p, lods) {
       return { at: [...o.toArray(), long], ahead: d, curl: up };
     });
     for (const [a, b, c] of ix) { const m = P[b].clone().sub(P[a]).cross(P[c].clone().sub(P[a])); for (const i of [a, b, c]) R[i].add(m); } for (const r of R) r.normalize();
-    const m = P.length, grown = (a, more) => { const all = new a.array.constructor((n + 2 * m) * a.itemSize); all.set(a.array.subarray(0, n * a.itemSize)); for (let i = 0; i < 2 * m; i++) all.set(more(i % m, i < m ? 1 : -1), (n + i) * a.itemSize); return new THREE.BufferAttribute(all, a.itemSize, a.normalized); }, pack = (v, s) => [v.x * s, v.y, v.z];
-    g.setAttribute('position', grown(position, (i, s) => [...pack(P[i], s).map((x, c) => Math.round((x + [1, .2, 1][c]) / 2.4 * 65535)), 0])); g.setAttribute('normal', grown(g.attributes.normal, (i, s) => [...pack(R[i], s).map(x => Math.round(x * 127)), 0])); g.setAttribute('uv', grown(uv, () => uvs));
-    g.setAttribute('boneAt', grown(boneAt, (i, s) => s > 0 ? [8, 7, 0, 0] : [16, 15, 0, 0])); g.setAttribute('boneBy', grown(boneBy, i => { const arm = Math.round(B[i] * 255); return [255 - arm, arm, 0, 0]; })); g.setAttribute('digit', grown(new THREE.BufferAttribute(new Uint8Array(n * 4), 4), i => D[i]));
-    const old = index.array, kept = []; for (let i = 0; i < old.length; i += 3) if (!part[old[i]] || !part[old[i + 1]] || !part[old[i + 2]]) kept.push(old[i], old[i + 1], old[i + 2]); g.userData.hands = kept.length; g.setIndex(new THREE.BufferAttribute(new Uint16Array([...kept, ...ix.flatMap(t => t.map(i => i + n)), ...ix.flatMap(([a, b, c]) => [a, c, b].map(i => i + n + m))]), 1));
+    const old = index.array, kept = []; for (let i = 0; i < old.length; i += 3) if (!part[old[i]] || !part[old[i + 1]] || !part[old[i + 2]]) kept.push(old[i], old[i + 1], old[i + 2]); g.setIndex(new THREE.BufferAttribute(new Uint16Array(kept), 1)); g.userData.hands = [kept.length, ix.length * 6];
+    const m = P.length, list = [1, -1].flatMap(s => P.map((p, i) => { const arm = Math.round(B[i] * 255); return { p: V(p.x * s, p.y, p.z), n: V(R[i].x * s, R[i].y, R[i].z), uv: uvs, b: s > 0 ? [8, 7, 0, 0] : [16, 15, 0, 0], by: [255 - arm, arm, 0, 0], d: D[i] }; })); grow(g, list, [...ix, ...ix.map(([a, b, c]) => [a + m, c + m, b + m])]);
   }
   for (const s of [1, -1]) { const m = new THREE.Matrix4().makeBasis(...[A, U, N].map(a => V(a.x * s, a.y, a.z))).setPosition(J[8].x * s, J[8].y, J[8].z).invert(); (p.palms ??= {})[s > 0 ? 8 : 16] = new THREE.Matrix4().makeBasis(V(0, 0, -1), V(s, 0, 0), V(0, -1, 0)).multiply(m); }      // from the body to a hand of its own: wrist at the middle, fingers to -z, palm down
   return turn;
 }
 
 // how tightly the hands are shut in each movement: 0 flat, 1 a fist
-const GRIPS = { idle: .3, walk: .34, run: .68, bench: .25, pray: 0, floorpray: 0, clap: 0, arti: .95, jai: .1, aarti: .8, ride: .8, drive: .8 };
+const GRIPS = { idle: .3, walk: .34, run: .68, bench: .25, talk: .16, phone: .42, hips: .35, back: .5, pray: 0, floorpray: 0, clap: 0, arti: .95, jai: .1, aarti: .8, ride: .8, drive: .8 };
 export const grips = clips => `float grip(float r) { ${Object.entries(GRIPS).map(([k, g]) => `if (r >= ${clips[k][0]}. && r <= ${clips[k][0] + clips[k][1]}.) return ${g.toFixed(2)};`).join(' ')} return .3; }`;
 // g: the grip. Loose hands are never quite still
 export const FINGER = `attribute vec4 digit; uniform vec4 knuckle[5]; uniform vec3 ahead[5], curl[5]; uniform float shut, beat;
-  void finger(inout vec3 p, inout vec3 n, float g) { if (digit.x < .5) return; float s = p.x < 0. ? -1. : 1., a = digit.y / 255. * 1.2 - .2; p -= curl[0] * vec3(s, 1., 1.) * .017 * (1. - smoothstep(0., .05, g)) * smoothstep(-.2, 0., a);      // flat hands are laid together: room for both
+  void finger(inout vec3 p, inout vec3 n, float g) { if (digit.x < .5 || digit.x > 9.) return; float s = p.x < 0. ? -1. : 1., a = digit.y / 255. * 1.2 - .2; p -= curl[0] * vec3(s, 1., 1.) * .017 * (1. - smoothstep(0., .05, g)) * smoothstep(-.2, 0., a);      // flat hands are laid together: room for both
     if (digit.x < 1.5) return; int f = int(digit.x - 1.5); float id = float(f); p.x *= s; n.x *= s; vec4 k = knuckle[f]; vec3 d = ahead[f], x = cross(d, curl[f]);
     float still = smoothstep(.06, .25, g) * (1. - smoothstep(.45, .7, g)); g += still * .07 * sin(beat * 1.1 + id * .8 + s * 1.7 + instanceMatrix[3].x + sin(beat * .37 + id) * 2.); vec3 most = f == 4 ? vec3(.45, .65, .85) : vec3(1.3, 1.65, .95); if (f < 4) g *= 1. + still * (id - 1.5) * .22;
     for (int j = 2; j >= 0; j--) { float at = j == 2 ? ${JOINTS[2]} : j == 1 ? ${JOINTS[1]} : 0., t = most[j] * g * smoothstep(at - .07, at + .07, a), c = cos(t), w = sin(t); vec3 o = k.xyz + d * k.w * at, q = p - o; p = o + q * c + cross(x, q) * w + x * dot(x, q) * (1. - c); n = n * c + cross(x, n) * w + x * dot(x, n) * (1. - c); }

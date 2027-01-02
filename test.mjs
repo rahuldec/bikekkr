@@ -298,6 +298,12 @@ import { Ripples } from './site/ripples.js';
 }
 assert(!city.places.some(([n]) => /san+ihit|gurd?u?d?wara/i.test(n)) && !city.buildings.some(b => b[0] === 2) && city.water.length === 2);
 console.log('boat ok');
+{ // the crowd: one look always gives one person, few are dressed alike, nobody carries two big things, and every habit fades in and out
+  const { outfit, habit, PARTS } = await import('./site/motion.js'), all = ['boy', 'clerk', 'kurta', 'farmer', 'elder', 'girl', 'mother', 'granny'].flatMap(n => [...Array(200)].map((_, i) => [n, outfit(n, i / 200)]));
+  assert.deepEqual(outfit('clerk', .37), outfit('clerk', .37)); assert(new Set(all.map(([n, o]) => [n, o.luck.toFixed(2), o.worn, o.build.toFixed(1)].join())).size > 1200, 'people look alike'); assert(all.every(([, o]) => [PARTS.bag, PARTS.backpack, PARTS.gamcha].filter(p => o.worn & p).length < 2 && o.luck > 0 && o.luck < 1 && Math.abs(o.build) <= 1), 'one big thing each'); assert(outfit('police', .2).worn === 0, 'police carry no bags');
+  for (const h of [0, .3, .99]) { let last = habit('clerk', h, 0)[1]; for (let t = 0; t < 120; t += 1 / 30) { const [, k] = habit('clerk', h, t); assert(k >= 0 && k <= 1 && Math.abs(k - last) < .08, 'a habit jumps'); last = k; } }
+  console.log('crowd variety ok');
+}
 {                                                             // clips filled in between their poses: the old poses stay, the loop closes, no jump is larger than before
   const { finer, moment, ROUND } = await import('./site/motion.js'), out = []; finer([0, 1, 0, -1], 1, 4, 4, x => x, (i, c, x) => { out[i] = x; });
   assert(out.length === 17 && [0, 1, 0, -1, 0].every((v, i) => Math.abs(out[i * 4] - v) < .01)); assert(Math.max(...out.slice(1).map((v, i) => Math.abs(v - out[i]))) < .35);

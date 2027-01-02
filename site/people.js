@@ -4,6 +4,7 @@ import { cow, dog, tinted } from './street.js';
 import { now, BREATH, MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
 import { deck } from './plots.js';
 import { COW } from './walk.js';
+import { habit, outfit, PARTS } from './motion.js';
 
 const COATS = ['#7f6b55', '#8e7c66', '#6d5743', '#9c8d79', '#5c4838', '#262120', '#7f6b55', '#d6cfc2'], HIDES = ['#c6bfb4', '#b9b0a2', '#8a857f', '#85573a', '#cdc8c0'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
 const DYES = { boy: ['#d9e4ee', '#7f9cc4', '#e8dcc0', '#b8574a', '#7a9a86', '#8d92a0'], clerk: ['#e4e4dc', '#b9c7d6', '#c9d2c0', '#d8b89a'], kurta: PLAIN, farmer: ['#f3efe4', '#ece4d2', '#dfe3e2'], elder: PLAIN, police: ['#ffffff', '#fbfaf6', '#f6f4ee'], bather: ['#e9862a', '#f4f0e6', '#c4283a'], girl: SARIS, mother: SARIS, granny: ['#f0ebe0', '#d8d3e0', '#c9b79a', '#b9c7c0', '#d7a07a'] };
@@ -85,9 +86,15 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
   }); }, cows = herd(cow, MOVE, [[lite ? .032 : .022, 10], [.055, 130]], hide), dogs = herd(dog, TROT, [[lite ? .018 : .0115, 16], [.03, 60]], furry), beasts = [...cows, ...dogs], beast = a => a.kind === 'cow' || a.kind === 'dog';
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), size = new THREE.Vector3(), hue = new THREE.Color(), eye = new THREE.Vector3(), ahead = new THREE.Vector3();
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
+  let clock = 0, lapse = 0; const self = (a, name) => a.self ??= outfit(name, a.look);
+  // where the eyes go: now and then to you when you are near, or else round about; down to the telephone
+  const glance = (a, heading, phone) => {
+    const x = eye.x - a.x, y = -eye.z - a.y, d = Math.hypot(x, y), side = Math.atan2(x, y) - heading, to = Math.atan2(Math.sin(side), Math.cos(side)), sees = d < 8 && Math.abs(to) < 1.25 && (a.stare > 0 || Math.sin(clock * .31 + a.self.habit * 40) > .15), wander = Math.sin(clock * .43 + a.self.habit * 60) * Math.sin(clock * .19 + a.self.habit * 25), k = Math.min(1, lapse * 3.2);
+    const yaw = (sees ? Math.max(-.85, Math.min(.85, to)) : wander * .6) * (1 - phone) + phone * .1, nod = phone * .42 + (sees ? 0 : .05 * Math.sin(clock * .27 + a.self.habit * 33)); a.yaw = (a.yaw ?? yaw) + (yaw - (a.yaw ?? yaw)) * k; a.nod = (a.nod ?? nod) + (nod - (a.nod ?? nod)) * k; return [-a.yaw, a.nod];
+  };
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;
   return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera) { now.value = performance.now() / 1000 % 5000;
-    camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); for (const l of beasts) l.mesh.count = 0; const seen = [];
+    camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); lapse = Math.max(0, Math.min(.1, crowd.clock - clock)); clock = crowd.clock; for (const l of beasts) l.mesh.count = 0; const seen = [];
     for (const list of [crowd.list, stills]) for (const a of list) {
       if (a.away) continue;
       const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > (a.kind === 'cow' ? 1e9 : a.kind === 'dog' ? 90 : REACH) || d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;      // too far, or behind the camera
@@ -98,16 +105,20 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
     }
     for (const a of riders) {                                 // on motorbikes, scooters, rickshaws and tractors
       const x = a.x - eye.x, z = -a.y - eye.z, d = Math.hypot(x, z); if (d > 12 && x * ahead.x + z * ahead.z < d * .35) continue;
-      const k = a.look * RIDERS.length, dyes = DYES[RIDERS[Math.floor(k)]], [name, dye] = a.kind ? who(a) : [RIDERS[Math.floor(k)], dyes[Math.floor(k % 1 * dyes.length)]]; look.add(name, d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, a.x, a.h, a.y, a.heading, 1, dye, clips[a.clip][0], 0, 0, a.lean);
+      const k = a.look * RIDERS.length, dyes = DYES[RIDERS[Math.floor(k)]], [name, dye] = a.kind ? who(a) : [RIDERS[Math.floor(k)], dyes[Math.floor(k % 1 * dyes.length)]]; look.add(name, d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, a.x, a.h, a.y, a.heading, 1, dye, clips[a.clip][0], 0, 0, a.lean, self(a, name), a.self.worn & (PARTS.glasses | PARTS.gamcha));
     }
     for (const [d, a] of seen.sort((a, b) => a[0] - b[0])) {                                          // the nearest get the most detail
-      const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50;
-      if (a.clip) { const [at, n] = clips[a.clip], to = a.mix?.[1] ? a.mix : null; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? a.beat !== undefined ? a.beat * n : (crowd.clock * BREATH + sway) % n : 0), to ? clips[to[0]][0] : 0, to ? to[1] : 0); continue; }
+      const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50, me = self(a, name);
+      if (a.clip === 'bench') { look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, clips.bench[0], 0, 0, 0, me, me.worn & ~(PARTS.bag | PARTS.backpack), ...glance(a, a.heading, 0)); continue; }
+      if (a.clip === 'idle' && !a.mix?.[1]) { const [at, n] = clips.idle, [what, much] = habit(name, me.habit, clock), [b, m] = clips[what], phone = what === 'phone' ? much : 0; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (clock * BREATH + sway) % n, b + (clock * BREATH + sway) % m, much, 0, me, me.worn + (phone > .35 ? PARTS.phone : 0), ...glance(a, a.heading, phone)); continue; }
+      if (a.clip) { const [at, n] = clips[a.clip], to = a.mix?.[1] ? a.mix : null; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? a.beat !== undefined ? a.beat * n : (crowd.clock * BREATH + sway) % n : 0), to ? clips[to[0]][0] : 0, to ? to[1] : 0, 0, me, me.worn & ~(PARTS.bag | PARTS.backpack | PARTS.topi)); continue; }
       const stride = folk.people[name].stride * a.size, [at, n] = clips.idle;                         // walk.js counts 1.366 m a cycle; the feet must not slide
       // a sari allows only short, quick steps
-      const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, sari = name === 'mother' || name === 'granny', fast = runs(a.speed) * (sari ? .45 : 1), long = sari ? 1.9 : STRIDE; if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / long % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / long % 1 * clips.run[1], fast); continue; }
-      if (a.hail && a.speed < .1) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, at + (crowd.clock * BREATH + sway) % n, clips.jai[0], .55 + .45 * Math.sin(crowd.clock * 5)); continue; }      // waving for a lift
-      look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, at + (crowd.clock * BREATH + sway) % n, 1 - Math.min(1, a.speed / .55));
+      const up = deck(a.x, a.y) + Math.sin(Math.PI * (a.leap ?? 0) / .36) * .2, facing = Math.atan2(a.hx, a.hy), sari = name === 'mother' || name === 'granny', fast = runs(a.speed) * (sari ? .45 : 1), long = sari ? 1.9 : STRIDE; if (fast) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, WALK + a.phase / 6.2832 * 1.366 / long % 1 * STEPS, clips.run[0] + a.phase / 6.2832 * 1.366 / long % 1 * clips.run[1], fast, 0, me); continue; }
+      if (a.hail && a.speed < .1) { look.add(name, level, a.x, up, a.y, Math.atan2(a.hx, a.hy), a.size, dye, at + (crowd.clock * BREATH + sway) % n, clips.jai[0], .55 + .45 * Math.sin(crowd.clock * 5), 0, me, me.worn, ...glance(a, facing, 0)); continue; }      // waving for a lift
+      const [what, much] = a.speed < .05 ? habit(name, me.habit, clock) : ['phone', 0], [b, m] = clips[what], phone = what === 'phone' ? much : 0, idle = at + (crowd.clock * BREATH + sway) % n;
+      if (much) { look.add(name, level, a.x, up, a.y, facing, a.size, dye, idle, b + (clock * BREATH + sway) % m, much, 0, me, me.worn + (phone > .35 ? PARTS.phone : 0), ...glance(a, facing, phone)); continue; }
+      look.add(name, level, a.x, up, a.y, facing, a.size, dye, WALK + a.phase / 6.2832 * 1.366 * a.size / stride % 1 * STEPS, idle, 1 - Math.min(1, a.speed / .55), 0, me, me.worn, ...glance(a, facing, 0));
     }
     look.done(); for (const { mesh, gait } of beasts) { mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = gait.needsUpdate = true; }
   } };
