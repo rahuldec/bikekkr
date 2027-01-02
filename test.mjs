@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { Lines, newBike, step, crash } from './site/bike.js';
+import { bench, Lines, newBike, step, crash } from './site/bike.js';
 const go = { throttle: 1, brake: 0, steer: 0, sprint: true };
 const box = new Lines(20);
 for (const [a, b, c, d] of [[-30, -30, 30, -30], [30, -30, 30, 30], [30, 30, -30, 30], [-30, 30, -30, -30]]) box.add(a, b, c, d);
@@ -198,6 +198,11 @@ import { AFLOAT, Foot, WALK, RUN } from './site/foot.js';
   let s = f.seat(stand(10, -.9), [], []); assert(s.clip === 'step' && s.y < 0 && Math.abs(s.heading) < 1e-9, 'sits on the top step, facing the water'); assert(f.seat(stand(10, -.9), [], [s]).x !== s.x, 'beside someone, not in their lap');
   s = f.seat(stand(10, -8), [[10, -9, 0, 0]], []); assert(s.clip === 'bench'); assert.equal(f.seat(stand(10, -12), [], []).clip, 'floor'); assert.equal(f.seat({ ...stand(10, 3), h: -1 }, [], []).clip, 'pray');
   p = stand(10, -8); p.sit = s; go(p, [0, 0], false, 60); assert(p.sit); go(p, [0, -1], false, 5); assert(!p.sit, 'a step stands you up');
+  { // a bench is solid from every side, and a seat on it is left by the front
+    const w = new Lines(20); w.add(0, -20, 60, -20); bench(w, 30, -12, .6); const g = new Foot(w, up, [edge]), c = Math.cos(.6), d = Math.sin(.6), deep = p => Math.min(.86 - Math.abs((p.x - 30) * c + (p.y + 12) * d), .44 - ((p.y + 12) * c - (p.x - 30) * d), (p.y + 12) * c - (p.x - 30) * d + .18);
+    for (let k = 0; k < 24; k++) { const a = k / 24 * 2 * Math.PI, q = { ...g.off(b), x: 30 + Math.sin(a) * 2, y: -12 + Math.cos(a) * 2 }; for (let i = 0; i < 120; i++) { g.step(q, [-Math.sin(a), -Math.cos(a)], k % 2, null, 1 / 60); assert(deep(q) < -.2, 'into a bench'); } }
+    const q = { ...g.off(b), x: 31, y: -10.6 }; q.sit = g.seat(q, [[30, -12, 0, .6]], []); for (let i = 0; i < 60; i++) g.step(q, [0, 0], false, null, 1 / 60); assert(q.sit.clip === 'bench' && deep(q) > 0); q.sit = null; for (let i = 0; i < 60; i++) g.step(q, [0, 0], false, null, 1 / 60); assert(deep(q) < -.25 && (q.y + 12) * c - (q.x - 30) * d > .7, 'stands up in front of it');
+  }
 }
 {                                                             // people: they look round at the horn, shout after a near miss, and greet someone on foot
   const none = new Traffic(STREET, 0, rnd), one = (dx, dy) => new Crowd({ man: [[13520 + dx * 10, -1600 + dy * 10, 0]], woman: [], cow: [] }, new Lines(20), none, 0, 1, rnd), me = { x: 1352, y: -160, heading: 0, speed: 0 };

@@ -40,7 +40,7 @@ import { Boat, DOCK, TOUR, berthed } from './boat.js';
 import { vessel } from './vessel.js';
 import { effects } from './effects.js';
 import { rath, temple, banks, tower, tricolour } from './sarovar.js';
-import { ghatLife } from './ghat.js';
+import { ghatLife, afloat as making } from './ghat.js';
 import { splendor } from './splendor.js';
 import { LIMIT, TILT, AARTI, DAAN, hold, deck, onCauseway, onPier, BRIDGE, PIER, fair, atFair } from './plots.js';
 
@@ -739,6 +739,7 @@ async function main() {
     brim = hold(foot ?? b, dt) ? 1.5 : Math.max(0, brim - dt);
     const me = foot ?? b, parked = foot ? [{ x: b.x, y: b.y, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: b.car ? 4 : 2, W: b.car ? 1.8 : .8, solid: true }] : b.fall && rider.spill.now ? [{ x: rider.spill.now.x, y: -rider.spill.now.z, hx: Math.sin(b.heading), hy: Math.cos(b.heading), speed: 0, L: 1.7, W: 1.7, solid: true }] : [];      // traffic waits for a man on the ground
     if (snap) { traffic.fill(me); crowd.fill(me); } else traffic.update(dt, me, [...crowd.onRoad, ...parked, ...police.units]);
+    making.value.z = foot && !foot.boat ? foot.x : 1e6; making.value.w = -me.y;
     crowd.update(dt, me); geese.update(dt, me, call); pigeons.update(dt, me, call);
     if (flight === 1) {
       const news = police.update(dt, { x: me.x, y: me.y, speed: friend ? 0 : Math.abs(me.speed), away: !!foot?.boat || !!foot?.swim || me.level > 1.9, down: b.fall > 0 && !foot }), jeep = police.units[0];
@@ -844,6 +845,6 @@ async function main() {
   }
   frame(last); progress(1); $('cover').classList.add('gone'); $('view').focus();
   renderer.setAnimationLoop(frame);
-  window.ride = { VIEWS, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, pigeons, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, fall: (k, v) => { crash(b, k); rider.spill.start(b, [Math.sin(b.heading) * v, Math.cos(b.heading) * v]); }, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, lot, police, posts, carts, use: () => thing, bells, player, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
+  window.ride = { VIEWS, benches: life.bench, intro: (f, w) => { flight = f; show = w; document.body.classList.add('intro'); }, get bike() { return b; }, get foot() { return foot; }, get sound() { return sound; }, board, rest, geese, pigeons, walker, life, jobs, begin, quit, speak, mela, purse, get task() { return task; }, get aboard() { return aboard; }, get chat() { return chat; }, lamps, rite, boat, embark, ashore, fall: (k, v) => { crash(b, k); rider.spill.start(b, [Math.sin(b.heading) * v, Math.cos(b.heading) * v]); }, set: (x, y, h) => { foot = null; b = fresh(x, y, h); snap = true; }, lot, police, posts, carts, use: () => thing, bells, player, frame, renderer, held, walls, upper, night, traffic, cars, crowd, people, scene, camera, crash, around, rider };
 }
 main().catch(e => { console.error(e); put($('status'), 'The city did not load. Check your connection and reload; a browser with WebGL is needed.'); });

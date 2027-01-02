@@ -24,6 +24,19 @@ export class Lines {
   }
 }
 
+// a bench is solid all round, from the front of its seat to the top of its back
+const BENCH = { w: .86, back: -.18, front: .44 };
+export function bench(walls, x, y, turn) {
+  const c = Math.cos(turn), s = Math.sin(turn), { w, back, front } = BENCH, at = (u, f) => [x + c * u - s * f, y + s * u + c * f], P = [at(-w, back), at(w, back), at(w, front), at(-w, front)];
+  P.forEach((p, i) => walls.add(...p, ...P[(i + 1) % 4], { bench: [x, y, c, s] }));
+}
+// where somebody r wide has to be instead of x, y: off the nearest wall, and out of a bench if inside one; null if all is well
+export function off(walls, x, y, r) {
+  const h = walls.nearest(x, y, Math.max(r, .36)); if (!h || !h.d) return null;
+  const b = h.line[4]?.bench, u = b && (x - b[0]) * b[2] + (y - b[1]) * b[3], f = b && (y - b[1]) * b[2] - (x - b[0]) * b[3], inside = b && Math.abs(u) < BENCH.w && f > BENCH.back && f < BENCH.front; if (!inside && h.d >= r) return null;
+  const k = (inside ? -r : r) / h.d; return [h.x + (x - h.x) * k, h.y + (y - h.y) * k];
+}
+
 export const RADIUS = 0.5, GEARS = [5, 10, 15.5, 28];            // the speed at which each of the four gears has given all it has
 const PULL = [.98, 1.06, 1.06, 1], SHIFT = .14, GRIP = 7.8;      // GRIP: the hardest it will corner, in m/s²; on a dry road that leans it about 38 degrees
 export const newBike = (x, y, heading) => ({ x, y, heading, speed: 0, steer: 0, lean: 0, height: 0, rise: 0, roll: 0, pitch: 0, pitchV: 0, heave: 0, heaveV: 0, slide: 0, skidding: false, hand: 0, gas: 0, grab: 0, tilt: 0, front: 0, rear: 0, fall: 0, tip: 0, spin: 0, whirl: 0, side: 1, nx: 0, ny: 0, still: 0, gear: 0, shift: 0, tiltV: 0, shaken: 0, rpm: 1400, back: 0, locked: false });

@@ -51,7 +51,7 @@ export function causeway({ join, box, rod, ball, lathe, tube, scatter, place, sc
       for (let u = .5, i = 0; u < L; u++, i++) kerbs.push([...at(u, s * 3.7), 0, turn, 1, i % 2 ? '#d9a420' : '#26282a']);
       for (let u = s < 0 ? 9 : 22, i = 0; u < L - 4; u += 27, i++) { lamps[i % 2].push([...at(u, s * (half - 1)), 0, turn + (s > 0 ? 0 : PI), 1]); walls.add(...at(u, s * (half - 1)), ...at(u + .05, s * (half - 1))); }
       for (let u = s < 0 ? 15 : 28; u < L - 8; u += 13.5) for (const k of [-1, 1]) {      // benches in pairs, face to face
-        const [x, y] = at(u + k * 1.1, s * (half - 1.7)), t = Math.atan2(k * dx, -k * dy); bench.push([x, y, 0, t, 1]); walls.add(...at(u + k * 1.1, s * (half - 2.6)), ...at(u + k * 1.1, s * (half - .8)));
+        const [x, y] = at(u + k * 1.1, s * (half - 1.7)), t = Math.atan2(k * dx, -k * dy); bench.push([x, y, 0, t, 1]);
         if (rnd() < .3) sit[rnd() < .5 ? 'benchman' : 'benchwoman'].push([x, y, 0, t, 1, null]);
       }
     }

@@ -1,7 +1,7 @@
 // What the eye sees of a fall: the thrown body, then the rider getting up, walking back, lifting the bike and climbing on.
 import * as THREE from 'three';
 import { Tumble } from './tumble.js';
-import { RISE, MOUNT } from './bike.js';
+import { RISE, MOUNT, off as clear } from './bike.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), HALF = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const pair = (x, y, z, z2 = z, y2 = y) => [[-x, y, z], [x, y2, z2]];
@@ -31,7 +31,7 @@ export function fallen(who, rider, root, bars, body) {
         const t = now.tumble; t.step(dt, floor, walls, now.since > .35 ? [...cars, { x: b.x + fy * side * .35, y: b.y - fx * side * .35, hx: fx, hy: fy, L: 1.9, W: .9, top: .5 }] : cars); now.thud = t.thud; const at = t.at; [now.x, , now.z] = at; stand(at[0], at[1], at[2], 0); model(); const inv = G.clone().invert(); who.rig.fit(t.p.map(p => V(...p).applyMatrix4(inv))); blend(ease(now.since / .16));
         if (t.rest) {
           const [l, r, a, c] = t.p, up = [a[0] + c[0] - l[0] - r[0], a[2] + c[2] - l[2] - r[2]], rx = [r[0] - l[0], r[2] - l[2]], belly = up[1] * rx[0] - up[0] * rx[1] < 0;      // which way the chest points: up or down
-          save(); now.stage = 'up'; now.ways = belly ? BELLY : BACK; now.face = Math.atan2(up[0], -up[1]) + (belly ? 0 : Math.PI);
+          save(); const q = clear(walls, now.x, -now.z, .4); if (q) [now.x, now.z] = [q[0], -q[1]]; now.stage = 'up'; now.ways = belly ? BELLY : BACK; now.face = Math.atan2(up[0], -up[1]) + (belly ? 0 : Math.PI);
         }
       } else if (now.stage === 'up') {
         stand(now.x, floor(now.x, -now.z), now.z, now.face); who.pose(...between(now.ways, now.since)); blend(ease(now.since / .5));
@@ -40,7 +40,7 @@ export function fallen(who, rider, root, bars, body) {
         const X = now.x - b.x, Y = -now.z - b.y, along = X * fx + Y * fy, over = (X * fy - Y * fx) * side, end = along < 0 ? -1.5 : 1.5, behind = over < .5 && Math.abs(along) < 1.3;      // a lying bike is in the way: round its nearer end
         const [ta, to] = behind ? [end * 1.05, Math.min(over, 0)] : over < .5 ? [end, .8] : [0, 1.16], gx = b.x + fx * ta + fy * side * to - now.x, gy = b.y + fy * ta - fx * side * to + now.z, d = Math.hypot(gx, gy);
         now.speed += ((d > .2 ? 2.7 : 0) - now.speed) * Math.min(1, dt * 7); const go = Math.min(d, now.speed * dt); if (d > .01) { now.x += gx / d * go; now.z -= gy / d * go; const w = Math.atan2(gx, gy) - now.face; now.face += Math.atan2(Math.sin(w), Math.cos(w)) * (1 - Math.exp(-dt * 9)); }
-        const hit = walls.nearest(now.x, -now.z, .25); if (hit?.d) { now.x = hit.x + (now.x - hit.x) / hit.d * .25; now.z = -(hit.y + (-now.z - hit.y) / hit.d * .25); }
+        for (let i = 0; i < 2; i++) { const q = clear(walls, now.x, -now.z, .25); if (!q) break; const nx = q[0] - now.x, ny = q[1] + now.z, l = Math.hypot(nx, ny) || 1; [now.x, now.z] = [q[0], -q[1]]; if (!i && d > .3) { now.way ??= Math.sign(gy * nx - gx * ny) || 1; now.x -= ny / l * now.way * go; now.z -= nx / l * now.way * go; } }      // round what is in the way, keeping to one side
         now.round += go / .72 * Math.PI; const A = .36 * Math.min(1, now.speed / 2), step = [0, 1].map(i => now.round + i * Math.PI), foot = step.map((a, i) => V(i ? .1 : -.1, .09 + .15 * Math.max(0, Math.sin(a)) * Math.min(1, now.speed), A * Math.cos(a)));
         stand(now.x, floor(now.x, -now.z), now.z, now.face); who.pose(V(0, .9 - .025 * Math.abs(Math.cos(now.round)), 0), .06 + now.speed * .04, step.map((a, i) => V(i ? .25 : -.25, .9, -.05 - A * .75 * Math.cos(a))), foot);
         if (!behind && over >= .5 && d < .25 || now.since > 4) { save(); now.stage = 'lift'; }

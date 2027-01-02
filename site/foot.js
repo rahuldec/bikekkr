@@ -1,5 +1,5 @@
 // Walking rules for the player off the bike: no graphics here, so test.mjs can run it in Node.
-import { Lines } from './bike.js';
+import { Lines, off } from './bike.js';
 import { BRIDGE, deck, offBridge, onCauseway, onDeck, onPier, PIER } from './plots.js';
 import { ROOF } from './upper.js';
 
@@ -34,6 +34,10 @@ export class Foot {
   jump(p) { if (p.air || p.swim || p.sit || p.boat || p.h === null || p.h < -.5) return false; p.air = true; p.rise = LEAP + Math.min(.5, p.speed * .1); return true; }
   // go: which way to walk on the map, up to 1 long; bike: the parked vehicle, or a list of them, which are solid
   step(p, go, run, bike, dt) {
+    if (p.sit?.clip === 'bench' && !p.level && !p.boat) p.up = p.sit;
+    else if (p.up) {                                          // off a bench by the front, before walking anywhere
+      const s = p.up, fx = Math.sin(s.heading), fy = Math.cos(s.heading), out = (p.x - s.x) * fx + (p.y - s.y) * fy; if (out < .76 && Math.hypot(p.x - s.x, p.y - s.y) < 1) { const k = Math.min(.77 - out, dt * 2.4); p.x += fx * k; p.y += fy * k; p.h += (this.ground(p.x, p.y, p.level) - p.h) * Math.min(1, dt * 8); p.speed = 0; return; } p.up = null;
+    }
     const push = Math.min(1, Math.hypot(...go)); if (p.sit) { if (push < .3) { const k = 1 - Math.exp(-dt * 6), s = p.sit; for (const c of ['x', 'y', 'h']) p[c] += (s[c] - p[c]) * k; p.heading += Math.atan2(Math.sin(s.heading - p.heading), Math.cos(s.heading - p.heading)) * k; return; } p.sit = null; }
     if (push > .1) { const want = Math.atan2(go[0], go[1]), turn = Math.atan2(Math.sin(want - p.heading), Math.cos(want - p.heading)); p.heading += Math.sign(turn) * Math.min(Math.abs(turn) * (1 - Math.exp(-dt * 11)), dt * (p.air ? 1.5 : 9)); }
     p.speed += ((push > .1 ? push * (p.swim ? SWIM[+!!run] : (run ? RUN : WALK) * (p.h < -.8 ? .55 : 1)) : 0) - p.speed) * Math.min(1, dt * (p.swim ? 2.2 : p.air ? .8 : run ? 4.5 : 6.5)); if (p.speed < .03) p.speed = 0;
@@ -42,7 +46,7 @@ export class Foot {
     for (let i = 0; i < n; i++) {
       const was = [p.x, p.y]; p.x += Math.sin(p.heading) * p.speed * dt / n; p.y += Math.cos(p.heading) * p.speed * dt / n;
       for (const v of [].concat(bike ?? [])) if (Math.abs((v.level ?? 0) - p.level) < 1) for (const k of v.car ? [-1.4, -.5, .5, 1.4] : [-.55, 0, .55]) clear(v.x + Math.sin(v.heading) * k, v.y + Math.cos(v.heading) * k, v.car ? 1.1 : .5);
-      for (let k = 0; k < 3; k++) { const h = walls.nearest(p.x, p.y, R); if (!h || !h.d) break; clear(h.x, h.y, R); }
+      for (let k = 0; k < 3; k++) { const q = off(walls, p.x, p.y, R); if (!q) break; [p.x, p.y] = q; }
       const side = up ? null : offBridge(p.x, p.y), KEEP = BRIDGE.half + .85; if (side !== null && !onDeck(p.x, p.y) && Math.abs(side) > BRIDGE.half && Math.abs(side) < KEEP) { const { from: [u, v], to: [w, z] } = BRIDGE, l = Math.hypot(w - u, z - v), more = Math.sign(side) * Math.min(KEEP - Math.abs(side), dt * 5); p.x += (z - v) / l * more; p.y -= (w - u) / l * more; }      // on the steps beside the bridge: clear of its wall, never up on the outside of the rail
       const { at: [ax, ay], out: [ox, oy], long, half } = PIER, o = (p.x - ax) * ox + (p.y - ay) * oy, t = (p.x - ax) * oy - (p.y - ay) * ox;
       if (p.swim) { if (o < long + .4 && o > -1 && Math.abs(t) < half + .4) { if (long + .4 - o < half + .4 - Math.abs(t)) { const more = long + .4 - o; p.x += ox * more; p.y += oy * more; } else { const more = Math.sign(t || 1) * (half + .4) - t; p.x += oy * more; p.y -= ox * more; } } }      // the jetty is above a swimmer: he goes round it

@@ -1,4 +1,6 @@
 // People, cows and dogs: no graphics here, so test.mjs can run it in Node. They keep off walls, look before crossing and get out of the way.
+import { off } from './bike.js';
+
 const PEOPLE = 150, COWS = 200;
 
 export const COW = 1.25;                                      // metres a cow covers in one cycle of four steps
@@ -141,7 +143,7 @@ export class Crowd {
     const x = a.x + a.hx * 1.45 * a.size, y = a.y + a.hy * 1.45 * a.size, h = this.walls.nearest(x, y, 1.3);      // wedged between two: back out the way she came
     if (h && (x - h.x) * (a.x - h.x) + (y - h.y) * (a.y - h.y) < 0) { [a.x, a.y, a.hx, a.hy] = was; a.x -= a.hx * dt * .5; a.y -= a.hy * dt * .5; a.goal = null; a.fx = a.hx; a.fy = a.hy; }
   }
-  unstick(a) { for (let k = 0; k < 2; k++) { const h = this.walls.nearest(a.x, a.y, a.r); if (!h || !h.d) return; a.x = h.x + (a.x - h.x) / h.d * a.r; a.y = h.y + (a.y - h.y) / h.d * a.r; } }
+  unstick(a) { for (let k = 0; k < 2; k++) { const p = off(this.walls, a.x, a.y, a.r); if (!p) return; [a.x, a.y] = p; } }
   bump(b) {                                                   // the player is stopped by a cow and slowed by a person, who steps back
     let knock = 0; const hx = Math.sin(b.heading), hy = Math.cos(b.heading);
     for (const a of this.list) {
