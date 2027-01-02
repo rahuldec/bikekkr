@@ -12,6 +12,7 @@ import { drive, room, ENDS } from './thar.js';
 import { Motor, render, RATE, ALTO as PETROL, THAR as DIESEL } from './engine.js';
 import { Boarding, swing as swingDoor } from './board.js';
 import { hero } from './hero.js';
+import { stepping } from './motion.js';
 import { parkings } from './lot.js';
 import { Crowd } from './walk.js';
 import { peopleLook, runs } from './people.js';
@@ -367,7 +368,8 @@ function makeRider(folk) {
   for (const s of [-1, 1]) { const g = new THREE.CircleGeometry(.0535, 28), t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i) * .56 + (s < 0 ? 0 : .44); t.setXY(i, 1 - u, .12 + t.getY(i) * .76); } const m = new THREE.Mesh(g, silver); m.scale.set(1.12, .76, 1); m.position.set(s * .33, .4, .0165); bars.add(m); }
 
   const WRIST = P(0, .042, .082), SHIRT = '#1c1e23', SKIN = '#8a5f47';
-  const who = posed(folk, 'hero', SHIRT), helmet = add(rider, join([[ball(.14), '#e9e9e6', 0, 0, 0, [.98, 1.08, 1.12]], [ball(.13), '#15181c', 0, .005, -.04, [1.03, .66, 1.06]], [box(.2, .015, .02), RED, 0, .105, .085]])); rider.add(who.mesh);
+  const who = posed(folk, 'hero', SHIRT), helmet = add(rider, join([[ball(.14), '#e9e9e6', 0, 0, 0, [.98, 1.08, 1.12]], [ball(.13), '#15181c', 0, .005, -.04, [1.03, .66, 1.06]], [box(.2, .015, .02), RED, 0, .105, .085]])); rider.add(who.mesh); who.capped.value = 1;      // the helmet hides his hair
+ 
   const limb = (r, hex, end = 1.15) => add(rider, join([[rod(r, 1, 14, r * end), hex, 0, .5], [ball(r * 1.12), hex, 0, 0, 0, [1, .1, 1]]]), cloth);     // one metre long, stretched between joints
   const arms = [-1, 1].map(s => ({ s, top: limb(.052, SHIRT), low: limb(.041, SKIN, .64), hand: add(rider, new THREE.BufferGeometry(), cloth) }));
   const watch = add(arms[0].hand, join([[new THREE.TorusGeometry(.028, .0055, 8, 24), '#2a1d16', 0, -.001, .026, [1, 1, 1.9]], [rod(.0165, .008, 20), '#c9a65a', 0, .029, .026], [rod(.0142, .0085, 20), '#f2efe4', 0, .0294, .026], [box(.0012, .001, .011), INK, 0, .0342, .021], [box(.008, .001, .0012), INK, .003, .0342, .026]])); watch.castShadow = false; watch.position.copy(WRIST);
@@ -726,7 +728,7 @@ async function main() {
       else if (foot.board) { const m = foot.board; if (m.stage === 'walk' && (ahead || right)) stop(); else if (m.step(dt, walker, solids, fast)) { stop(); if (!m.to) { take(m.v); Object.assign(b, { lean: b.car ? 0 : b.lean, open: 0 }); foot.off = true; } } }
       else if ((foot.busy = Math.max(0, (foot.busy ?? 0) - dt)) > 0) { foot.speed = 0; const w = foot.turnTo - foot.heading; foot.heading += Math.atan2(Math.sin(w), Math.cos(w)) * (1 - Math.exp(-dt * 9)); if (foot.busy <= dt) { foot.busy = 0; foot.clip = null; } }
       else { const air = foot.air; if (ahead || right) foot.auto = null; walker.step(foot, foot.auto ? self(dt) : [(s * ahead + c * right) / l, (c * ahead - s * right) / l], fast && !foot.auto, foot.swim ? [...solids, { x: boat.x, y: boat.y, heading: boat.heading, car: true }] : solids, dt); if (air && !foot.air) sound?.play(foot.h < -.5 ? 'splash' : 'step', foot.x, foot.y, .5, 8, .8); }
-      foot.cycle += foot.speed * dt / (AMBLE + (STRIDE - AMBLE) * (foot.pace ?? 0)); if (foot.swim) foot.cycle = (foot.cycle + dt * (.42 + foot.speed * .3) - foot.speed * dt / AMBLE) ; if (!foot.air && Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, foot.swim ? .05 + foot.speed * .08 : .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
+      foot.cycle += foot.speed * dt / (AMBLE + (STRIDE - AMBLE) * (foot.pace ?? 0)) / Math.max(.3, foot.swim ? 1 : stepping(foot.speed)); if (foot.swim) foot.cycle = (foot.cycle + dt * (.42 + foot.speed * .3) - foot.speed * dt / AMBLE) ; if (!foot.air && Math.floor(foot.cycle * 2) !== was) sound?.play(foot.h < -.7 ? 'splash' : 'step', foot.x, foot.y, foot.swim ? .05 + foot.speed * .08 : .22 + foot.speed * .04, 8, .9 + Math.random() * .2);
       if ((looked -= dt) < 0 && !aim && !(foot.sit && foot.level)) foot.yaw += Math.sin(foot.heading - foot.yaw) * Math.min(1, dt * (foot.sit ? 2 : foot.speed * .9)); if (foot.off) { foot = null; swap = true; }      // the view comes round behind, except when walking towards it
     } else {
       const was = [b.x, b.y, b.heading], input = { throttle, back: brake > 0 && !leaving, skid, brake: brake * (night.weather ? .7 : 1), steer: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), sprint: !!on('ShiftLeft', 'ShiftRight'), hop };

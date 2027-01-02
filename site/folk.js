@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { finer } from './motion.js';
 import { FINGER, grips, hands } from './hands.js';
+import { fabric, WOVEN } from './fabric.js';
+import { hair } from './hair.js';
 import { DRESS, SHAPE, THINGS, wardrobe } from './wardrobe.js';
 
 // people who stay where they are: the ghats and shops add them here, people.js draws them. turn is about the upright axis, as in scatter()
@@ -55,12 +57,12 @@ function running(joints, all, clips) {
 function standing(joints, body, all, [at, n]) {
   const { J, Q, X, joint, point, reach, cells, write } = body, D = Math.PI / 180, w = BONES * 12, v = (x, y, z) => new THREE.Vector3(x, y, z), e = new THREE.Euler(0, 0, 0, 'YXZ'), far = joints.sari ? .6 : 1;
   for (let i = 0; i <= n; i++) {
-    const t = i / n * 2 * Math.PI, over = Math.tanh(2 * Math.sin(t)) * far, air = Math.sin(2 * t - .6), turn = (b, x, y, z = 0) => Q[b].setFromEuler(e.set(x, y, z));      // over: 1 with all the weight on the left leg
-    X[0].copy(J[0]); X[0].x += .034 * over; X[0].y -= .016 + .004 * over * over; turn(0, .01, .03 * over, .045 * over); joint(1); turn(1, .015, .02 * over, .01 * over); joint(2); turn(2, .03 - .014 * air, -.01 * over, -.028 * over); joint(3); turn(3, .03, .05 * Math.sin(t + 1), -.012 * over); joint(4); turn(4, .03 * Math.sin(t + 2), .11 * Math.sin(t + 1), .02 * over);
+    const t = i / n * 2 * Math.PI, over = Math.tanh(2.4 * Math.sin(t) + .5) * far, air = Math.sin(2 * t - .6), turn = (b, x, y, z = 0) => Q[b].setFromEuler(e.set(x, y, z));      // over: 1 with all the weight on the left leg
+    X[0].copy(J[0]); X[0].x += .042 * over; X[0].y -= .02 + .006 * over * over; X[0].z += .012; turn(0, -.02, .05 * over, .07 * over); joint(1); turn(1, .03, .03 * over, .015 * over); joint(2); turn(2, .065 - .016 * air, -.03 * over, -.045 * over); joint(3); turn(3, .07, .05 * Math.sin(t + 1), -.02 * over); joint(4); turn(4, .03 * Math.sin(t + 2), .11 * Math.sin(t + 1), .02 * over);
     for (const [c, s] of [[5, 1], [13, -1]]) {
-      const swing = 1 + 1.6 * Math.sin(t + s) + .8 * air, aim = (x, a) => v(x, -Math.cos(a * D), Math.sin(a * D)).normalize();
-      joint(c); turn(c, 0, 0, s * .02 * air); joint(c + 1); point(c + 1, aim(s * .15 + .02 * over, swing)); joint(c + 2); point(c + 2, aim(s * .05 + .02 * over, swing + 13)); joint(c + 3); Q[c + 3].copy(Q[c + 2]);
-      joint(c + 4); reach(c + 4, v(J[c + 6].x * .8, J[c + 6].y, J[c + 6].z * .5 + s * .035 * far), v(s * .25, .1, 1)); turn(c + 6, 0, s * .14); joint(c + 7); turn(c + 7, 0, s * .14);
+      const loose = .5 - .5 * s * over, swing = 3 - 3 * loose + 1.6 * Math.sin(t + s) + .8 * air, bend = 15 + 9 * loose + 3 * Math.sin(t * 2 + s), aim = (x, a) => v(x, -Math.cos(a * D), Math.sin(a * D)).normalize();
+      joint(c); turn(c, .03, s * -.06, s * (.02 * air - .05) - .03 * over); joint(c + 1); point(c + 1, aim(s * (.13 + .03 * loose) + .03 * over, swing)); joint(c + 2); point(c + 2, aim(s * -.02 + .03 * over, swing + bend)); joint(c + 3); Q[c + 3].setFromEuler(e.set(-.12, s * -.3, s * -.06)).premultiply(Q[c + 2]);
+      joint(c + 4); reach(c + 4, v(J[c + 6].x * (s > 0 ? .62 : .7), J[c + 6].y, J[c + 6].z * .5 + s * .05 * far), v(s * .25, .1, 1)); turn(c + 6, 0, s * (s > 0 ? .3 : .16)); joint(c + 7); turn(c + 7, 0, s * (s > 0 ? .3 : .16));
     }
     write(); for (let c = 0; c < w; c++) all[(at + i) * w + c] = THREE.DataUtils.toHalfFloat(cells[c]);
   }
@@ -81,10 +83,10 @@ function walking(joints, body, all, clips, first) {
   const high = [...Array(n)].map((_, i) => Math.min(J[0].y - .008, ...pair(i).map(f => f.y + Math.sqrt(Math.max(.1, (leg * .997) ** 2 - f.z ** 2 - (f.x - J[f.b].x) ** 2)) - J[f.b].y + J[0].y))), near = (l, i, f) => f([-3, -2, -1, 0, 1, 2, 3].map(k => l[(i + k + n) % n])), low = high.map((_, i) => near(high, i, a => Math.min(...a.slice(2, 5))));
   for (let i = 0; i <= n; i++) {
     const feet = pair(i), t = i / n - first - .05, lead = Math.cos(t * 2 * Math.PI), turn = (b, x, y, z = 0) => Q[b].setFromEuler(e.set(x, y, z));      // lead: 1 as the left foot lands
-    X[0].copy(J[0]); X[0].y = near(low, i % n, a => a.slice(1, 6).reduce((s, h) => s + h) / 5); X[0].x += .018 * Math.sin(t * 2 * Math.PI); turn(0, .02, -.09 * lead, -.03 * Math.sin(t * 2 * Math.PI)); joint(1); turn(1, .03, 0); joint(2); turn(2, .035, .09 * lead); joint(3); turn(3, .02, .03 * lead); joint(4); turn(4, 0, 0);
+    X[0].copy(J[0]); X[0].y = near(low, i % n, a => a.slice(1, 6).reduce((s, h) => s + h) / 5); X[0].x += .018 * Math.sin(t * 2 * Math.PI); turn(0, .02, -.11 * lead, -.045 * Math.sin(t * 2 * Math.PI)); joint(1); turn(1, .035, 0, -.01 * Math.sin(t * 2 * Math.PI)); joint(2); turn(2, .05, .12 * Math.cos((t - .03) * 2 * Math.PI), .022 * Math.sin(t * 2 * Math.PI)); joint(3); turn(3, .05, .03 * lead); joint(4); turn(4, 0, 0);
     for (const [c, s, o] of [[5, 1, 0], [13, -1, .5]]) {
-      const swing = (joints.sari ? 13 : 23) * -Math.cos((t + o - .03) * 2 * Math.PI) + 2, bend = 20 + swing * .45, aim = (x, a) => v(x, -Math.cos(a * D), Math.sin(a * D)).normalize(), f = feet[o ? 1 : 0];
-      joint(c); joint(c + 1); point(c + 1, aim(s * .17, swing)); joint(c + 2); point(c + 2, aim(s * .04, swing + bend)); joint(c + 3); Q[c + 3].copy(Q[c + 2]);
+      const swing = (joints.sari ? 13 : 23) * -Math.cos((t + o - .03) * 2 * Math.PI) + 2, bend = 22 + (joints.sari ? 6 : 11) * -Math.cos((t + o - .03 - .07) * 2 * Math.PI), aim = (x, a) => v(x, -Math.cos(a * D), Math.sin(a * D)).normalize(), f = feet[o ? 1 : 0];
+      joint(c); joint(c + 1); point(c + 1, aim(s * .15, swing)); joint(c + 2); point(c + 2, aim(s * (.05 - .002 * Math.max(0, swing)), swing + bend)); joint(c + 3); Q[c + 3].setFromEuler(e.set(-.1 - .2 * Math.sin((t + o - .1) * 2 * Math.PI), s * -.25, 0)).premultiply(Q[c + 2]);
       joint(c + 4); reach(c + 4, v(f.x, f.y, f.z), v(s * .08, .1, 1)); turn(c + 6, f.a, s * .09); joint(c + 7); turn(c + 7, f.a > 0 ? f.a * .25 : f.a, s * .09);
     }
     write(); for (let c = 0; c < w; c++) all[(at + i) * w + c] = THREE.DataUtils.toHalfFloat(cells[c]);
@@ -169,7 +171,7 @@ export async function loadFolk(base = './people/') {
       g.setIndex(new THREE.BufferAttribute(new Uint16Array(bin, l.ix, l.t * 3), 1)); return l === p.lods[0] ? rounder(g) : g;
     }) };
   }));
-  for (const p of Object.values(people)) { p.fingers = hands(p, p.lods.slice(0, 2)); p.tall = wardrobe(p, p.lods.slice(0, 2)); p.walk = clips.walk; p.grips = grips(clips); }
+  for (const p of Object.values(people)) { p.fingers = hands(p, p.lods.slice(0, 2)); p.tall = wardrobe(p, p.lods.slice(0, 2)); if (!['farmer', 'elder'].includes(p.name)) { hair(p, p.lods[0], p.name === 'hero' ? 1500 : lite ? 350 : 750); hair(p, p.lods[1], lite ? 0 : 160); } p.walk = clips.walk; p.grips = grips(clips); }
   const khaki = await pics.loadAsync('police.webp'); khaki.colorSpace = THREE.SRGBColorSpace; khaki.flipY = false; khaki.anisotropy = 4; people.police = { ...people.clerk, name: 'police', map: khaki, lods: people.clerk.lods.map(uniform) };
   return { clips, people };
 }
@@ -183,13 +185,14 @@ const HEAD = `#include <common>
 const BEND = 'mat4 bend = act.z < .01 ? bent(act.x) : act.z > .99 ? bent(act.y) : bent(act.x) * (1. - act.z) + bent(act.y) * act.z; vec3 rest = position * 2.4 - vec3(1., .2, 1.); { float r = act.z > .5 ? act.y : act.x; if (boneBy.w < .002 && (abs(r - prays.x) < .5 || abs(r - prays.y) < .5 || (r >= prays.z && r <= prays.w))) rest -= boneAt.w * (.06 / 255.) * palm * vec3(rest.x < 0. ? -1. : 1., 1., 1.); }';
 // faces, drawn dot by dot: pores, brows, lashes, moustache and beard from the shared picture; eyes from circles, so that they stay sharp, with a glint and a lid that blinks
 const LOOKS = `#include <common>
-  flat varying float luck, grey; varying vec3 stood; varying vec4 hand; vec3 locks; float vest = 0.; uniform float garb, turban, tallF; uniform sampler2D faces; uniform vec2 sheet; uniform vec3 hairs, grown, tone; uniform float now, bare, wear, eyes; float flesh, eyed, pore, furry, combed, strand = .5, crease = 0., silk = 0., gold = 0., nail = 0., oil = 0., grit = 0., weave = 0., close = 0.; uniform float sheen, gilt;
+  flat varying float luck, grey; varying vec3 stood; varying vec4 hand; vec3 locks; float vest = 0.; uniform float garb, turban, tallF; uniform sampler2D faces; uniform vec2 sheet; uniform vec3 hairs, grown, tone; uniform float now, bare, wear, eyes; float flesh, eyed, pore, furry, combed, strand = .5, crease = 0., silk = 0., gold = 0., nail = 0., oil = 0., grit = 0., weave = 0., close = 0., lip = 0., vein = 0.; uniform float sheen, gilt; uniform vec4 leg; uniform vec3 limb[3];
+  ${WOVEN}
   float grain3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float cloud(vec3 q) { vec3 k = floor(q), w = fract(q); w = w * w * (3. - 2. * w); vec2 o = vec2(0., 1.); return mix(mix(mix(grain3(k), grain3(k + o.yxx), w.x), mix(grain3(k + o.xyx), grain3(k + o.yyx), w.x), w.y), mix(mix(grain3(k + o.xxy), grain3(k + o.yxy), w.x), mix(grain3(k + o.xyy), grain3(k + o.yyy), w.x), w.y), w.z); }
   // folds in cloth, 0 deep to 1 high: hanging folds low down, pulled ones round the waist, rings on the sleeves
-  float folds(vec3 p) { float arm = smoothstep(.17, .23, abs(p.x)) * step(.85, p.y), low = smoothstep(1.2, .85, p.y), a = atan(p.x, p.z - .02); vec3 seed = vec3(luck * 31.);
-    float hang = cloud(vec3(a * 5., p.y * 1.7, 3.) + seed) * .65 + cloud(vec3(a * 11., p.y * 3., 7.) + seed) * .35, pull = cloud(vec3(p.x * 9. + p.y * 5., p.y * 24. - abs(p.x) * 16., p.z * 9.) + seed) * .6 + cloud(vec3(p.x * 15. - p.y * 9., p.y * 27., p.z * 13.) + seed) * .4, along = abs(p.x) * .72 - p.y * .7, ring = cloud(vec3(along * 24., p.y * 6., p.z * 14.) + seed) * .6 + cloud(vec3(along * 45., p.x * 9., p.z * 20.) + seed) * .4;
-    return mix(mix(pull, hang, low), ring, arm); }`;
+  float folds(vec3 p) { float arm = smoothstep(.17, .23, abs(p.x)) * step(.85, p.y), low = smoothstep(1.2, .85, p.y), each = garb < 1.5 ? smoothstep(.86, .7, p.y / tallF) : 0., a = atan(p.x, p.z - .02); vec3 c = p.y > limb[1].y ? mix(limb[1], limb[0], min(1., (p.y - limb[1].y) / (limb[0].y - limb[1].y))) : mix(limb[2], limb[1], (p.y - limb[2].y) / (limb[1].y - limb[2].y)); vec2 round2 = normalize(vec2(abs(p.x) - c.x, p.z - c.z) + 1e-5); vec3 seed = vec3(luck * 31. + each * step(0., p.x) * 9.);      // trousers fall round each leg, a skirt round both
+    float hang = mix(cloud(vec3(a * 5., p.y * 1.7, 3.) + seed) * .65 + cloud(vec3(a * 11., p.y * 3., 7.) + seed) * .35, cloud(vec3(round2 * 2.6, p.y * 3.) + seed) * .65 + cloud(vec3(round2 * 5., p.y * 7.) + seed) * .35, each), pull = cloud(vec3(p.x * 9. + p.y * 5., p.y * 24. - abs(p.x) * 16., p.z * 9.) + seed) * .6 + cloud(vec3(p.x * 15. - p.y * 9., p.y * 27., p.z * 13.) + seed) * .4, along = abs(p.x) * .72 - p.y * .7, ring = cloud(vec3(along * 24., p.y * 6., p.z * 14.) + seed) * .6 + cloud(vec3(along * 45., p.x * 9., p.z * 20.) + seed) * .4;
+    return mix(mix(pull, mix(hang, .55 + .5 * (pull - .5), each * .6), low), ring, arm); }`;
 const FEATURES = (x, y, w, h) => `locks = mix(hairs, vec3(.36, .34, .32), grey); vec2 dot2 = vMapUv * sheet; flesh = (1. - step(.84, diffuseColor.a)) * smoothstep(.02, .07, diffuseColor.r - diffuseColor.b); if (wear > .5) { float ours = float(dot2.x < 401. && dot2.y < 765. || dot2.x > 180. && dot2.x < 719. && dot2.y > 655. && dot2.y < 857.); gold = gilt * (1. - ours) * (1. - step(.84, diffuseColor.a)) * smoothstep(2., 3., diffuseColor.r / (diffuseColor.b + .01)) * step(dot2.x, 728.); flesh *= ours; } eyed = 0.; furry = 0.; float grows = dot2.x < 400. && dot2.y < 762. ? clamp((.8 - diffuseColor.a) / .36, 0., 1.) : 0.; if (grows > 0.) diffuseColor.a = .8;
   vec2 onFace = (dot2 - vec2(${x}., ${y}.)) / vec2(${w}., ${h}.); vec3 mark = texture2D(faces, onFace).rgb; pore = .5; mark.g *= 1. - step(stood.y, eyes - .003) * step(eyes - .02, stood.y) * step(abs(onFace.y - .502), .2);      // hardly any lashes below the eye
  
@@ -201,7 +204,7 @@ const FEATURES = (x, y, w, h) => `locks = mix(hairs, vec3(.36, .34, .32), grey);
   if (dot2.x > 729. && dot2.x < 796. && dot2.y > 956. && dot2.y < 1023.) {
     vec2 mid = distance(dot2, vec2(747.8, 1004.6)) < distance(dot2, vec2(775.7, 976.6)) ? vec2(747.8, 1004.6) : vec2(775.7, 976.6), off = dot2 - mid; float r = length(off), soft1 = max(fwidth(r), .3);
     vec3 white = mix(vec3(.4, .37, .34), vec3(.26, .13, .1), smoothstep(8., 14.5, r)), iris = mix(vec3(.05, .02, .01), vec3(.16, .068, .026), smoothstep(3., 6.5, r) * (.75 + .25 * sin(atan(off.y, off.x) * 23.)));
-    iris = mix(iris, vec3(.012), smoothstep(6.4, 7.6, r)); iris = mix(vec3(.004), iris, smoothstep(2.9 - soft1, 2.9 + soft1, r)); diffuseColor.rgb = mix(iris, white, smoothstep(7.5 - soft1, 7.5 + soft1, r)) * (1. - .5 * smoothstep(-3., -11., off.y)); eyed = 1.;
+    iris = mix(iris, vec3(.012), smoothstep(6.4, 7.6, r)); iris = mix(vec3(.004), iris, smoothstep(2.9 - soft1, 2.9 + soft1, r)); diffuseColor.rgb = mix(iris, white, smoothstep(7.5 - soft1, 7.5 + soft1, r)) * (1. - .5 * smoothstep(-3., -11., off.y)); diffuseColor.rgb += .55 * smoothstep(1.5, .7, distance(off, vec2(-2.2, -3.4))) ; eyed = 1.;
     float beat = fract(now * .21 + luck * 7.), shut = smoothstep(0., .012, beat) * (1. - smoothstep(.02, .04, beat)) + smoothstep(.55, .56, beat) * (1. - smoothstep(.57, .59, beat)) * step(.5, luck), edge = mix(-13., 10., shut);
     if (off.y > 7.) { diffuseColor.rgb = tone * .8; eyed = 0.; }
     if (off.y < edge) { diffuseColor.rgb = mix(locks, tone * .8, smoothstep(0., 1.6, edge - off.y)); eyed = 0.; }
@@ -219,17 +222,30 @@ const FEATURES = (x, y, w, h) => `locks = mix(hairs, vec3(.36, .34, .32), grey);
   if (flesh > .5 && eyed < .5) {                              // blotches, blood under the skin, an oily brow and nose; paler palms, creased knuckles, nails
     float blot = cloud(stood * 34. + luck * 17.), spot = cloud(stood * 150. + luck * 9.), dy = stood.y - eyes, ax = abs(stood.x), head = step(-.14, dy); grit = close > 0. ? cloud(stood * 620.) * close : 0.;
     float cheek = exp(-(pow(ax - .042, 2.) + pow(dy + .042, 2.)) / .0005) * step(.04, stood.z), nose = exp(-(ax * ax / .0002 + pow(dy + .045, 2.) / .0005)) * step(.05, stood.z), ear = smoothstep(.068, .078, ax) * smoothstep(-.07, -.04, dy), brow = exp(-(ax * ax / .0016 + pow(dy - .05, 2.) / .0006));
-    float blood = head * (cheek * .5 + nose * .55 + ear * .6) + (spot - .5) * .35; oil = head * max(nose, brow * .8) + .25 * blot; diffuseColor.rgb *= (.88 + .24 * blot) * mix(vec3(1.), vec3(1.07, .84, .8), blood);
+    float blood = head * (cheek * .5 + nose * .55 + ear * .6) + (spot - .5) * .35; float ex = ax - .0315, socket = head * exp(-(ex * ex / .00042 + pow(dy - .004, 2.) / .00016)), fold = head * close * exp(-pow((dy - .0125 + ex * ex * 9.) / .0011, 2.)) * smoothstep(.019, .012, abs(ex)), lips = head * smoothstep(1.28, 1.5, diffuseColor.r / (diffuseColor.g + .01) / (tone.r / tone.g)) * smoothstep(-.045, -.055, dy) * smoothstep(-.1, -.088, dy) * smoothstep(.034, .026, ax);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.72, .64, .62), socket * .55) * (1. - .3 * fold); diffuseColor.rgb *= 1. - .22 * lips * close * smoothstep(.55, .9, cloud(vec3(stood.x * 900., stood.y * 120., 3.))); lip = lips; oil = head * max(nose, brow * .8) + .25 * blot + lips * .9; diffuseColor.rgb *= (.88 + .24 * blot) * mix(vec3(1.), vec3(1.07, .84, .8), blood);
     if (hand.x > .5 && hand.x < 9.) { float a = hand.y / 255. * 1.2 - .2, face = hand.z / 127.5 - 1., back = smoothstep(.1, -.5, face), id = floor(hand.x + .5); vec2 k = (vec2(a) - vec2(.46, .73)) / .05; float knuckle = id > 1.5 ? exp(-k.x * k.x) + exp(-k.y * k.y) : 0., line = id > 1.5 ? exp(-k.x * k.x * 14.) + exp(-k.y * k.y * 14.) : 0.;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.16, 1.2, 1.2) + vec3(.05, .024, .018), smoothstep(.0, .6, face) * .8); diffuseColor.rgb *= mix(vec3(1.), vec3(.9, .78, .74), knuckle * back) * (1. - .13 * line * (.4 + .6 * abs(face)));
+      float ridge = 1. - abs(2. * cloud(vec3(stood.x * 42. + stood.z * 30., stood.y * 26., stood.z * 48.) + luck * 5.) - 1.), tendon = id < 1.5 ? back * smoothstep(.0, .25, a + .1) : 0.; vein = back * (id < 1.5 ? smoothstep(.72, .96, ridge) * (wear == 0. || garb < 3.5 ? 1. : .35) : 0.); diffuseColor.rgb *= mix(vec3(1.), vec3(.9, .95, .97), vein); vein = vein * .0009 + .0005 * tendon * smoothstep(.3, 1., cos(hand.w / 255. * 25.)) - .00028 * line * back;
       nail = id > 1.5 ? smoothstep(.85, .87, a) * smoothstep(-.5, -.62, face) * (1. - smoothstep(.66, .76, abs(hand.w / 127.5 - 1.))) : 0.; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .55 + vec3(.3, .17, .14) * (.6 + .4 * smoothstep(1., .96, a)), nail); }
   }
   if (cloth > .5 && gold < .5) { silk = sheen; float u = (stood.x + stood.z) * 4200., v = stood.y * 4200.; weave = sin(u) * sin(v) * close * (1. - silk); diffuseColor.rgb *= 1. + .16 * weave + (1. - silk) * .16 * (cloud(stood * vec3(60., 420., 60.)) - .5) * (1. - smoothstep(.001, .004, length(fwidth(stood)))); }      // cotton: threads, some thicker than others
 `;
+// which weave lies where, its shade and wear. jean: 1 on denim
+const SURFACE = `
+  { bool tee = wear < .2, legs = tee ? dot2.x < 870. && dot2.y < 401. && dot2.x > 401. : garb > .5 && garb < 1.5 && diffuseColor.a < .84 && stood.y < tallF; if (wear > .3 && wear < .5) legs = stood.y < .97 * tallF; float jean = legs && (tee || fract(luck * 91.7) < .3 && wear > .9) ? 1. : 0., shoe = step(stood.y, .07 * tallF), worn2 = hand.x > 9.5 && hand.x < 15.5 ? 1. : 0., kind = flesh > .5 ? 3. : legs ? 1. : tee ? 2. : 0.;
+    float much = eyed > .5 || combed > .5 ? 0. : flesh > .5 ? (hand.x > .5 ? 1.5 : 1.) * (1. - nail) : cloth < .5 ? 0. : shoe > .5 ? .25 : silk > .9 ? .35 : legs && jean < .5 ? .7 : 1.25; woven(stood, kind, much); much = min(much, 1.);
+    diffuseColor.rgb *= 1. + (yarn.a - .5) * (flesh > .5 ? .1 : tee && !legs ? .7 : .34) * much; 
+    if (jean > .5 && shoe < .5) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .4, .5), smoothstep(.45, .1, yarn.a) * .4);      // the white thread shows between the blue ones
+      float y = stood.y, z = y > leg.z ? mix(leg.w, leg.y, (y - leg.z) / (leg.x - leg.z)) : leg.w, front = smoothstep(.0, .07, stood.z - z), fade = front * (exp(-pow((y - mix(leg.z, leg.x, .55)) / .13, 2.)) * .5 + exp(-pow((y - leg.z) / .06, 2.)) * .4) * (tee ? .35 : 1.), crinkle = front * smoothstep(.07, .0, abs(y - leg.x + .03)) * smoothstep(.55, .8, cloud(vec3(stood.x * 9., y * 70. + abs(stood.x) * 60., 2.))); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.7 + .03, clamp(fade + crinkle * .5, 0., 1.)); rub += fade;
+      float line = abs(stood.z - z), fine = 1. - smoothstep(.0006, .002, length(fwidth(stood))), outer = step(.1, abs(stood.x)); diffuseColor.rgb *= 1. - .3 * outer * smoothstep(.0035, .0, line); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .22, .05), outer * fine * step(y, leg.x + .06) * smoothstep(.0013, .0007, abs(line - .005)) * step(.3, fract(y * 260.))); }
+  }
+`;
 const GLOSS = `#include <roughnessmap_fragment>
-  roughnessFactor = mix(roughnessFactor, .58 - .17 * oil + .5 * (.5 - pore) + .25 * furry, flesh); roughnessFactor = mix(roughnessFactor, .28, nail); roughnessFactor = mix(roughnessFactor, mix(.95, .4, silk), step(.5, cloth)); roughnessFactor = mix(roughnessFactor, .36, gold); roughnessFactor = mix(roughnessFactor, .16, eyed); roughnessFactor = mix(roughnessFactor, .42 + .4 * strand, combed);`;
+  roughnessFactor = mix(roughnessFactor, .56 - .17 * oil + (yarn.b - .4) * .22 + .5 * (.5 - pore) + .25 * furry, flesh); roughnessFactor = mix(roughnessFactor, .28, nail); roughnessFactor = mix(roughnessFactor, clamp(mix(.9, .4, silk) + (yarn.b - .5) * .35 * min(rub, 1.) - .1 * max(rub - 1.25, 0.), .2, 1.), step(.5, cloth)); roughnessFactor = mix(roughnessFactor, .36, gold); roughnessFactor = mix(roughnessFactor, .16, eyed); roughnessFactor = mix(roughnessFactor, .42 + .4 * strand, combed);`;
 const PORES = `#include <normal_fragment_maps>
-  if (eyed < .5) { float bump = flesh > .5 ? pore * .00028 + furry * .0005 + grit * .00016 : cloth > .5 ? crease * mix(.013, .009, silk) + weave * .00009 : 0.; vec3 px1 = dFdx(-vViewPosition), py1 = dFdy(-vViewPosition), r1 = cross(py1, normal), r2 = cross(normal, px1); float dt = dot(px1, r1); vec3 tip = dFdx(bump) * r1 + dFdy(bump) * r2; if (abs(dt) > 1e-12) normal = normalize(abs(dt) * normal - sign(dt) * tip * (1. - smoothstep(.45, 1.1, length(tip) / abs(dt)))); }`;
+  if (hand.x > 15.5) normal *= faceDirection;      // a lock is lit the same from both sides
+  if (eyed < .5) { float bump = flesh > .5 ? pore * .00028 + furry * .0005 + grit * .00016 + vein : cloth > .5 ? crease * mix(.013, .009, silk) + weave * .00009 : 0.; vec3 px1 = dFdx(-vViewPosition), py1 = dFdy(-vViewPosition), r1 = cross(py1, normal), r2 = cross(normal, px1); float dt = dot(px1, r1); vec3 tip = (dFdx(bump) + ply.x) * r1 + (dFdy(bump) + ply.y) * r2; if (abs(dt) > 1e-12) normal = normalize(abs(dt) * normal - sign(dt) * tip * (1. - smoothstep(.45, 1.1, length(tip) / abs(dt)))); }`;
 // light goes a little way into skin: a red edge where the sun fades out, and softer shade
 const FLESH = `#include <lights_fragment_end>
   if (flesh > .5) {
@@ -239,6 +255,8 @@ const FLESH = `#include <lights_fragment_end>
     #endif
     reflectedLight.indirectSpecular *= mix(.25, 1., eyed); reflectedLight.indirectDiffuse *= 1.22 - .2 * eyed;
   }`;
+const SHEEN = `
+  if (combed > .5) { reflectedLight.indirectSpecular *= .35; reflectedLight.directSpecular *= .2 + .9 * strand * strand; }`;
 const METAL = `#include <metalnessmap_fragment>
   metalnessFactor = max(silk * .38, gold * .8);`;
 // cotton has a soft pale edge of loose fibres, silk a bright one in its own colour
@@ -247,7 +265,7 @@ const FIBRE = `
 const moved = (m, p, tint) => {
   m.onBeforeCompile = s => {
     s.uniforms.bones = { value: p.bones }; s.uniforms.rows = { value: p.rows }; s.uniforms.prays = { value: new THREE.Vector4(...p.prays) }; s.uniforms.palm = { value: new THREE.Vector3(...p.palm) };
-    Object.assign(s.uniforms, { knuckle: { value: p.fingers.map(f => new THREE.Vector4(...f.at)) }, ahead: { value: p.fingers.map(f => f.ahead) }, curl: { value: p.fingers.map(f => f.curl) }, tall: { value: p.tall }, eyeY: { value: p.eye }, shut: p.shut ?? { value: -1 }, beat: now }); const close = 'person(rest, facing, normal); finger(rest, facing, shut < 0. ? mix(grip(act.x), grip(act.y), act.z) : shut);';
+    Object.assign(s.uniforms, { knuckle: { value: p.fingers.map(f => new THREE.Vector4(...f.at)) }, ahead: { value: p.fingers.map(f => f.ahead) }, curl: { value: p.fingers.map(f => f.curl) }, fabrics: { value: fabric() }, limb: { value: [9, 10, 11].map(b => new THREE.Vector3(...p.joints[b])) }, leg: { value: new THREE.Vector4(p.joints[9][1], p.joints[9][2], p.joints[10][1], p.joints[10][2]) }, capped: p.capped ?? { value: +(p.name === 'police') }, tall: { value: p.tall }, eyeY: { value: p.eye }, shut: p.shut ?? { value: -1 }, beat: now }); const close = 'person(rest, facing, normal); finger(rest, facing, shut < 0. ? mix(grip(act.x), grip(act.y), act.z) : shut);';
     s.vertexShader = s.vertexShader.replace('#include <common>', HEAD + p.grips + SHAPE(...p.walk).replaceAll('J3', p.joints[3][1].toFixed(4)).replaceAll('J4', p.joints[4][1].toFixed(4))).replace('#include <begin_vertex>', (tint ? '' : BEND + 'vec3 facing = vec3(0.); ' + close) + 'vec3 transformed = (vec4(rest, 1.) * bend).xyz;');
     if (!tint) return; const [hair, tash, beard, brows] = FACE[p.name] ?? [DARK, -1, -1, 1], [fx, fy, fw, fh] = p.where;
     Object.assign(s.uniforms, { bare: { value: +!['farmer', 'elder'].includes(p.name) }, eyes: { value: p.eye }, sheen: { value: SILK[p.name] ?? 0 }, tallF: { value: p.tall }, garb: { value: { boy: 1, clerk: 1, kurta: 2, farmer: 3, elder: 3, girl: 4, mother: 5, granny: 5 }[p.name] ?? 0 }, turban: { value: { farmer: .49, elder: .15, mother: .055, granny: .032 }[p.name] ?? 1 }, gilt: { value: +['mother', 'granny'].includes(p.name) }, wear: { value: p.name === 'hero' ? 0 : p.name === 'police' ? .4 : ['clerk', 'boy'].includes(p.name) ? 1 : 2 },      // no turban
@@ -255,7 +273,7 @@ const moved = (m, p, tint) => {
     // the 1e-4: some corners of the far models have no normal, and normalize(0) is NaN, which reflections then spread over everything shiny
     s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', BEND + 'stood = rest; hand = digit; vec3 facing = normal; ' + close + ' vec3 objectNormal = normalize((vec4(facing, 0.) * bend).xyz + vec3(0., 1e-4, 0.));');
     s.vertexShader = s.vertexShader.replace('#include <common>', 'flat varying float luck, grey; varying vec3 stood; varying vec4 hand;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n'); s.vertexShader = s.vertexShader.replace('void main() {', 'void main() {\n luck = self.x; grey = self.w;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', LOOKS).replace('#include <roughnessmap_fragment>', GLOSS).replace('#include <normal_fragment_maps>', PORES).replace('#include <lights_fragment_end>', FLESH + FIBRE).replace('#include <metalnessmap_fragment>', METAL).replace('#include <color_fragment>', FEATURES(fx, fy, fw, fh) + DRESS + 'diffuseColor.rgb *= mix(vec3(1.), vColor.rgb, clamp((diffuseColor.a - .84) * 7., 0., 1.) * (1. - vest));\nif (cloth > .5) { crease = folds(stood); diffuseColor.rgb *= .68 + .5 * smoothstep(.2, .75, crease); }' + THINGS);      // only cloth takes the dye
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', LOOKS).replace('#include <roughnessmap_fragment>', GLOSS).replace('#include <normal_fragment_maps>', PORES).replace('#include <lights_fragment_end>', FLESH + FIBRE + SHEEN).replace('#include <metalnessmap_fragment>', METAL).replace('#include <color_fragment>', FEATURES(fx, fy, fw, fh) + DRESS + 'diffuseColor.rgb *= mix(vec3(1.), vColor.rgb, clamp((diffuseColor.a - .84) * 7., 0., 1.) * (1. - vest));\nif (cloth > .5) { crease = folds(stood); diffuseColor.rgb *= .68 + .5 * smoothstep(.2, .75, crease); }' + THINGS + SURFACE);      // only cloth takes the dye
   };
   m.customProgramCacheKey = () => 'folk' + tint; return m;
 };
@@ -285,10 +303,10 @@ export function troupe(scene, { people }, most) {              // most: how many
 // one person posed limb by limb: the player's rider. Places are in the bike's frame (x right, y up, z back); the person faces -z.
 const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 0, 9, 10, 11, 2, 13, 14, 15, 0, 17, 18, 19], UP = new THREE.Vector3(0, 1, 0);
 export function posed({ people }, name, dye) {
-  const p = people[name], { cells, head, pose, rig } = poser(p), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { ...p, bones, rows: 1, prays: [-9, -9, -9, -9], shut: { value: .3 } };
+  const p = people[name], { cells, head, pose, rig } = poser(p), bones = new THREE.DataTexture(cells, BONES * 3, 1, THREE.RGBAFormat, THREE.FloatType), own = { ...p, bones, rows: 1, prays: [-9, -9, -9, -9], shut: { value: .3 }, capped: { value: 0 } };
   const g = p.lods[0].clone(); g.setAttribute('act', new THREE.InstancedBufferAttribute(new Float32Array(3), 3)); g.setAttribute('self', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 0]), 4)); g.setAttribute('mood', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); const mesh = new THREE.InstancedMesh(g, moved(new THREE.MeshStandardMaterial({ map: p.map, roughness: .82, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), own, true), 1);
   mesh.customDepthMaterial = moved(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), own, false); mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(Math.PI)); mesh.setColorAt(0, new THREE.Color(dye)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-  return { mesh, head, rig, cells, grip(g) { own.shut.value = g; },
+  return { mesh, head, rig, cells, capped: own.capped, grip(g) { own.shut.value = g; },
     // one hand (8 left, 16 right) put where at says, in the frame the body stands in; elbow: where its arm comes from, if the body is not posed. only: show nothing but the hands
     place(b, at, elbow) {
       const turn = new THREE.Matrix4().makeRotationY(Math.PI), put = (k, m) => { const e = m.elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) cells[k * 12 + r * 4 + c] = e[c * 4 + r]; }, m = turn.clone().multiply(at).multiply(p.palms[b]); put(b, m);

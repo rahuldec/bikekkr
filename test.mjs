@@ -307,6 +307,7 @@ console.log('boat ok');
   const { outfit, habit, PARTS } = await import('./site/motion.js'), all = ['boy', 'clerk', 'kurta', 'farmer', 'elder', 'girl', 'mother', 'granny'].flatMap(n => [...Array(200)].map((_, i) => [n, outfit(n, i / 200)]));
   assert.deepEqual(outfit('clerk', .37), outfit('clerk', .37)); assert(new Set(all.map(([n, o]) => [n, o.luck.toFixed(2), o.worn, o.build.toFixed(1)].join())).size > 1200, 'people look alike'); assert(all.every(([, o]) => [PARTS.bag, PARTS.backpack, PARTS.gamcha].filter(p => o.worn & p).length < 2 && o.luck > 0 && o.luck < 1 && Math.abs(o.build) <= 1), 'one big thing each'); assert(outfit('police', .2).worn === 0, 'police carry no bags');
   for (const h of [0, .3, .99]) { let last = habit('clerk', h, 0)[1]; for (let t = 0; t < 120; t += 1 / 30) { const [, k] = habit('clerk', h, t); assert(k >= 0 && k <= 1 && Math.abs(k - last) < .08, 'a habit jumps'); last = k; } }
+  { const { stepping } = await import('./site/motion.js'); let last = 0; for (let v = 0; v < 2; v += .01) { const s = stepping(v); assert(s >= last - 1e-9 && s - last < .04 && s <= 1, 'steps grow smoothly with speed'); last = s; } assert(stepping(0) === 0 && last === 1); }
   console.log('crowd variety ok');
 }
 {                                                             // clips filled in between their poses: the old poses stay, the loop closes, no jump is larger than before

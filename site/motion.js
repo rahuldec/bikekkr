@@ -13,6 +13,8 @@ export const habit = (name, h, clock) => {
   const round = 13 + h * 11, t = clock + h * 97, turn = Math.floor(t / round), at = t - turn * round, pick = Math.abs(Math.sin(turn * 12.9898 + h * 311.7) * 43758.5453) % 1, all = name === 'police' ? ['back', 'hips', 'back', 'talk'] : name === 'elder' || name === 'farmer' ? ['back', 'talk', 'back', 'hips'] : name === 'granny' ? ['talk', 'hips'] : name === 'mother' || name === 'girl' ? ['talk', 'phone', 'phone', 'hips'] : ['phone', 'talk', 'hips', 'phone', 'back'], long = round * .55;
   return [all[Math.floor(pick * all.length)], ease(Math.max(0, Math.min(1, at / .9, (long - at) / .9)))];
 };
+// how much of a whole step is taken at a speed: slow steps are short ones. game.js counts the steps with it too
+export const stepping = v => { const t = Math.min(1, v / .35); return t * t * (3 - 2 * t) * Math.min(1, .5 + .5 * v / 1.15); };
 const PI = Math.PI, ease = t => t * t * (3 - 2 * t);
 // where the priests are in a round: the lamp's circle from 0 to 1, how far they have turned (once to each side of the world), and the crowd's raised arms
 export const moment = t => { t %= ROUND; const s = Math.max(0, t - HUSH), q = Math.min(3.9999, s / 15), k = Math.max(0, (q % 1) * 15 - 13.6) / 1.4; return { lap: s % LAP / LAP, turn: (Math.floor(q) + ease(k)) * PI / 2, hail: ease(Math.max(0, Math.min(1, t / .5, (3.4 - t) / .8))) }; };

@@ -1,6 +1,7 @@
 // What makes one body many people: things to wear and carry, built on to each body here and switched on person by person, and how builds, faces, colours and bearing differ. outfit() in motion.js picks.
 import * as THREE from 'three';
 import { grow } from './hands.js';
+import { STRANDS } from './hair.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = THREE.MathUtils.lerp, ARMS = [6, 7, 8, 14, 15, 16], FIRST = 10;      // in the order of PARTS in motion.js
 export function wardrobe(p, lods) {
@@ -42,9 +43,9 @@ export function wardrobe(p, lods) {
 }
 
 // each person bent a little out of the common shape, before the bones move it. self: luck, build (-1 thin to 1 stout), what is worn, grey hair; mood: how far the head is turned and bowed, stoop, swagger
-export const SHAPE = (walk, steps) => `attribute vec4 self, mood; uniform float tall, eyeY;
+export const SHAPE = (walk, steps) => `attribute vec4 self, mood; uniform float tall, eyeY, capped;
   void person(inout vec3 p, inout vec3 n, vec3 out0) {
-    if (digit.x > 9.5 && (int(self.z) >> int(digit.x - 9.5)) % 2 == 0) { p = vec3(0., 1., 0.); return; }
+    if (digit.x > 15.5) { if (capped > .5 || (int(self.z) >> 3) % 2 == 1) { p = vec3(0., 1., 0.); return; } } else if (digit.x > 9.5 && (int(self.z) >> int(digit.x - 9.5)) % 2 == 0) { p = vec3(0., 1., 0.); return; }
     float y = p.y / tall, ax = abs(p.x) / tall, limb = digit.x > .5 && digit.x < 9. ? 1. : smoothstep(.19, .25, ax) * smoothstep(.95, 1.05, y), trunk = smoothstep(.78, .98, y) * (1. - smoothstep(1.28, 1.42, y)) * (1. - limb), dy = p.y - eyeY, b = self.y; vec3 f = fract(self.x * vec3(41.3, 73.1, 19.7)) * 2. - 1.;
     p += out0 * (b * .02 * trunk + b * .008 * smoothstep(.2, .4, y) * (1. - smoothstep(.7, .9, y)) * (1. - limb)); p.z += max(b, 0.) * .05 * trunk * smoothstep(.92, 1.03, y) * (1. - smoothstep(1.1, 1.26, y)) * smoothstep(-.04, .08, p.z) + .0035 * trunk * sin(beat * 1.45 + self.x * 50.) * smoothstep(-.02, .08, p.z);      // a paunch, and breath
     if (self.x > 0. && ax < .13 && dy > -.16) { float chin = smoothstep(-.03, -.1, dy) * smoothstep(-.155, -.12, dy) * smoothstep(-.02, .04, p.z); p.x *= 1. + f.x * .07 * smoothstep(-.015, -.06, dy) * smoothstep(-.155, -.11, dy); p.y -= f.y * .006 * chin; p.z += f.z * .005 * smoothstep(.02, .0, abs(dy + .04) - .008) * smoothstep(.022, .006, abs(p.x)) * step(.08, p.z); }
@@ -75,5 +76,6 @@ export const THINGS = `
     else if (id == 2) { vec2 q = abs(fract(vec2(v * 5., u * 46.)) - .5); float l = max(smoothstep(.24, .2, q.x), smoothstep(.24, .2, q.y)) * (1. - smoothstep(.004, .012, length(fwidth(stood)))); diffuseColor.rgb = mix(lot < .7 ? vec3(.72, .69, .62) : vec3(.62, .25, .05), lot < .5 ? vec3(.45, .03, .03) : vec3(.05, .09, .25), .15 + .7 * l); }
     else if (id == 3) diffuseColor.rgb = lot < .6 ? vec3(.76, .74, .68) : lot < .8 ? vec3(.02) : vec3(.1, .05, .03);
     else if (id == 4) { diffuseColor.rgb = (lot < .3 ? vec3(.02, .022, .028) : lot < .55 ? vec3(.035, .06, .2) : lot < .8 ? vec3(.34, .03, .03) : vec3(.05, .1, .07)) * (abs(stood.y / tallF - 1.12) < .008 ? .3 : 1.); }
+    else if (id == 6) ${STRANDS}
     else { float face = step(.55, v) * step(v, .8) * step(.2, u) * step(u, .8); diffuseColor.rgb = vec3(.012); nail = 1.; }
   }`;
