@@ -32,10 +32,10 @@ export function hero(folk, scene) {
     for (const b of bones) for (let c = 0; c < 4; c++) { const p = [0, 1, 2].map(r => out[b * 12 + r * 4 + c] - (c === 3 ? at[r] : 0)); for (let r = 0; r < 3; r++) out[b * 12 + r * 4 + c] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + (c === 3 ? at[r] : 0); }
   };
   let key = 'go', from = null, k = 1, span = .2, clock = 0, last = null, tip = 0, roll = 0, was = [0, 0], yaw = 0, pitch = 0, sink = 0, flat = 0;
-  return { root, get key() { return key; },
+  return { root, cells: out, get key() { return key; },
     // p: the player (see foot.js); dt; look: map heading the eyes should turn to
     draw(p, dt, look) {
-      clock += dt; const pace = runs(p.speed), stand = () => row(clips.idle[0] + clock * BREATH % clips.idle[1]), step = () => row(clips.walk[0] + p.cycle % 1 * clips.walk[1]);
+      clock += dt; const pace = p.pace = (p.pace ?? 0) + (runs(p.speed) - (p.pace ?? 0)) * (1 - Math.exp(-dt * 9)); if (!p.speed && !p.swim) p.cycle = person.still; const stand = () => row(clips.idle[0] + clock * BREATH % clips.idle[1]), step = () => row(clips.walk[0] + p.cycle % 1 * clips.walk[1]);
       const now = p.swim ? 'swim' : p.air ? p.rise > 0 ? p.speed > 2.4 ? 'stride' : 'leap' : 'drop' : p.clip ?? p.sit?.clip ?? (p.land > 0 ? 'land' : 'go');
       if (now !== key) { from = last; k = 0; span = FADE[now] ?? .3; key = now; }
       const go = Math.min(1, p.speed / .8), goal = now === 'swim' ? swims(p.cycle, go) : one[now] ? now === 'land' ? mix(p.speed > .55 ? mix(step(), row(clips.run[0] + p.cycle % 1 * clips.run[1]), pace) : stand(), one.land, p.thud * Math.min(1, p.land / .2)) : one[now] : now === 'go' ? p.speed > .55 ? mix(step(), pace && row(clips.run[0] + p.cycle % 1 * clips.run[1]), pace) : mix(step(), stand(), 1 - p.speed / .55) : held(now);
