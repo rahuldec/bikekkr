@@ -6,7 +6,7 @@ import { AARTI, deck, onCauseway, onPier } from './plots.js';
 import { shine, shineOn } from './night.js';
 import { clock, dark } from './look.js';
 import { railing, lamp, banners } from './causeway.js';
-import { Upper, ROOF, RAMP, LANDING, IN, OUT } from './upper.js';
+import { Upper, ROOF, RAMP, LANDING, IN, OUT, TAPER } from './upper.js';
 
 const PI = Math.PI, B = '#97806c', D = '#655345', G = '#b79c82';     // bronze: body, shade, polished edges
 const CREAM = '#e8cba6', PINK = '#d9aa90', MAROON = '#c48877', WHITE = '#f3efe6', OXIDE = '#8e3a30';
@@ -200,12 +200,13 @@ export function banks({ join, box, rod, ball, lathe, scatter, place, walls, road
     }
   }
   for (const r of runs) {                                      // one ramp up from the bank for every long stretch, where nothing stands in its way
-    if (r.big) ends.push(...[r.bays[0], r.bays.at(-1)].map(d => [r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1])); else if (r.to - r.from > 75) r.ramp = r.bays.map(d => d - B / 2 - RAMP).find(s => s > r.from + 3 && range(18).every(k => { const d = s - 4 + k * 2, x = r.ax + r.dx * d + r.dy * 9, y = r.ay + r.dy * d - r.dx * 9; return clear(x, y); })) ?? null;
-    for (const d of r.bays) if (!r.big && !(r.ramp !== null && Math.abs(d - r.ramp - RAMP - B / 2) < 1)) rear.push([r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1]); if (r.ramp !== null) ramps.push([r.ax + r.dx * r.ramp, r.ay + r.dy * r.ramp, 0, r.a, 1]);
+    if (r.big) ends.push(...[r.bays[0], r.bays.at(-1)].map(d => [r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1])); else if (r.to - r.from > 75) r.ramp = r.bays.map(d => d - B / 2 - RAMP).find(s => s > r.from + 3 && s + RAMP + LANDING < r.to - 3 && range(24).every(k => [9, 11.5].every(o => { const d = s - 4 + k * 2; return clear(r.ax + r.dx * d + r.dy * o, r.ay + r.dy * d - r.dx * o); }))) ?? null;
+    for (const d of r.bays) if (!r.big && !(r.ramp !== null && d > r.ramp + RAMP && d < r.ramp + RAMP + LANDING)) rear.push([r.ax + r.dx * d, r.ay + r.dy * d, 0, r.a, 1]); if (r.ramp !== null) ramps.push([r.ax + r.dx * r.ramp, r.ay + r.dy * r.ramp, 0, r.a, 1]);
   }
   // the upper walk goes all the way round the tank: through the gallery of the long building, over a square platform at each corner, and
   // short breaks in it are bridged: behind the gate's towers, behind the pavilion's pillars, or right across
-  const roofs = runs.filter(r => !r.big), links = roofs.flatMap((r, i) => { const s = roofs[i + 1]; if (!s || s.ax !== r.ax || s.ay !== r.ay) return []; if (s.from - r.to > 16) return runs.some(h => h.big && h.ax === r.ax && h.ay === r.ay && Math.abs(h.from - r.to) < .1 && Math.abs(h.to - s.from) < .1) ? [{ ...r, from: r.to, to: s.from, inner: -.65, hall: true }] : []; const m = (r.to + s.from) / 2, near = ([x, y], by) => Math.hypot(r.ax + r.dx * m - x, r.ay + r.dy * m - y) < by; return [{ ...r, from: r.to, to: s.from, inner: near([-20.8, 269], 8) ? 2.2 : near(HOUSE, 8) ? 3.5 : -.75 }]; });
+  const roofs = runs.filter(r => !r.big), links = roofs.flatMap((r, i) => { const s = roofs[i + 1]; if (!s || s.ax !== r.ax || s.ay !== r.ay) return []; if (s.from - r.to > 16) return runs.some(h => h.big && h.ax === r.ax && h.ay === r.ay && Math.abs(h.from - r.to) < .1 && Math.abs(h.to - s.from) < .1) ? [{ ...r, from: r.to, to: s.from, inner: -.65, hall: true }] : []; const m = (r.to + s.from) / 2, near = ([x, y], by) => Math.hypot(r.ax + r.dx * m - x, r.ay + r.dy * m - y) < by; return [{ ...r, from: r.to, to: s.from, inner: near([-20.8, 269], 8) ? 2.2 : near(HOUSE, 8) ? 3.5 : -.75, ...(near(HOUSE, 8) ? { outer: 8.2, wing: 14.4 } : {}) }]; });
+  for (const l of links) if (l.outer) for (let i = rear.length; i--;) { const [x, y] = rear[i], d = (x - l.ax) * l.dx + (y - l.ay) * l.dy; if (Math.hypot(l.ax + l.dx * d - x, l.ay + l.dy * d - y) < .5 && d > l.from - l.wing && d < l.to + l.wing) rear.splice(i, 1); }
   const corners = outer.flatMap(([ax, ay, bx, by]) => { const l = Math.hypot(bx - ax, by - ay), prev = roofs.find(r => r.ax === ax && r.ay === ay && l - r.to < 5), next = roofs.find(r => r.ax === bx && r.ay === by && r.from < 5); return prev && next ? [{ x: bx, y: by, dx: prev.dx, dy: prev.dy, a: prev.a, back: l - prev.to, prev, next }] : []; });
   const upper = new Upper(roofs, walls, links, corners);
   const BRICK = '#963a32', COPPER = '#9a5c38', SAND = '#d2b798', CEIL = '#e6d3c0', TILE = '#c79c82', LINE = '#8b6f5d', BENDS = lite ? 8 : 16, arch = (w, y, h) => range(BENDS + 1).map(i => { const a = PI * (1 - i / BENDS); return [Math.cos(a) * w, y + Math.sin(a) * h]; }), curve = arch(1.45, S, .66), h2 = -B / 2;
@@ -222,12 +223,17 @@ export function banks({ join, box, rod, ball, lathe, scatter, place, walls, road
   scatter(join(tiles(.05, -1.75, 6.1, TILE)), floor, 200, 420, stone);
   scatter(join([...tiles(ROOF, -1.35, 6.05, '#b98a74'), [box(B, .1, .46, true), '#e9ebea', 0, ROOF + .4, -.95], ...[-.9, .9].map(x => [box(.3, .36, .36), '#dfe2e2', x, ROOF + .18, -.95])]), roof, 200, 500, stone);                             // red stone underfoot and a long white seat
   scatter(join([[box(B, .72, .2, true), WHITE, 0, ROOF + .36, 5.75], [box(B, .1, .5, true), '#e9ebea', 0, ROOF + .4, 5.42], ...[-.9, .9].map(x => [box(.3, .36, .4), '#dfe2e2', x, ROOF + .18, 5.42])]), rear, 200, 500, stone);
-  for (const { ax, ay, dx, dy, a, from, to, inner, hall } of links) {
+  for (const { ax, ay, dx, dy, a, from, to, inner, hall, outer, wing } of links) {
     if (hall) continue;
     const L = to - from, rail = inner - .4, w = 5.95 - rail, z = rail + w / 2, n = Math.round(L / 1.8), post = (x, y, z) => [box(.3, .5, .34), WHITE, x, y, z];
-    const parts = [[box(L + .1, .3, w + .2), '#b98a74', 0, ROOF - .16, z], ...[rail - .06, 5.9].flatMap(q => [[box(L, .44, .16, true), WHITE, 0, ROOF - .12, q], [box(L, .1, .2, true), COPPER, 0, ROOF - .02, q]]), ...range(n + 1).map(i => [box(.022, .006, w), LINE, -L / 2 + i * L / n, ROOF - .008, z]),
-      [box(L, .72, .2, true), WHITE, 0, ROOF + .36, 5.75], [rod(.2, L, 14).rotateZ(PI / 2), '#eef1f2', 0, ROOF + .62, rail], ...range(n + 1).map(i => post(-L / 2 + i * L / n, ROOF + .24, rail))];
+    const parts = [[box(L + .1, .3, w + .2), '#b98a74', 0, ROOF - .16, z], ...[rail - .06, ...(outer ? [] : [5.9])].flatMap(q => [[box(L, .44, .16, true), WHITE, 0, ROOF - .12, q], [box(L, .1, .2, true), COPPER, 0, ROOF - .02, q]]), ...range(n + 1).map(i => [box(.022, .006, w), LINE, -L / 2 + i * L / n, ROOF - .008, z]),
+      ...(outer ? [] : [[box(L, .72, .2, true), WHITE, 0, ROOF + .36, 5.75]]), [rod(.2, L, 14).rotateZ(PI / 2), '#eef1f2', 0, ROOF + .62, rail], ...range(n + 1).map(i => post(-L / 2 + i * L / n, ROOF + .24, rail))];
     if (inner > 0) for (const s of [-1, 1]) { const l = rail + 1.42; parts.push([rod(.2, l, 14).rotateX(PI / 2), '#eef1f2', s * (L / 2 + .1), ROOF + .62, rail - l / 2], ...[.2, .5, .8].map(t => post(s * (L / 2 + .1), ROOF + .24, rail - l * t))); }
+    if (outer) {                                                // a balcony behind it, its ends cut at a slant
+      const h = L / 2 + wing, e = outer + .8, q = h - TAPER, len = Math.hypot(TAPER, outer - 5.1), turn = Math.atan2(outer - 5.1, TAPER), deck = new THREE.ExtrudeGeometry(new THREE.Shape([[-h, -6], [-q, -e], [q, -e], [h, -6]].map(p => new THREE.Vector2(...p))), { depth: .3, bevelEnabled: false }).rotateX(-PI / 2);
+      parts.push([deck, '#b98a74', 0, ROOF - .3, 0], ...range(Math.floor(2 * q / 1.8)).map(i => [box(.022, .006, e - 6), LINE, -q + .9 + i * 1.8, ROOF, (6 + e) / 2]), ...[[0, outer + .65, 2 * q + .2, 0], ...[-1, 1].map(s => [s * (h - TAPER / 2), (5.1 + outer) / 2 + .65, len + .2, s * turn])].flatMap(([x, z, l, ry]) => [[box(l, .72, .2), WHITE, x, ROOF + .36, z, [1, 1, 1], [0, ry, 0]], [box(l, .44, .16), WHITE, x, ROOF - .12, z + .16, [1, 1, 1], [0, ry, 0]]]));
+      for (const x of range(5).map(i => -q + 1 + i * (2 * q - 2) / 4)) { parts.push([box(.8, 3.5, .8), SAND, x, 1.75, outer], [box(.94, .12, .94), '#c4a886', x, 3.4, outer]); for (const s of [-.4, .4]) { const at = (d, o) => upper.spot({ ax, ay, dx, dy }, (from + to) / 2 + d, o); walls.add(...at(x - .4, outer + s), ...at(x + .4, outer - s)); } }
+    }
     const m = (from + to) / 2; place(join(parts), ax + dx * m, ay + dy * m, 0, a, stone);
   }
   for (const c of corners) {                                    // x runs on along the first edge, z away from the water

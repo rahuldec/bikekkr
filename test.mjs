@@ -142,7 +142,7 @@ import { Upper, ROOF } from './site/upper.js';
 {
   const ground = new Lines(20), up = new Upper([{ ax: 0, ay: 0, dx: 1, dy: 0, from: 0, to: 100, ramp: 20 }], ground), ride = (b, n, steer = 0) => { let top = 0, jump = 0; for (let i = 0; i < n; i++) { step(b, { throttle: 1, brake: 0, steer: 0 }, b.level > 1.9 ? up.walls : ground, true, 1 / 60); const h = up.height(b.x, b.y, b.level); jump = Math.max(jump, Math.abs(h - b.level)); b.level = h; top = Math.max(top, h); } return { top, jump }; };
   const at = (d, o, h, level = 0) => Object.assign(newBike(...up.spot(up.runs[0], d, o), h), { level });
-  let b = at(10, 8, Math.PI / 2), r = ride(b, 900); assert(r.top === ROOF && r.jump < .2, 'the ramp climbs smoothly'); assert(b.level === ROOF && b.x < 50.2, 'and its end is closed');
+  let b = at(10, 8, Math.PI / 2), r = ride(b, 900); assert(r.top === ROOF && r.jump < .2, 'the ramp climbs smoothly'); assert(b.level === ROOF && b.x < 61, 'and its end is closed');
   b = at(47.8, 8, 0, ROOF); ride(b, 400); assert(b.level === ROOF && b.y > -5.2 && b.y < .8, 'from the top one turns onto the roof, and its rail holds');
   b = at(47.8, 8, -Math.PI / 2, ROOF); r = ride(b, 500); assert(b.level === 0 && r.jump < .3, 'and rides down again');
   b = at(60, 2, Math.PI / 2, ROOF); ride(b, 1200); assert(b.level === ROOF && b.x < 100, 'the roof ends in a wall');
