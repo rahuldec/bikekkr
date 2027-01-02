@@ -150,6 +150,12 @@ import { Upper, ROOF } from './site/upper.js';
   const line = { ax: 0, ay: 0, dx: 1, dy: 0, ramp: null }, two = new Upper([{ ...line, from: 0, to: 50 }, { ...line, from: 64, to: 120 }], new Lines(20), [{ ...line, from: 50, to: 64, inner: 2.2 }]);
   const cross = (o, level) => { const b = Object.assign(newBike(40, -o, Math.PI / 2), { level }); for (let i = 0; i < 700; i++) { step(b, { throttle: 1, brake: 0, steer: 0 }, two.walls, true, 1 / 60); b.level = two.height(b.x, b.y, b.level); } return b; };
   b = cross(3.6, ROOF); assert(b.x > 110 && b.level === ROOF, 'the bridge joins the two walks'); b = cross(.5, ROOF); assert(b.x < 50 && b.level === ROOF, 'beside the bridge the edge is closed'); assert.equal(two.height(57, -3.6, 0), 0, 'and the road runs under it');
+  {                                                           // round a whole square tank, corners and all
+    const S = 120, P = [[0, 0], [S, 0], [S, S], [0, S]], sides = P.map(([ax, ay], i) => { const [bx, by] = P[(i + 1) % 4]; return { ax, ay, dx: (bx - ax) / S, dy: (by - ay) / S, from: .2, to: S - (i % 2 ? 3.7 : .5), ramp: null }; });
+    const all = new Upper(sides, new Lines(20), [], sides.map((r, i) => ({ x: P[(i + 1) % 4][0], y: P[(i + 1) % 4][1], dx: r.dx, dy: r.dy, back: S - r.to, prev: r, next: sides[(i + 1) % 4] }))), b = Object.assign(newBike(60, -2.5, Math.PI / 2), { level: ROOF }), goals = [[S + 2.5, -2.5], [S + 2.5, S + 2.5], [-2.5, S + 2.5], [-2.5, -2.5], [60, -2.5]]; let k = 0;
+    for (let i = 0; i < 60 * 200 && k < 5; i++) { const [gx, gy] = goals[k]; if (Math.hypot(gx - b.x, gy - b.y) < 1.6) { k++; continue; } const turn = Math.atan2(gx - b.x, gy - b.y) - b.heading, e = Math.atan2(Math.sin(turn), Math.cos(turn)), near = Math.hypot(gx - b.x, gy - b.y) < 14; step(b, { throttle: b.speed < (near ? 2 : 8) ? .6 : 0, brake: b.speed > (near ? 2.6 : 9) ? .6 : 0, steer: Math.max(-1, Math.min(1, e * 3)) }, all.walls, true, 1 / 60); b.level = all.height(b.x, b.y, b.level); assert(b.level === ROOF, 'nobody falls off a corner'); }
+    assert.equal(k, 5, 'the walk goes all the way round');
+  }
   b = at(35, 14, 0); ride(b, 300); assert(b.level === 0 && b.y < -9, 'nobody rides into the side of the ramp');
 }
 {                                                             // the people file: every pose and level of detail is where the index says
