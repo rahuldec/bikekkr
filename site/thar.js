@@ -1,10 +1,12 @@
-// How the player's Mahindra Thar drives: no graphics here, so test.mjs can run it in Node. It keeps the same numbers as the bike in bike.js, so cameras, dust and maps work for both.
+// How the player's Mahindra Thar and Alto K10 drive: no graphics here, so test.mjs can run it in Node. It keeps the same numbers as the bike in bike.js, so cameras, dust and maps work for both.
 import { springs } from './bike.js';
 export const RATIOS = [6.5, 12, 18, 25, 40], ENDS = [1.14, 0, -1.14], WIDE = .84;      // where each gear ends; the car touches things with three circles along its length
-const PULL = [1, .92, .84, .8, .78], BASE = 2.45;
+const PULL = [1, .92, .84, .8, .78];
+const THAR = { base: 2.45, wide: WIDE, tyre: .39, roll: .0085, settle: 4.5, rough: .06 }, ALTO = { base: 2.38, wide: .7, tyre: .281, roll: .0045, settle: 7, rough: .1 };      // the Alto is narrow and sits flat, but rough ground holds it back
 
 export function drive(b, input, walls, onRoad, dt) {
-  const before = b.speed, v = Math.abs(b.speed), locked = !!input.skid && v > 1.5, drag = .12 + v * (onRoad ? .028 : .06);
+  const { base: BASE, wide: WIDE, tyre, roll, settle, rough } = b.alto ? ALTO : THAR;
+  const before = b.speed, v = Math.abs(b.speed), locked = !!input.skid && v > 1.5, drag = .12 + v * (onRoad ? .028 : rough);
   b.shift = Math.max(0, b.shift - dt); if (b.gear < 4 && b.speed > RATIOS[b.gear]) { b.gear++; b.shift = .16; } else if (b.gear && b.speed < RATIOS[b.gear - 1] - 2) b.gear--;
   const back = input.brake > 0 && !!input.back && !input.throttle && b.speed <= 0; b.still = back ? b.still + dt : 0;      // brake still held after stopping: reverse
   if (b.speed < 0 || b.still > .25) b.speed = back ? Math.max(-5.5, b.speed - 3 * dt) : Math.min(0, b.speed + (input.throttle ? 8 : 2.5) * dt);
@@ -15,8 +17,8 @@ export function drive(b, input, walls, onRoad, dt) {
   b.slide += ((locked ? input.steer * .55 * Math.min(1, v / 8) : 0) - b.slide) * Math.min(1, dt * 4); if (Math.abs(b.slide) < .002) b.slide = 0;      // the handbrake lets the tail out
   b.skidding = v > 1.5 && (locked || b.speed > 9 && input.brake > .9);
   b.heading += (turn + b.slide * 1.5 * Math.min(1, v / 6)) * dt;
-  b.lean += (-b.speed * turn * .0085 - b.lean) * Math.min(1, dt * 4.5);      // a car rolls outwards
-  b.roll += b.speed * dt / .39;
+  b.lean += (-b.speed * turn * roll - b.lean) * Math.min(1, dt * settle);      // a car rolls outwards
+  b.roll += b.speed * dt / tyre;
 
   let knock = 0; const n = Math.max(1, Math.ceil(v * dt / .25));
   for (let i = 0; i < n; i++) {

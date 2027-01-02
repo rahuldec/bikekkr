@@ -20,7 +20,7 @@ export function effects(scene) {
       const rate = !grounded ? 0 : b.skidding ? 46 : dusty && b.speed > 2.5 ? Math.min(34, b.speed * 2.6) : 0; owed = Math.min(6, owed + rate * dt);
       while (owed > 1) { owed--; const back = b.speed * .25, smoke = b.skidding && !dusty ? 1 : 0; puff(x, y, .08, Math.sin(b.heading) * back, Math.cos(b.heading) * back, smoke ? .4 : .5, smoke ? 1 : 1.7, smoke, smoke ? .34 : Math.min(.6, .2 + b.speed * .03)); }
       if (b.skidding && grounded) {
-        for (const [k, o] of (b.car ? [-.77, .77] : [0]).entries()) {      // one line for a bike, two for a car
+        for (const [k, o] of (b.car ? b.alto ? [-.65, .65] : [-.77, .77] : [0]).entries()) {      // one line for a bike, two for a car
           const w = b.car ? .1 : .045, u = x + hy * o, v = y - hx * o, a = [u - hy * w, v + hx * w, u + hy * w, v - hx * w], was = last[k];
           if (was && Math.hypot(was[0] - a[0], was[1] - a[1]) > .12) { const i = mark++ % M; mp.set([was[0], .012, -was[1], was[2], .012, -was[3], a[0], .012, -a[1], a[2], .012, -a[3]], i * 12); mg.attributes.position.needsUpdate = true; last[k] = a; } else last[k] ??= a;
         }

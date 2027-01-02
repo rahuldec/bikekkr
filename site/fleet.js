@@ -6,6 +6,7 @@ import { loft } from './splendor.js';
 import { contact, footprint } from './ground.js';
 import { KINDS, LAMPS } from './drive.js';
 import { thar } from './jeep.js';
+import { alto } from './alto.js';
 
 const T = '#ffffff', INK = '#17181a', GLASS = '#1d2a31', CHROME = '#c9cdd0', both = f => [-1, 1].flatMap(f);
 
@@ -140,7 +141,7 @@ export function fleet(kit, scene, traffic, badge) {
   const board = badge('कुरुक्षेत्र - पिहोवा'); board.material.side = THREE.DoubleSide; const boards = make(board.geometry, board.material, traffic.count); boards.castShadow = false;
 
   const base = new THREE.Matrix4(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), pos = new THREE.Vector3(), size = new THREE.Vector3(1, 1, 1), ahead = new THREE.Vector3(), hue = new THREE.Color(), from = (l, t) => l[Math.floor(t * l.length)];
-  return { thar: colour => thar(kit, { make, gloss, cloth, clear, scene }, colour), force, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards, under, lamps], draw(camera, lit = false, dt = 0) {
+  return { thar: colour => thar(kit, { make, gloss, cloth, clear, scene }, colour), alto: colour => alto(kit, { make, gloss, cloth, clear, scene }, colour), force, tris: Object.fromEntries(Object.entries(LOOK).map(([k, l]) => [k, Math.round(l.reduce((s, p) => s + (p.g.index?.count ?? p.g.attributes.position.count) / 3, 0))])), riders, meshes: [...Object.values(LOOK).flat().map(p => p.mesh), ...wheels, boards, under, lamps], draw(camera, lit = false, dt = 0) {
     camera.getWorldDirection(ahead);
     for (const l of Object.values(LOOK)) for (const p of l) p.mesh.count = 0; for (const w of [...wheels, boards, under, beams, lamps]) w.count = 0; riders.length = 0;
     for (const v of traffic.list) for (const [i, [clip, h, back, off, base]] of (SEATS[v.kind] ?? []).entries()) {

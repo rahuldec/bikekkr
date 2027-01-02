@@ -1,6 +1,6 @@
 // Getting in and out, step by step: walk round to the door, open it, sit down, shut it; or swing a leg over the bike. No graphics here, so test.mjs can run it in Node.
 // Places are in the vehicle's own frame: metres to the right, metres forward, height.
-export const SEAT = v => v.car ? { stand: [1.5, .12], seat: [.36, -.2, .93], clip: 'bench', move: .75 } : { stand: [-.74, -.18], seat: [0, -.24, .8], clip: 'ride', move: .6 };
+export const SEAT = v => v.alto ? { stand: [1.3, .2], seat: [.35, -.12, .52], clip: 'bench', move: .75 } : v.car ? { stand: [1.5, .12], seat: [.36, -.2, .93], clip: 'bench', move: .75 } : { stand: [-.74, -.18], seat: [0, -.24, .8], clip: 'ride', move: .6 };
 export const spot = (v, [r, f]) => { const s = Math.sin(v.heading), c = Math.cos(v.heading); return [v.x + c * r + s * f, v.y - s * r + c * f]; };
 const near = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
