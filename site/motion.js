@@ -13,6 +13,12 @@ export const habit = (name, h, clock) => {
   const round = 13 + h * 11, t = clock + h * 97, turn = Math.floor(t / round), at = t - turn * round, pick = Math.abs(Math.sin(turn * 12.9898 + h * 311.7) * 43758.5453) % 1, all = name === 'police' ? ['back', 'hips', 'back', 'talk'] : name === 'elder' || name === 'farmer' ? ['back', 'talk', 'back', 'hips'] : name === 'granny' ? ['talk', 'hips'] : name === 'mother' || name === 'girl' ? ['talk', 'phone', 'phone', 'hips'] : ['phone', 'talk', 'hips', 'phone', 'back'], long = round * .55;
   return [all[Math.floor(pick * all.length)], ease(Math.max(0, Math.min(1, at / .9, (long - at) / .9)))];
 };
+// the same for someone on a bench: [which, how much of it, how much they attend to the neighbour]. mate: { side: 1 right, -1 left; seed, the same for both; first }. Two on a bench talk in turns, and now and then do something of their own
+export const seated = (name, h, clock, mate) => {
+  const s = mate ? mate.seed : h, round = 11 + s * 6, t = clock + s * 97, turn = Math.floor(t / round), at = t - turn * round, talk = !!mate && ((turn % 5) + 5) % 5 < 4, mine = talk && (turn % 2 === 0) === mate.first, pick = Math.abs(Math.sin(turn * 12.9898 + h * 311.7) * 43758.5453) % 1;
+  const own = name === 'elder' || name === 'farmer' || name === 'hero' ? ['lean', 'rest', ''] : name === 'granny' ? ['rest', ''] : name === 'mother' ? ['rest', 'read', ''] : name === 'girl' ? ['read', 'read', 'rest', ''] : ['lean', 'read', 'rest', 'lean', ''], what = talk ? mine ? mate.side > 0 ? 'chat' : 'tell' : '' : own[Math.floor(pick * own.length)], k = ease(Math.max(0, Math.min(1, at / 1.4, (round - at) / 1.4)));
+  return [what || 'rest', what ? k : 0, talk ? k : 0];
+};
 // how much of a whole step is taken at a speed: slow steps are short ones. game.js counts the steps with it too
 export const stepping = v => { const t = Math.min(1, v / .35); return t * t * (3 - 2 * t) * Math.min(1, .5 + .5 * v / 1.15); };
 const PI = Math.PI, ease = t => t * t * (3 - 2 * t);

@@ -53,6 +53,7 @@ function running(joints, all, clips) {
   }
   standing(joints, loose, all, clips.idle); return { stride: walking(joints, loose, all, clips, first / n), still: first / n + .33 };      // still: when in the walk the feet pass each other
 }
+export const BREATH = 12;                                     // rows a second for idle and aarti
 // standing at ease: the weight goes slowly from one leg to the other and the other knee gives, the chest fills twice, the head looks about a little
 function standing(joints, body, all, [at, n]) {
   const { J, Q, X, joint, point, reach, cells, write } = body, D = Math.PI / 180, w = BONES * 12, v = (x, y, z) => new THREE.Vector3(x, y, z), e = new THREE.Euler(0, 0, 0, 'YXZ'), far = joints.sari ? .6 : 1;
@@ -94,6 +95,30 @@ function walking(joints, body, all, clips, first) {
   return long;
 }
 
+// on a bench, all from the one recorded pose: sit is a long quiet loop (breath, weight from side to side, a foot put elsewhere, tapping toes), the others are what seated() in motion.js mixes in.
+// back: how far the spine tips forward, turn: towards the neighbour (left is plus), hands and feet: how far from where they were recorded, as [left, right]
+const SITS = { sit: 96, lean: 24, rest: 24, read: 24, chat: 60, tell: 60 };
+export const SLOW = BREATH / 2;                               // rows a second for sit
+function sitting(joints, all, clips) {
+  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils, body = poser({ joints }), { J, Q, X, joint, point, reach, cells, write } = body, w = BONES * 12, v = (x, y, z) => new THREE.Vector3(x, y, z), e = new THREE.Euler(0, 0, 0, 'YXZ'), R = new THREE.Quaternion(), size = J[4].y / 1.581, far = joints.sari ? .45 : 1, bump = (t, a, b) => { const k = Math.max(0, Math.min(1, (t - a) * 9, (b - t) * 9)); return k * k * (3 - 2 * k); };
+  const rec = [...Array(w)].map((_, i) => fromHalfFloat(all[clips.bench[0] * w + i])), was = J.map((_, b) => { const c = rec.slice(b * 12, b * 12 + 12); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(...c, 0, 0, 0, 1)); }), at = J.map((j, b) => v(...[0, 1, 2].map(r => rec[b * 12 + r * 4] * j.x + rec[b * 12 + r * 4 + 1] * j.y + rec[b * 12 + r * 4 + 2] * j.z + rec[b * 12 + r * 4 + 3]))).map(p => p.add(v(0, 0, .1)));      // the recorded one sits too far back: its shins went through the edge of the seat
+  for (const [clip, n] of Object.entries(SITS)) for (let i = 0; i <= n; i++) {
+    const t = i / n, a = t * 2 * Math.PI, sit = clip === 'sit', says = clip === 'chat' ? -1 : clip === 'tell' ? 1 : 0, air = Math.sin(sit ? 4 * a : a), over = sit ? Math.tanh(2 * Math.sin(a + .6)) : 0, calm = .012 * Math.sin(a + 1);
+    const back = { lean: .56, rest: -.17, read: .1, chat: .05, tell: .05 }[clip] ?? .02 * Math.sin(a), turn = says * (.2 + .03 * Math.sin(a)) + (sit ? .05 * Math.sin(a + 2) : 0);
+    const shown = says && (s => s === says ? null : [-.04 + .05 * Math.sin(a), .13 + .05 * Math.sin(2 * a) + .03 * Math.sin(3 * a), .03 + .04 * Math.cos(2 * a)]);      // the hand away from the neighbour does the talking
+    const hand = s => says ? shown(s) ?? [0, 0, 0] : clip === 'lean' ? [-.125, -.03, .115 + calm] : clip === 'rest' ? [-.11, .0, -.075] : clip === 'read' ? s < 0 ? [-.1, .12 + calm * .5, .0] : [-.03, 0, 0] : [-.03 * bump(t, s > 0 ? .1 : .55, s > 0 ? .5 : .9), .004 * air, -.05 * bump(t, s > 0 ? .1 : .55, s > 0 ? .5 : .9)];
+    const foot = s => clip === 'rest' ? [s > 0 ? -.02 : .01, 0, s > 0 ? .085 : .03] : clip === 'lean' ? [.02, 0, s > 0 ? -.09 : -.02] : clip === 'read' ? [-.02, 0, s > 0 ? -.05 : .02] : sit ? (k => [-.03 * k, .035 * (bump(t, s > 0 ? .06 : .5, s > 0 ? .3 : .74) * 4 * k * (1 - k)), (s > 0 ? .07 : -.08) * k])(bump(t, s > 0 ? .12 : .56, s > 0 ? .5 : .96)) : [0, 0, s * says * .05];
+    const spun = (b, x, y, z = 0) => Q[b].copy(was[b]).premultiply(R.setFromEuler(e.set(x, y, z)));
+    X[0].copy(at[0]); X[0].x += .012 * over; spun(0, back * .35, turn * .15, -.03 * over); joint(1); spun(1, back * .75 - .008 * air, turn * .5, .01 * over); joint(2); spun(2, back - .016 * air, turn, .035 * over); joint(3); spun(3, back * .5, turn * 1.2, .015 * over); joint(4); spun(4, back * .1 + (sit ? .03 * Math.sin(a + 2) : says ? .05 * Math.sin(3 * a) : 0), turn * 1.3 + (sit ? .08 * Math.sin(a) : 0), says * .03);
+    for (const [c, s] of [[5, 1], [13, -1]]) {
+      const held = (b, to) => { const way = to.clone().sub(X[b]).normalize(); Q[b].copy(was[b]); const d = J[b + 1].clone().sub(J[b]).applyQuaternion(was[b]).normalize(); Q[b].premultiply(R.setFromUnitVectors(d, way)); }, put = ([x, y, z], b) => at[b].clone().add(v(x * s, y, z).multiplyScalar(size));      // bones keep the twist they were recorded with
+      joint(c); spun(c, back * .8, turn, s * .014 * air); joint(c + 1); reach(c + 1, put(hand(s), c + 3), v(s * .8, -.7, clip === 'lean' ? .1 : -.5)); { const elbow = X[c + 2].clone(), wrist = X[c + 3].clone(); held(c + 1, elbow); held(c + 2, wrist); } Q[c + 3].copy(was[c + 2]).invert().multiply(was[c + 3]).premultiply(Q[c + 2]);
+      const [fx, fy, fz] = foot(s), tap = sit ? .16 * Math.max(0, Math.sin(a * 24)) * bump(t, s > 0 ? .55 : .1, s > 0 ? .72 : .24) : 0; joint(c + 4); reach(c + 4, put([fx, fy, fz * far], c + 6), v(s * .25, .6, 1)); { const knee = X[c + 5].clone(), ankle = X[c + 6].clone(); held(c + 4, knee); held(c + 5, ankle); } spun(c + 6, -tap, 0); joint(c + 7); spun(c + 7, -tap, 0);
+    }
+    write(); for (let c = 0; c < w; c++) all[(clips[clip][0] + i) * w + c] = toHalfFloat(cells[c]);
+  }
+}
+
 // a police officer is the clerk in khaki, with a cap and a belt that move with him. Ring by ring: height, middle z, half width, half depth, then the cell of colour (see police.webp)
 const KIT = [[4, [[1.6, .046, .087, .112, 4], [1.632, .046, .088, .114, 4], [1.633, .046, .087, .113, 0], [1.672, .042, .099, .122, 0], [1.694, .044, .092, .114, 0], [1.704, .046, .03, .04, 0], [1.705, .046, .001, .001, 0]]], [0, [[.955, .032, .001, .001, 1], [.955, .032, .188, .143, 1], [.995, .035, .185, .145, 1], [.995, .035, .001, .001, 1]]]];
 function uniform(g) {
@@ -111,7 +136,6 @@ function uniform(g) {
 
 // clips are recorded a few poses a second; this fills in poses between them along a curve, so nobody moves in little jerks
 const FINER = { walk: 2, idle: 8, aarti: 4 };
-export const BREATH = 12;                                     // rows a second for idle and aarti
 
 // the aarti, joint by joint: a lamp swung round in the right hand and a bell shaken in the left; clapping; both arms thrown up. Returns where the lamp hand is, in the person's own frame
 const RITES = { arti: 48, clap: 12, jai: 1, talk: 60, phone: 24, hips: 24, back: 24 };
@@ -158,12 +182,12 @@ function rounder(g) {
 export async function loadFolk(base = './people/') {
   const got = async (f, as) => { const r = await fetch(base + f); if (!r.ok) throw Error(f + ' ' + r.status); return r[as](); };
   const [info, bin] = await Promise.all([got('people.json', 'json'), fetch(base + 'people.bin.gz').then(r => { if (!r.ok) throw Error('people.bin.gz ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })]), pics = new THREE.TextureLoader().setPath(base), clips = {}, people = {}, faces = await pics.loadAsync('faces.webp'); faces.flipY = false; faces.anisotropy = 8;
-  let row = 0; for (const [k, [, n]] of Object.entries(info.clips)) { const m = n * (FINER[k] ?? 1); clips[k] = [row, m]; row += m + 1; } clips.run = [row, RUNS]; row += RUNS + 1; for (const [k, n] of Object.entries(RITES)) { clips[k] = [row, n]; row += n + 1; }            // one extra row: the first frame again, so clips loop smoothly
+  let row = 0; for (const [k, [, n]] of Object.entries(info.clips)) { const m = n * (FINER[k] ?? 1); clips[k] = [row, m]; row += m + 1; } clips.run = [row, RUNS]; row += RUNS + 1; for (const [k, n] of [...Object.entries(RITES), ...Object.entries(SITS)]) { clips[k] = [row, n]; row += n + 1; }            // one extra row: the first frame again, so clips loop smoothly
   await Promise.all(Object.entries(info.people).map(async ([name, p]) => {
     const map = await pics.loadAsync(name + '.webp'); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
     const from = new Uint16Array(bin, p.anim, p.frames * BONES * 12), w = BONES * 12, all = new Uint16Array(row * w);
     for (const [k, [at, n]] of Object.entries(info.clips)) if (FINER[k]) finer(from.subarray(at * w), w, n, FINER[k], THREE.DataUtils.fromHalfFloat, (i, c, x) => { all[(clips[k][0] + i) * w + c] = THREE.DataUtils.toHalfFloat(x); }); else for (let i = 0; i <= n; i++) all.set(from.subarray((at + i % n) * w, (at + i % n + 1) * w), (clips[k][0] + i) * w);
-    const gait = running(Object.assign(p.joints, { sari: name === 'mother' || name === 'granny' }), all, clips), lamp = rites(p.joints, all, clips);
+    const gait = running(Object.assign(p.joints, { sari: name === 'mother' || name === 'granny' }), all, clips), lamp = rites(p.joints, all, clips); sitting(p.joints, all, clips);
     const bones = new THREE.DataTexture(all, BONES * 3, row, THREE.RGBAFormat, THREE.HalfFloatType); bones.minFilter = bones.magFilter = THREE.LinearFilter; bones.needsUpdate = true;
     people[name] = { ...gait, lamp, joints: p.joints, map, faces, name, tone: p.tone, eye: p.eye, palm: p.palm, prays: [clips.pray[0], clips.floorpray[0], clips.clap[0], clips.clap[0] + clips.clap[1]], where: info.faces, bones, rows: row, lods: p.lods.map(l => {
       const g = new THREE.BufferGeometry(), put = (k, A, at, size, norm) => g.setAttribute(k, new THREE.BufferAttribute(new A(bin, at, l.n * size), size, norm));

@@ -359,3 +359,9 @@ console.log('hindi ok');
   const deep = b => b.d === .5 && b.tone === 'trim'; assert(many.flat().some(deep)); assert(![...Array(60).keys()].some(n => make(n, { free: () => false }).some(deep)), 'no balcony into a neighbour'); assert(![...Array(60).keys()].some(n => make(n, { signed: () => true }).some(b => deep(b) && b.lo < 4)), 'nor through a shop board');
   assert([...Array(60).keys()].reduce((n, i) => n + make(i, { few: true }).length, 0) < many.flat().length * .7); console.log('houses ok');
 }
+{ // on a bench: every movement fades in and out, two neighbours never talk at once, and both do talk
+  const { seated } = await import('./site/motion.js'), two = [{ side: 1, seed: .37, first: true }, { side: -1, seed: .37, first: false }], spoke = [0, 0], did = new Set(); let last = null;
+  for (let t = 0; t < 400; t += 1 / 30) { const now = two.map((m, i) => seated('clerk', .2 + i * .5, t, m)), one = seated('boy', .6, t, null), all = [...now, one]; all.forEach(([, k, heed], i) => { assert(k >= 0 && k <= 1 && (!last || Math.abs(k - last[i][1]) < .05 && Math.abs(heed - last[i][2]) < .05), 'a sitter jumps'); if (last && k > .01 && last[i][1] > .01) assert(all[i][0] === last[i][0], 'changed halfway'); }); last = all; did.add(one[0]);
+    const talks = now.map(([w, k]) => (w === 'chat' || w === 'tell') && k > 0); assert(!(talks[0] && talks[1]), 'both talk at once'); talks.forEach((y, i) => { spoke[i] += y; }); }
+  assert(spoke[0] > 1000 && spoke[1] > 1000 && did.size > 1); console.log('sitting ok');
+}

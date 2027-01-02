@@ -53,7 +53,7 @@ export function hands(p, lods) {
 }
 
 // how tightly the hands are shut in each movement: 0 flat, 1 a fist
-const GRIPS = { idle: .3, walk: .34, run: .68, bench: .25, talk: .16, phone: .42, hips: .35, back: .5, pray: 0, floorpray: 0, clap: 0, arti: .95, jai: .1, aarti: .8, ride: .8, drive: .8 };
+const GRIPS = { idle: .3, sit: .25, lean: .35, rest: .3, read: .42, chat: .16, tell: .16, walk: .34, run: .68, bench: .25, talk: .16, phone: .42, hips: .35, back: .5, pray: 0, floorpray: 0, clap: 0, arti: .95, jai: .1, aarti: .8, ride: .8, drive: .8 };
 export const grips = clips => `float grip(float r) { ${Object.entries(GRIPS).map(([k, g]) => `if (r >= ${clips[k][0]}. && r <= ${clips[k][0] + clips[k][1]}.) return ${g.toFixed(2)};`).join(' ')} return .3; }`;
 // g: the grip. Loose hands are never quite still
 export const FINGER = `attribute vec4 digit; uniform vec4 knuckle[5]; uniform vec3 ahead[5], curl[5]; uniform float shut, beat;

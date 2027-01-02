@@ -1,10 +1,10 @@
 // How people, cows and dogs look while they move. walk.js decides where they go; the graphics card swings the limbs.
 import * as THREE from 'three';
 import { cow, dog, tinted } from './street.js';
-import { now, BREATH, MEN, STRIDE, WOMEN, stills, troupe } from './folk.js';
+import { now, BREATH, MEN, SLOW, STRIDE, WOMEN, stills, troupe } from './folk.js';
 import { deck } from './plots.js';
 import { COW } from './walk.js';
-import { habit, outfit, PARTS } from './motion.js';
+import { habit, outfit, PARTS, seated } from './motion.js';
 
 const COATS = ['#7f6b55', '#8e7c66', '#6d5743', '#9c8d79', '#5c4838', '#262120', '#7f6b55', '#d6cfc2'], HIDES = ['#c6bfb4', '#b9b0a2', '#8a857f', '#85573a', '#cdc8c0'], PLAIN = ['#f3efe4', '#d9e4ee', '#e6cf9a', '#c9b79a', '#b9c7d6', '#c9744a', '#8b9a72'], SARIS = ['#c8324a', '#d9822b', '#2f7f78', '#7a3f8f', '#e0b52f', '#d4567f', '#3f6fb0'];
 const DYES = { boy: ['#d9e4ee', '#7f9cc4', '#e8dcc0', '#b8574a', '#7a9a86', '#8d92a0'], clerk: ['#e4e4dc', '#b9c7d6', '#c9d2c0', '#d8b89a'], kurta: PLAIN, farmer: ['#f3efe4', '#ece4d2', '#dfe3e2'], elder: PLAIN, police: ['#ffffff', '#fbfaf6', '#f6f4ee'], bather: ['#e9862a', '#f4f0e6', '#c4283a'], girl: SARIS, mother: SARIS, granny: ['#f0ebe0', '#d8d3e0', '#c9b79a', '#b9c7c0', '#d7a07a'] };
@@ -88,10 +88,12 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
   const who = a => { const all = a.kind === 'man' ? MEN : a.kind === 'woman' ? WOMEN : [a.kind], k = a.look * all.length, name = all[Math.floor(k)], hues = DYES[name]; return [name, a.dye ?? hues[Math.floor(k % 1 * hues.length)]]; };
   let clock = 0, lapse = 0; const self = (a, name) => a.self ??= outfit(name, a.look);
   // where the eyes go: now and then to you when you are near, or else round about; down to the telephone
-  const glance = (a, heading, phone) => {
+  const glance = (a, heading, phone, mate, heed = 0) => {
     const x = eye.x - a.x, y = -eye.z - a.y, d = Math.hypot(x, y), side = Math.atan2(x, y) - heading, to = Math.atan2(Math.sin(side), Math.cos(side)), sees = d < 8 && Math.abs(to) < 1.25 && (a.stare > 0 || Math.sin(clock * .31 + a.self.habit * 40) > .15), wander = Math.sin(clock * .43 + a.self.habit * 60) * Math.sin(clock * .19 + a.self.habit * 25), k = Math.min(1, lapse * 3.2);
-    const yaw = (sees ? Math.max(-.85, Math.min(.85, to)) : wander * .6) * (1 - phone) + phone * .1, nod = phone * .42 + (sees ? 0 : .05 * Math.sin(clock * .27 + a.self.habit * 33)); a.yaw = (a.yaw ?? yaw) + (yaw - (a.yaw ?? yaw)) * k; a.nod = (a.nod ?? nod) + (nod - (a.nod ?? nod)) * k; return [-a.yaw, a.nod];
+    const yaw = (sees ? Math.max(-.85, Math.min(.85, to)) : wander * .6) * (1 - phone) * (1 - heed) + phone * .1 + (mate ? mate.side * .8 * heed * (.75 + .25 * Math.sin(clock * .8 + a.self.habit * 20)) : 0), nod = phone * .42 + (sees ? 0 : .05 * Math.sin(clock * .27 + a.self.habit * 33)) + .09 * heed * Math.max(0, Math.sin(clock * 5)) * Math.max(0, Math.sin(clock * .9 + a.self.habit * 9)); a.yaw = (a.yaw ?? yaw) + (yaw - (a.yaw ?? yaw)) * k; a.nod = (a.nod ?? nod) + (nod - (a.nod ?? nod)) * k; return [-a.yaw, a.nod];
   };
+  // who else is on this bench
+  const mate = a => { if (a.mate !== undefined) return a.mate; const o = stills.find(o => o !== a && o.clip === 'bench' && Math.hypot(o.x - a.x, o.y - a.y) < 1.1); if (!o) return a.mate = null; const to = Math.atan2(o.x - a.x, o.y - a.y) - a.heading; return a.mate = { side: Math.sign(Math.sin(to)), seed: (a.look + o.look) % 1, first: a.look > o.look }; };
   const [WALK, STEPS] = clips.walk, REACH = lite ? 70 : 140;
   return { meshes: [...look.meshes, ...beasts.map(l => l.mesh)], draw(camera) { now.value = performance.now() / 1000 % 5000;
     camera.getWorldDirection(ahead); eye.copy(camera.position); look.clear(); lapse = Math.max(0, Math.min(.1, crowd.clock - clock)); clock = crowd.clock; for (const l of beasts) l.mesh.count = 0; const seen = [];
@@ -109,7 +111,7 @@ export function peopleLook(scene, crowd, folk, lite, riders = []) {
     }
     for (const [d, a] of seen.sort((a, b) => a[0] - b[0])) {                                          // the nearest get the most detail
       const [name, dye] = who(a), level = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2, sway = a.sway ?? a.look * 50, me = self(a, name);
-      if (a.clip === 'bench') { look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, clips.bench[0], 0, 0, 0, me, me.worn & ~(PARTS.bag | PARTS.backpack), ...glance(a, a.heading, 0)); continue; }
+      if (a.clip === 'bench') { const by = mate(a), [at, n] = clips.sit, [what, much, heed] = seated(name, me.habit, clock, by), [b, m] = clips[what], phone = what === 'read' ? much : 0; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (clock * SLOW + sway * 7) % n, b + (clock * BREATH + sway) % m, much, 0, me, (me.worn & ~(PARTS.bag | PARTS.backpack)) + (phone > .35 ? PARTS.phone : 0), ...glance(a, a.heading, phone, by, heed)); continue; }
       if (a.clip === 'idle' && !a.mix?.[1]) { const [at, n] = clips.idle, [what, much] = habit(name, me.habit, clock), [b, m] = clips[what], phone = what === 'phone' ? much : 0; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (clock * BREATH + sway) % n, b + (clock * BREATH + sway) % m, much, 0, me, me.worn + (phone > .35 ? PARTS.phone : 0), ...glance(a, a.heading, phone)); continue; }
       if (a.clip) { const [at, n] = clips[a.clip], to = a.mix?.[1] ? a.mix : null; look.add(name, level, a.x, a.h, a.y, a.heading, a.size, dye, at + (n > 1 ? a.beat !== undefined ? a.beat * n : (crowd.clock * BREATH + sway) % n : 0), to ? clips[to[0]][0] : 0, to ? to[1] : 0, 0, me, me.worn & ~(PARTS.bag | PARTS.backpack | PARTS.topi)); continue; }
       const stride = folk.people[name].stride * a.size, [at, n] = clips.idle;                         // walk.js counts 1.366 m a cycle; the feet must not slide

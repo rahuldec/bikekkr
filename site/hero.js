@@ -1,7 +1,7 @@
 // The player on foot: a skeleton worked out afresh for every picture, so any movement can melt into any other, with a head that looks where you look.
 import * as THREE from 'three';
-import { BREATH, posed } from './folk.js';
-import { stepping } from './motion.js';
+import { BREATH, posed, SLOW } from './folk.js';
+import { seated, stepping } from './motion.js';
 import { runs } from './people.js';
 import { contact, footprint } from './ground.js';
 
@@ -38,9 +38,10 @@ export function hero(folk, scene) {
     // p: the player (see foot.js); dt; look: map heading the eyes should turn to
     draw(p, dt, look) {
       clock += dt; const pace = p.pace = (p.pace ?? 0) + (runs(p.speed) - (p.pace ?? 0)) * (1 - Math.exp(-dt * 9)); if (!p.speed && !p.swim) p.cycle = person.still; const stand = () => row(clips.idle[0] + clock * BREATH % clips.idle[1]), step = () => row(clips.walk[0] + p.cycle % 1 * clips.walk[1]);
+      const sits = () => { const [what, much] = seated('hero', .3, clock), [b, m] = clips[what]; return mix(row(clips.sit[0] + clock * SLOW % clips.sit[1]), much && row(b + clock * BREATH % m), much); };
       const now = p.swim ? 'swim' : p.air ? p.rise > 0 ? p.speed > 2.4 ? 'stride' : 'leap' : 'drop' : p.clip ?? p.sit?.clip ?? (p.land > 0 ? 'land' : 'go');
       if (now !== key) { from = last; k = 0; span = FADE[now] ?? .3; key = now; }
-      const go = Math.min(1, p.speed / .8), part = stepping(p.speed), goal = now === 'swim' ? swims(p.cycle, go) : one[now] ? now === 'land' ? mix(p.speed > .55 ? mix(step(), row(clips.run[0] + p.cycle % 1 * clips.run[1]), pace) : stand(), one.land, p.thud * Math.min(1, p.land / .2)) : one[now] : now === 'go' ? p.speed > .03 ? mix(stand(), mix(step(), pace && row(clips.run[0] + p.cycle % 1 * clips.run[1]), pace), part) : mix(stand(), row(clips.walk[0] + (person.still + shuffle) % 1 * clips.walk[1]), turning * .4) : held(now);
+      const go = Math.min(1, p.speed / .8), part = stepping(p.speed), goal = now === 'swim' ? swims(p.cycle, go) : one[now] ? now === 'land' ? mix(p.speed > .55 ? mix(step(), row(clips.run[0] + p.cycle % 1 * clips.run[1]), pace) : stand(), one.land, p.thud * Math.min(1, p.land / .2)) : one[now] : now === 'go' ? p.speed > .03 ? mix(stand(), mix(step(), pace && row(clips.run[0] + p.cycle % 1 * clips.run[1]), pace), part) : mix(stand(), row(clips.walk[0] + (person.still + shuffle) % 1 * clips.walk[1]), turning * .4) : now === 'bench' && !p.clip ? sits() : held(now);
       k = Math.min(1, k + dt / span); last = from ? mix(from, goal, ease(k)) : goal; if (k === 1) from = null; out.set(last);
       const turn = Math.atan2(Math.sin(p.heading - was[0]), Math.cos(p.heading - was[0])) / Math.max(dt, .004), push = (p.speed - was[1]) / Math.max(dt, .004), soft = 1 - Math.exp(-dt * 8), free = now === 'go'; was = [p.heading, p.speed];
       const spin = free && p.speed < .3 ? Math.min(1, Math.abs(turn) / 2.5) : 0; turning += (spin - turning) * (1 - Math.exp(-dt * 7)); shuffle = turning < .02 ? 0 : shuffle + Math.min(Math.abs(turn), 6) * dt * .3;      // small steps to turn on the spot
