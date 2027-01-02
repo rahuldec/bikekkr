@@ -10,12 +10,23 @@ export class Crowd {
       this.keep(o);
     }
   }
-  keep(o) { const k = Math.floor(o.x / 100) + ',' + Math.floor(o.y / 100); (this.cells.get(k) ?? this.cells.set(k, []).get(k)).push(o); }
+  // where a cow likes to lie: near the edge of the road by her home, along it, so that one lane stays open; never at a junction
+  bed(a) {
+    const t = this.traffic, n = t.lines.nearest(a.home[0], a.home[1], 12); a.bed = a.home; if (!n || n.line[4].w < 5) return;
+    const { a: p, b: q, w } = n.line[4], [dx, dy] = t.dir(p, q), side = Math.sign((a.home[0] - n.x) * -dy + (a.home[1] - n.y) * dx) || 1, o = side * (w / 2 - .95), way = a.look < .5 ? 1 : -1, slant = (a.look * 7 % 1 - .5) * .7;
+    for (const k of [-12, 12, -18, 18, -5, 5]) {
+      const x = n.x + dx * k - dy * o, y = n.y + dy * k + dx * o, r = t.lines.nearest(x, y, 7); if (!r || r.d > r.line[4].w / 2 - .8 || this.walls.nearest(x, y, 1.3)) continue;
+      if (t.next.some((e, i) => e.length > 2 && Math.hypot(t.X[i] - x, t.Y[i] - y) < 11) || [...this.cells.values()].some(l => l.some(c => c.bed && c !== a && Math.hypot(c.bed[0] - x, c.bed[1] - y) < 3.2))) continue;
+      const hx = way * dx, hy = way * dy; a.bed = [x, y, hx * Math.cos(slant) - hy * Math.sin(slant), hx * Math.sin(slant) + hy * Math.cos(slant)]; return;
+    }
+  }
+  lie(a, time) { [a.x, a.y, a.hx, a.hy] = a.bed; a.fx = a.hx; a.fy = a.hy; a.goal = null; a.sit = a.timer = time; a.down = 1; a.speed = 0; a.road = this.lane(a.x, a.y); }
+  keep(o) { if (o.kind === 'cow') { this.bed(o); if (this.rnd() < .75) this.lie(o, 20 + this.rnd() * 90); } const k = Math.floor(o.x / 100) + ',' + Math.floor(o.y / 100); (this.cells.get(k) ?? this.cells.set(k, []).get(k)).push(o); }
   settle({ kind, x, y, heading, ...more }) { const o = this.make(kind, x, y, Math.sin(heading), Math.cos(heading)); Object.assign(o, more, { home: [x, y, o.hx, o.hy] }); this.keep(o); this.scan = 0; return o; }
   leave(a) { for (const list of [this.walkers, this.list, ...this.cells.values()]) { const i = list.indexOf(a); if (i >= 0) list.splice(i, 1); } }      // got on, or went home
   make(kind, x, y, hx, hy) {
     const cow = kind === 'cow', dog = kind === 'dog', r = this.rnd;
-    return { kind, chase: 0, rest: r() * 12, yap: 0, down: 0, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : dog ? .9 : .5, W: cow ? .7 : dog ? .3 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow || dog ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0, stare: 0, met: r() * 6, scare: false };
+    return { kind, sit: 0, chase: 0, rest: r() * 12, yap: 0, down: 0, x, y, hx, hy, fx: hx, fy: hy, solid: true, L: cow ? 2.2 : dog ? .9 : .5, W: cow ? .7 : dog ? .3 : .5, r: cow ? .6 : .3, speed: 0, pace: cow ? .55 + r() * .3 : 1.05 + r() * .5, size: cow || dog ? .85 + r() * .2 : r() < .1 ? .74 : .93 + r() * .13, look: r(), phase: r() * 6, sway: r() * 9, timer: r() * 9, goal: null, run: 0, nag: 0, wait: 0, turn: r() < .5 ? 1 : -1, stuck: 0, tick: Math.floor(r() * 8), road: false, mx: x, my: y, moved: 0, stare: 0, met: r() * 6, scare: false };
   }
   lane(x, y) { const n = this.traffic.lines.nearest(x, y, 7); return !!n && n.d < n.line[4].w / 2 - .1; }      // on the carriageway?
   spot(a) { const t = this.traffic, [dx, dy] = t.dir(a.from, a.to), o = a.side * (a.w / 2 + 1); return [t.X[a.to] - dy * o, t.Y[a.to] + dx * o]; }
@@ -71,8 +82,9 @@ export class Crowd {
       else if (a.stare > 0 && !cow && !a.road) { a.fx = me.x - a.x; a.fy = me.y - a.y; }
       else {
         if (cow) {
-          if (a.nag > 5) { a.goal = [a.home[0], a.home[1]]; a.timer = 14; a.nag = 0; a.hurry = 1.7; if (Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 2) a.goal = [a.x + (a.y - me.y) * .6 + a.turn * 3, a.y - (a.x - me.x) * .6]; }
-          else if (a.timer < 0) { const go = !a.goal && this.rnd() < .6, t = this.rnd() * 6.283, r = 3 + this.rnd() * 11; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 16 : 6 + this.rnd() * 16; a.hurry = 1; }
+          a.sit -= dt; if (a.nag > (a.down > .5 ? 7 : 5)) { a.sit = 0; a.tired = false; a.goal = [a.home[0], a.home[1]]; a.timer = 14; a.nag = 0; a.hurry = 1.7; if (Math.hypot(a.x - a.home[0], a.y - a.home[1]) < 2) a.goal = [a.x + (a.y - me.y) * .6 + a.turn * 3, a.y - (a.x - me.x) * .6]; }
+          else if (a.timer < 0 && !a.goal && this.rnd() < .5) { a.goal = [a.bed[0], a.bed[1]]; a.tired = true; a.timer = 45; a.hurry = 1; }      // time to lie down
+          else if (a.timer < 0) { a.tired = false; const go = !a.goal && this.rnd() < .6, t = this.rnd() * 6.283, r = 3 + this.rnd() * 11; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 16 : 6 + this.rnd() * 16; a.hurry = 1; }
         } else if (dog) {
           if (a.timer < 0) { const go = !a.goal && this.rnd() < .5, t = this.rnd() * 6.283, r = 2 + this.rnd() * 9; a.goal = go ? [a.home[0] + Math.sin(t) * r, a.home[1] + Math.cos(t) * r] : null; a.timer = go ? 14 : 8 + this.rnd() * 20; a.hurry = 1; }
         } else if (a.home) {
@@ -85,23 +97,24 @@ export class Crowd {
         }
         if (a.goal) {
           gx = a.goal[0] - a.x; gy = a.goal[1] - a.y; const d = Math.hypot(gx, gy); want = a.pace * (cow || dog ? a.hurry ?? 1 : a.road ? 1.35 : 1);
-          if (d < (a.home ? .35 : .9)) { if (a.home) { a.goal = null; want = 0; } else if (a.via) { a.via = false; a.goal = this.spot(a); } else this.next(a); }
+          if (d < (a.home ? .35 : .9)) { if (a.home) { a.goal = null; want = 0; if (a.tired) { a.tired = false; a.sit = a.timer = 40 + this.rnd() * 80; a.fx = a.bed[2]; a.fy = a.bed[3]; } } else if (a.via) { a.via = false; a.goal = this.spot(a); } else this.next(a); }
           else { gx /= d; gy /= d; }
           if (want && !cow && !a.road && a.tick % 4 === 0) { a.edge = this.lane(a.x + gx * .8, a.y + gy * .8); }
           if (want && !cow && !a.road && a.edge) { if (a.wait < 7 ? !this.clear(a, 3.4, me) : !this.clear(a, 1.9, me)) { a.wait += dt; want = 0; a.fx = gx; a.fy = gy; } else a.wait = 0; }
         }
       }
+      if (cow) { const low = a.sit > 0 && !a.speed && a.hx * a.fx + a.hy * a.fy > .9; a.down = Math.max(0, Math.min(1, a.down + (low ? dt : -dt) / 2.4)); a.W = a.down > .5 ? 1 : .7; if (a.down) want = 0; }      // down on her knees first; she has to be up again before she can walk
       if (want) {                                             // slide round walls, poles and parked things
-        const hit = this.walls.nearest(a.x, a.y, a.r + .45);
-        if (hit && hit.d > 0) { const nx = (a.x - hit.x) / hit.d, ny = (a.y - hit.y) / hit.d, into = -(gx * nx + gy * ny); if (into > 0) { const along = -gx * ny + gy * nx; if (Math.abs(along) > .35 && a.stuck < 1) a.turn = Math.sign(along); gx += nx * into * 1.15 - ny * a.turn * into; gy += ny * into * 1.15 + nx * a.turn * into; const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l; } }
+        const o = cow ? .95 * a.size : 0, px = a.x + a.hx * o, py = a.y + a.hy * o, hit = this.walls.nearest(px, py, a.r + .45);      // a cow leads with her head
+        if (hit && hit.d > 0) { const nx = (px - hit.x) / hit.d, ny = (py - hit.y) / hit.d, into = -(gx * nx + gy * ny); if (into > 0) { const along = -gx * ny + gy * nx; if (Math.abs(along) > .35 && a.stuck < 1) a.turn = Math.sign(along); gx += nx * into * 1.15 - ny * a.turn * into; gy += ny * into * 1.15 + nx * a.turn * into; const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l; } }
         a.fx = gx; a.fy = gy; a.moved += dt;
         if (a.moved > 1.6) { if (Math.hypot(a.x - a.mx, a.y - a.my) < .4 * want) { a.stuck++; a.turn *= -1; if (a.stuck > 3) { a.stuck = 0; if (a.home) a.goal = null; else { [a.from, a.to] = [a.to, a.from]; a.side *= -1; a.via = false; a.goal = this.spot(a); } } } else a.stuck = 0; a.mx = a.x; a.my = a.y; a.moved = 0; }
       }
-      const cross = a.hx * a.fy - a.hy * a.fx, dot = a.hx * a.fx + a.hy * a.fy, swing = Math.max(-1, Math.min(1, Math.atan2(cross, dot) * Math.min(a.run > 0 ? 25 : 6, 1 / Math.max(dt, .001)) / (cow ? 1.1 : a.run > 0 ? 14 : 5))) * (cow ? 1.1 : a.run > 0 ? 14 : 5) * dt, c = Math.cos(swing), s = Math.sin(swing);
-      if (a.fx || a.fy) [a.hx, a.hy] = [a.hx * c - a.hy * s, a.hx * s + a.hy * c];
+      const cross = a.hx * a.fy - a.hy * a.fx, dot = a.hx * a.fx + a.hy * a.fy, swing = Math.max(-1, Math.min(1, Math.atan2(cross, dot) * Math.min(a.run > 0 ? 25 : 6, 1 / Math.max(dt, .001)) / (cow ? 1.1 : a.run > 0 ? 14 : 5))) * (cow ? 1.1 : a.run > 0 ? 14 : 5) * dt, c = Math.cos(swing), s = Math.sin(swing), was = [a.x, a.y, a.hx, a.hy];
+      if ((a.fx || a.fy) && !(cow && a.down)) [a.hx, a.hy] = [a.hx * c - a.hy * s, a.hx * s + a.hy * c];
       a.speed += (want * Math.max(.15, Math.min(1, dot + .3)) - a.speed) * Math.min(1, dt * (a.run > 0 ? 14 : 5)); if (a.speed < .02) a.speed = 0;
       a.x += a.hx * a.speed * dt; a.y += a.hy * a.speed * dt; a.phase += a.speed * dt * (cow ? 6.2832 / COW : dog ? 7.5 / (1 + a.speed * .2) : 4.6 / a.size);
-      if (a.speed) this.unstick(a); if (dog) a.down += ((a.speed || a.goal || a.stare > 0 || a.look % .1 > .07 ? 0 : 1) - a.down) * Math.min(1, dt * 3);      // most lie down when there is nothing to do
+      if (a.speed) this.unstick(a); if (cow && !a.down) this.fit(a, was, dt); if (dog) a.down += ((a.speed || a.goal || a.stare > 0 || a.look % .1 > .07 ? 0 : 1) - a.down) * Math.min(1, dt * 3);      // most lie down when there is nothing to do
     }
     for (let i = 0; i < this.list.length; i++) for (let j = i + 1; j < this.list.length; j++) {     // nobody stands inside anybody
       const a = this.list[i], b = this.list[j], x = b.x - a.x, y = b.y - a.y, gap = a.r + b.r; if (Math.abs(x) > gap || Math.abs(y) > gap) continue; const d = Math.hypot(x, y); if (d >= gap || !d) continue;
@@ -117,6 +130,16 @@ export class Crowd {
       if (me.foot || me.level || d > 60) { a.chase = 0; a.rest = 14; a.goal = [a.home[0], a.home[1]]; a.timer = 40; a.hurry = 2.2; }
     } else if (a.rest < 0 && !me.foot && !me.level && me.speed > 3 && me.speed < 18 && d < 18 && this.rnd() < dt * 1.3 && this.list.filter(o => o.chase > 0).length < 3) { a.chase = dt; a.yap = 0; this.strays.add(a); }
     else if (this.strays.has(a)) { const far = Math.hypot(a.x - a.home[0], a.y - a.home[1]); if (far > 3 && d > 90) [a.x, a.y] = a.home; if (far < 3 || d > 90) this.strays.delete(a); else a.goal ??= [a.home[0], a.home[1]]; }      // out of sight, it is simply home
+  }
+  // a cow is long: nose, shoulders and rump all stay on her side of a railing
+  fit(a, was, dt) {
+    for (const [o, r] of [[1.2, .42], [.5, .45], [-.6, .5], [1.2, .42]]) {
+      const x = a.x + a.hx * o * a.size, y = a.y + a.hy * o * a.size, h = this.walls.nearest(x, y, 1.3); if (!h || !h.d) continue;
+      const through = (x - h.x) * (a.x - h.x) + (y - h.y) * (a.y - h.y) < 0, push = through ? -(h.d + r) : r - h.d; if (!through && push <= 0) continue;
+      a.x += (x - h.x) / h.d * push; a.y += (y - h.y) / h.d * push;
+    }
+    const x = a.x + a.hx * 1.45 * a.size, y = a.y + a.hy * 1.45 * a.size, h = this.walls.nearest(x, y, 1.3);      // wedged between two: back out the way she came
+    if (h && (x - h.x) * (a.x - h.x) + (y - h.y) * (a.y - h.y) < 0) { [a.x, a.y, a.hx, a.hy] = was; a.x -= a.hx * dt * .5; a.y -= a.hy * dt * .5; a.goal = null; a.fx = a.hx; a.fy = a.hy; }
   }
   unstick(a) { for (let k = 0; k < 2; k++) { const h = this.walls.nearest(a.x, a.y, a.r); if (!h || !h.d) return; a.x = h.x + (a.x - h.x) / h.d * a.r; a.y = h.y + (a.y - h.y) / h.d * a.r; } }
   bump(b) {                                                   // the player is stopped by a cow and slowed by a person, who steps back

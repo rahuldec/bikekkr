@@ -122,11 +122,18 @@ for (const [x, y] of [[-160, 385], [590, -60], [110, -310], [-10, 300]]) {
   for (let n = 0; n < 25; n++) {
     const t = new Traffic(city.roads, 1, rnd), at = { x: -160, y: 385, heading: 0, speed: 0 }; t.fill(at); const v = t.list[0]; if (!v) continue;
     const [x, y] = t.at(v, v.s + 30), c = new Crowd({ man: [], woman: [], cow: [[x * 10, y * 10, rnd() * 360]] }, new Lines(20), t, 0, 1, rnd), me = { ...at, x: x + 60 }; c.update(1 / 60, me); const cow = c.list[0]; if (!cow) continue;
-    cow.timer = 1e9; cow.home = [x + v.hy * 6, y - v.hx * 6, 1, 0]; let still = 0;
+    Object.assign(cow, { x, y, sit: n % 2 ? 1e9 : 0, down: n % 2, goal: null }); cow.timer = 1e9; cow.home = [x + v.hy * 6, y - v.hx * 6, 1, 0]; let still = 0;
     for (let i = 0; i < 3600 && t.list[0] === v; i++) { c.update(1 / 60, me); cow.road = c.lane(cow.x, cow.y); c.onRoad = cow.road ? [cow] : []; t.update(1 / 60, me, c.onRoad); const rx = cow.x - v.x, ry = cow.y - v.y, K = KINDS[v.kind]; if (v.speed < .3) { still += 1 / 60; longest = Math.max(longest, still); } else still = 0; if (Math.abs(rx * v.hx + ry * v.hy) < K.L / 2 + .2 && Math.abs(rx * v.hy - ry * v.hx) < K.W / 2 + .2 && v.speed > .6) struck++; }
     if (longest > 0) waited++;
   }
   console.log('cow in the lane:', { waited, 'longest wait s': +longest.toFixed(1), struck }); assert(waited > 0 && struck === 0 && longest < 40);
+}
+{                                                             // cows lie down on the road, get up when honked at, and never put their heads through a railing
+  const t = new Traffic([[70, 0, -2000, 0, 2000]], 0, rnd), rail = new Lines(20); rail.add(6, -200, 6, 200, 0);
+  const c = new Crowd({ man: [], woman: [], cow: [[45, 0, 90], [45, 300, 270], [48, -300, 0]] }, rail, t, 0, 1, rnd), me = { x: 30, y: 0, heading: 0, speed: 0 }; let low = 0, n = 0, out = -9;
+  for (let i = 0; i < 60 * 900; i++) { c.update(1 / 60, me); for (const a of c.list) { n++; if (a.down === 1 && a.road) low++; if (!a.down) out = Math.max(out, a.x + a.hx * 1.45 * a.size); } }
+  console.log('cows: lying on the road %', Math.round(low / n * 100), 'nose at the rail, m', +(6 - out).toFixed(2)); assert(low / n > .2 && out < 6.02);
+  const a = c.list[0]; c.lie(a, 1e9); for (let i = 0; i < 60; i++) c.update(1 / 60, me); assert(a.down === 1 && !a.speed); a.nag = 8; for (let i = 0; i < 300; i++) c.update(1 / 60, me); assert(a.down === 0 && Math.hypot(a.x - a.bed[0], a.y - a.bed[1]) > .5, 'she gets up and moves');
 }
 console.log('people ok');
 
